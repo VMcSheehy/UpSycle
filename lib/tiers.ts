@@ -273,3 +273,28 @@ export function sellerApplyHref(planId?: SellerTierId): string {
   if (!planId) return SELLER_APPLY_PATH;
   return `${SELLER_APPLY_PATH}?plan=${planId}`;
 }
+
+export interface SellerFaqItem {
+  question: string;
+  answer: string;
+}
+
+/** Seller FAQ copy. Prices and the trial length are filled from this file. */
+export function sellerFaqItems(): SellerFaqItem[] {
+  const fromPrice = formatTierPrice(startingPlan().monthlyPriceCents);
+  return [
+    {
+      question: "Can I change plans later?",
+      answer:
+        "Yes. Upgrade any time from your dashboard. A downgrade takes effect on your next billing date.",
+    },
+    {
+      question: "Do buyers see what I pay?",
+      answer: `No. Buyers only see your badge and where your work is featured — never your monthly plan price. The homepage shows a short “plans from ${fromPrice}/mo” note for makers, not a full price table.`,
+    },
+    {
+      question: "When am I charged?",
+      answer: `After the ${TRIAL_DAYS}-day trial, then monthly. You can cancel before the trial ends and you won’t be billed.`,
+    },
+  ];
+}

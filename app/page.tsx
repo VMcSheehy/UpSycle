@@ -211,6 +211,22 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Slim maker note. Full plan prices live on /sell, not here. */}
+      <Link
+        href="/sell"
+        className="block bg-[#FFEBE4] no-underline"
+        style={{ color: "#000000" }}
+      >
+        <div className="sec-max flex flex-col items-start justify-between gap-4 px-6 py-[18px] sm:flex-row sm:items-center md:px-14">
+          <p className="text-[0.92rem] font-medium tracking-[0.02em] text-[#000000]">
+            Sell your handmade work, plans from <strong className="font-semibold">{artistPlanPrice}/mo</strong>
+          </p>
+          <span className="inline-flex shrink-0 items-center justify-center bg-[#000000] px-5 py-3 text-[0.68rem] font-semibold tracking-[0.18em] text-[#FFEBE4] uppercase">
+            See seller plans
+          </span>
+        </div>
+      </Link>
+
       {/* ═══ HOW WE ARE DIFFERENT ═══ */}
       <section className="bg-[var(--charcoal)] px-6 py-24 md:px-14">
         <div className="sec-max mx-auto max-w-[820px] text-center">
