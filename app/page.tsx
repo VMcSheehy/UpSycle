@@ -68,7 +68,7 @@ const howItWorksCards = [
 const artistValues = [
   "Zero tolerance for resellers — every listing must be handmade or upcycled by the seller personally",
   "Each artist receives a featured profile with their story, craft, and creative vision front and center",
-  "Flat monthly subscription — makers keep more of every sale with no per-transaction commissions",
+  "A monthly subscription — makers keep more of every sale with no per-transaction commissions",
   "Our founder personally travels to discover makers — city by city, market by market, studio by studio",
 ];
 
@@ -183,7 +183,7 @@ export default async function Home() {
           <img
             src="/landing.png"
             alt="UpSycle Market — Created By US, Treasured by You"
-            className="mb-3 w-[clamp(240px,40vw,420px)] h-auto"
+            className="mb-3 h-auto w-[clamp(148px,22vw,240px)]"
           />
           <p className="mb-12 text-[0.65rem] font-medium tracking-[0.22em] uppercase text-[var(--rg-core)] opacity-85">
             Handmade &nbsp;·&nbsp; Upcycled &nbsp;·&nbsp; Sustainable
@@ -366,14 +366,57 @@ export default async function Home() {
                 <p className="mb-7 text-[0.88rem] font-light leading-loose text-[var(--muted2)]">
                   {card.desc}
                 </p>
-                <div className="flex items-baseline gap-2 border-t border-[var(--border)] pt-5">
-                  <span className="grad-text font-serif text-[1.9rem] font-semibold leading-none">
-                    {card.feeAmount}
-                  </span>
-                  <span className="text-[0.7rem] text-[var(--muted)]">{card.feeLabel}</span>
-                </div>
+                {card.num === "02" ? (
+                  <div className="border-t border-[var(--border)] pt-5">
+                    <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1">
+                      {SELLER_TIER_OPTIONS.map((tier) => (
+                        <span key={tier.value} className="flex items-baseline gap-1.5">
+                          <span className="grad-text font-serif text-[1.35rem] font-semibold leading-none">
+                            {tier.monthlyPrice}
+                          </span>
+                          <span className="text-[0.62rem] uppercase tracking-[0.08em] text-[var(--muted)]">
+                            {tier.label}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                    <span className="text-[0.7rem] text-[var(--muted)]">{card.feeLabel}</span>
+                  </div>
+                ) : (
+                  <div className="flex items-baseline gap-2 border-t border-[var(--border)] pt-5">
+                    <span className="grad-text font-serif text-[1.9rem] font-semibold leading-none">
+                      {card.feeAmount}
+                    </span>
+                    <span className="text-[0.7rem] text-[var(--muted)]">{card.feeLabel}</span>
+                  </div>
+                )}
               </div>
             ))}
+          </div>
+
+          <div id="pricing" className="mt-12 border border-[var(--border)] bg-[var(--charcoal)] p-8 md:p-10">
+            <div className="eyebrow">Seller pricing</div>
+            <h3 className="mb-3 font-serif text-[clamp(1.6rem,2.4vw,2.2rem)] font-normal leading-tight text-[var(--cream)]">
+              Three monthly <span className="grad-text">tiers</span>
+            </h3>
+            <p className="mb-8 max-w-2xl text-[0.9rem] font-light leading-relaxed text-[var(--muted2)]">
+              {SELLER_TIER_VISIBILITY_COPY} There is no per-sale commission.
+            </p>
+            <div className="grid grid-cols-1 gap-px bg-[var(--border)] md:grid-cols-3">
+              {SELLER_TIER_OPTIONS.map((tier) => (
+                <div key={tier.value} className="bg-[var(--deep)] p-6">
+                  <div className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-[var(--rg-core)]">
+                    {tier.label}
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="grad-text font-serif text-[2.2rem] font-semibold leading-none">
+                      {tier.monthlyPrice}
+                    </span>
+                    <span className="text-[0.7rem] text-[var(--muted)]">per month</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

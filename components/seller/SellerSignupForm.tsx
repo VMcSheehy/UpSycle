@@ -65,7 +65,6 @@ export default function SellerSignupForm({ existingAccount }: SellerSignupFormPr
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [socialMediaUrls, setSocialMediaUrls] = useState<string[]>([""]);
   const [expectedMonthlySales, setExpectedMonthlySales] = useState("");
-  const [supplierList, setSupplierList] = useState<string[]>([""]);
   const [tier, setTier] = useState<SellerTier>("TIER_1");
   const [referralEmail, setReferralEmail] = useState("");
 
@@ -174,7 +173,6 @@ export default function SellerSignupForm({ existingAccount }: SellerSignupFormPr
       websiteUrl: websiteUrl.trim() || undefined,
       socialMediaUrls: socialMediaUrls.map((s) => s.trim()).filter(Boolean),
       expectedMonthlySales: Number.parseInt(expectedMonthlySales, 10),
-      supplierList: supplierList.map((s) => s.trim()).filter(Boolean),
       tier,
       referralEmail: referralEmail.trim() || undefined,
       samplePhotoUrls: photos.map((p) => p.uploadedUrl ?? ""),
@@ -458,41 +456,6 @@ export default function SellerSignupForm({ existingAccount }: SellerSignupFormPr
           />
         </div>
 
-        <div>
-          <label className={labelClass}>Supplier List *</label>
-          <p className="mb-2 text-[0.78rem] font-light text-[var(--muted2)]">
-            Where do you source your raw or upcycled materials? e.g. &ldquo;Home Depot&rdquo;,
-            &ldquo;Hobby Lobby&rdquo;, local salvage yards.
-          </p>
-          <div className="flex flex-col gap-2">
-            {supplierList.map((supplier, index) => (
-              <div key={index} className="flex gap-2">
-                <input
-                  type="text"
-                  className={inputClass}
-                  value={supplier}
-                  onChange={(e) => updateListItem(setSupplierList, index, e.target.value)}
-                  placeholder="Supplier name"
-                />
-                <button
-                  type="button"
-                  className={removeBtnClass}
-                  onClick={() => removeListItem(setSupplierList, index)}
-                  aria-label="Remove supplier"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-          <button
-            type="button"
-            className={`${addLinkClass} mt-2`}
-            onClick={() => addListItem(setSupplierList)}
-          >
-            + Add another supplier
-          </button>
-        </div>
       </div>
 
       {/* SELLER TIER */}
