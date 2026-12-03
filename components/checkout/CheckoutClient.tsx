@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/hooks/useCart";
+import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
 
 interface AddressOption {
@@ -55,6 +56,7 @@ type FulfillmentMethod = "SHIP" | "PICKUP";
 export default function CheckoutClient({ addresses }: { addresses: AddressOption[] }) {
   const { items, hydrated } = useCart();
   const [lines, setLines] = useState<ResolvedLine[]>([]);
+  const [buyerServiceFeeCents, setBuyerServiceFeeCents] = useState(0);
   const [loading, setLoading] = useState(false);
   const [addressId, setAddressId] = useState<string | undefined>(addresses[0]?.id);
   const [submitting, setSubmitting] = useState(false);
@@ -84,7 +86,10 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
     })
       .then((res) => res.json())
       .then((data) => {
-        if (!cancelled) setLines(data.lines ?? []);
+        if (!cancelled) {
+          setLines(data.lines ?? []);
+          setBuyerServiceFeeCents(Number.isInteger(data.buyerServiceFeeCents) ? data.buyerServiceFeeCents : 0);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -157,7 +162,7 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
         return sum + (chosen?.buyerChargeCents ?? 0) + insurance;
       }, 0)
     : validLines.reduce((sum, line) => sum + effectiveShippingCents(line), 0);
-  const totalCents = subtotalCents + shippingCents;
+  const totalCents = subtotalCents + buyerServiceFeeCents + shippingCents;
   const distinctSellers = new Set(validLines.map((l) => l.sellerName).filter(Boolean));
   const hasShippingLine = validLines.some(
     (l) => !(l.offersLocalPickup && fulfillmentFor(l.productId) === "PICKUP"),
@@ -409,6 +414,10 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Subtotal</dt>
             <dd className="text-[var(--cream)]">{formatPriceCents(subtotalCents)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
+            <dd className="text-[var(--cream)]">{formatPriceCents(buyerServiceFeeCents)}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Shipping</dt>

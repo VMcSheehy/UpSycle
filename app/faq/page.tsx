@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buyerFeeScheduleSentence, buyerServiceFeeCents } from "@/lib/buyer-fee";
+import { formatPriceCents } from "@/lib/format";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
 
@@ -44,16 +46,18 @@ export default function FaqPage() {
                 <h2 className={questionClass}>How do I buy something?</h2>
                 <p className={answerClass}>
                   Browse the market, open a listing, and add it to your cart. Checkout asks you to
-                  sign in. You pay the price on the listing, plus the seller&apos;s shipping. There
-                  is no extra buyer service fee. The terms say prices are in US dollars, and sales
-                  tax is added when it is required. Payments are processed by Stripe. The terms
+                  sign in. You pay the price on the listing, a buyer service fee on that item
+                  subtotal, and the seller&apos;s shipping. The terms say prices are in US dollars, and
+                  sales tax is added when it is required. Payments are processed by Stripe. The terms
                   list Visa, Mastercard, American Express, and Discover.
                 </p>
               </div>
               <div>
                 <h2 className={questionClass}>Is there a buyer fee?</h2>
                 <p className={answerClass}>
-                  No. Buyers pay the item price plus the seller&apos;s shipping. There is no buyer service fee.
+                  Yes. {buyerFeeScheduleSentence()} A $15,000 order pays{" "}
+                  {formatPriceCents(buyerServiceFeeCents(1_500_000))}. The fee is its own line in the
+                  cart, at checkout, and on your receipt. A full refund of the order includes it.
                 </p>
               </div>
             </div>

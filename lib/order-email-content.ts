@@ -1,5 +1,9 @@
 export type OrderEmailKind = "placed" | "shipped" | "delivered" | "cancelled" | "exception";
 
+function money(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
 export function orderEmailContent(input: {
   kind: OrderEmailKind;
   orderId: string;
@@ -7,6 +11,10 @@ export function orderEmailContent(input: {
   refundCents?: number;
   trackingUrl?: string | null;
   detail?: string | null;
+  buyerServiceFeeCents?: number;
+  itemSubtotalCents?: number;
+  shippingCents?: number;
+  totalAmountCents?: number;
 }): { subject: string; text: string } {
   const shortId = input.orderId.slice(0, 8);
   const item = input.productTitle ? ` (${input.productTitle})` : "";
@@ -18,11 +26,16 @@ export function orderEmailContent(input: {
   const detail = input.detail ? ` ${input.detail}` : "";
 
   switch (input.kind) {
-    case "placed":
+    case "placed": {
+      const receipt =
+        input.buyerServiceFeeCents != null
+          ? ` Item subtotal ${money(input.itemSubtotalCents ?? 0)}. Buyer service fee ${money(input.buyerServiceFeeCents)}. Shipping and insurance ${money(input.shippingCents ?? 0)}. Total ${money(input.totalAmountCents ?? 0)}.`
+          : "";
       return {
         subject: `UpSycle Market order ${shortId}`,
-        text: `We received your UpSycle Market order ${input.orderId}.${refund} Each seller ships their own items. You can review the order in your account.`,
+        text: `We received your UpSycle Market order ${input.orderId}.${receipt}${refund} Each seller ships their own items. You can review the order in your account.`,
       };
+    }
     case "shipped":
       return {
         subject: "Your order shipped",

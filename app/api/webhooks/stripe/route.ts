@@ -166,6 +166,7 @@ async function handleCartCheckout(
         buyerId: pending.buyerId,
         shippingAddressId: pending.shippingAddressId,
         totalAmountCents: pending.totalAmountCents,
+        buyerServiceFeeCents: pending.buyerServiceFeeCents,
         lines: parseStoredCartLines(pending.linesJson),
         status: pending.status,
         stripePaymentId: pending.stripePaymentId,
@@ -261,14 +262,26 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
   try {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, buyer: { select: { email: true } } },
+      select: {
+        id: true,
+        totalAmountCents: true,
+        buyerServiceFeeCents: true,
+        buyer: { select: { email: true } },
+        items: { select: { unitPriceCents: true, quantity: true, shippingCostCents: true } },
+      },
     });
     if (!order?.buyer.email) return;
+    const itemSubtotal = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+    const shipping = order.items.reduce((sum, item) => sum + item.shippingCostCents, 0);
     await sendOrderEmail({
       to: order.buyer.email,
       kind: "placed",
       orderId: order.id,
       refundCents: refundedCents,
+      buyerServiceFeeCents: order.buyerServiceFeeCents,
+      itemSubtotalCents: itemSubtotal,
+      shippingCents: shipping,
+      totalAmountCents: order.totalAmountCents,
     });
   } catch (err) {
     logError("order-email.placed", err, { orderId });

@@ -26,7 +26,13 @@ describe("order status", () => {
         chargeCents: 2500,
         hasPayment: true,
       }),
-    ).toEqual({ kind: "transition", to: "CANCELLED", refundCents: 2500, restoreStock: true });
+    ).toEqual({
+      kind: "transition",
+      to: "CANCELLED",
+      refundCents: 2500,
+      buyerFeeRefundCents: 0,
+      restoreStock: true,
+    });
   });
 
   it("refuses to cancel a paid line that has no Stripe payment", () => {
@@ -73,7 +79,7 @@ describe("order status", () => {
         chargeCents: 1800,
         hasPayment: true,
       }),
-    ).toEqual({ kind: "finish-refund", amountCents: 1800 });
+    ).toEqual({ kind: "finish-refund", amountCents: 1800, buyerFeeRefundCents: 0 });
   });
 });
 

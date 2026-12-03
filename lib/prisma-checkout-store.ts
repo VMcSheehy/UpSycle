@@ -28,6 +28,7 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
                 buyerId: input.buyerId,
                 shippingAddressId: input.shippingAddressId,
                 totalAmountCents: input.totalAmountCents,
+                buyerServiceFeeCents: input.buyerServiceFeeCents,
                 stripePaymentId: input.stripePaymentId,
                 items: {
                   create: input.lines.map((line) => ({

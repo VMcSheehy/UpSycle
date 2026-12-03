@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getStripeClient } from "@/lib/stripe";
+import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
 import ClearCartOnMount from "@/components/checkout/ClearCartOnMount";
 
@@ -63,6 +64,10 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
                     </span>
                   </div>
                 ))}
+              </div>
+              <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 text-[0.85rem]">
+                <span className="text-[var(--muted)]">{BUYER_FEE_LABEL}</span>
+                <span className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</span>
               </div>
               <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 font-semibold">
                 <span className="text-[var(--cream)]">Total</span>
