@@ -72,6 +72,7 @@ model User {
   questionsAsked    ProductQuestion[] @relation("QuestionAsker")
   questionsAnswered ProductQuestion[] @relation("QuestionAnswerer")
   pendingCheckouts  PendingCheckout[]
+  newsletterSubscription NewsletterSubscriber?
 
   @@map("users")
 }
@@ -118,9 +119,9 @@ enum SellerTier {
 // every tier-gated behavior (billing price, benefit copy, search rank boost)
 // reads these columns, so pricing/benefits can be corrected later (Prisma
 // Studio, a raw UPDATE, or a future admin editor) with zero redeploy.
-// Public monthly prices are final: Tier 1 $39.99, Tier 2 $29.99, Tier 3
-// $19.99 (monthlyPriceCents 3999 / 2999 / 1999), and isPricingFinalized is
-// true for all three. Benefit columns that were never specified stay at
+// Public monthly prices match lib/tiers.ts: Tier 1 $39.99, Tier 2 $24.99,
+// Tier 3 $14.99 (monthlyPriceCents 3999 / 2499 / 1499). Annual prices are
+// not stored here. Benefit columns that were never specified stay at
 // their existing values. Public pages do not treat those columns as a
 // published perk list — they say higher tiers get more visibility in search
 // and featured placements.
@@ -213,6 +214,40 @@ model FoundingOfferClaim {
   @@map("founding_offer_claims")
 }
 
+// One row per address that asked for the weekly featured-artist letter.
+// optedIn is the only send gate. A footer signup and the buyer-signup
+// checkbox both write here. Unchecked means no row, or optedIn false.
+model NewsletterSubscriber {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  userId           String?   @unique
+  optedIn          Boolean   @default(false)
+  source           String
+  unsubscribeToken String    @unique
+  optedInAt        DateTime?
+  unsubscribedAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("newsletter_subscribers")
+}
+
+// One row per campaign letter we already handed to SES for this recipient
+// and cycle. A second cron run in the same window does not send again.
+model CampaignDelivery {
+  id        String   @id @default(uuid())
+  kind      String
+  cycleKey  String
+  recipient String
+  createdAt DateTime @default(now())
+
+  @@unique([kind, cycleKey, recipient])
+  @@index([kind, cycleKey])
+  @@map("campaign_deliveries")
+}
+
 // Stripe event ids we have already applied. A retried webhook hits this unique
 // id and does not write the seller again.
 model ProcessedStripeEvent {
@@ -281,6 +316,13 @@ model SellerProfile {
   // Admin-only eligibility for the Founding Artist offer. The seller cannot
   // set this. Checkout also accepts the FOUNDING50 code, capped at 50 sellers.
   foundingOffer        Boolean              @default(false)
+  // Interval the applicant chose on the signup form. Not the billed interval.
+  // Checkout and webhooks never read this to decide what to charge.
+  preferredBillingInterval String?
+  // Seller opted out of the add-on selection-window letter. The weekly
+  // featured letter uses NewsletterSubscriber, not this flag.
+  campaignOptOut            Boolean @default(false)
+  campaignUnsubscribeToken  String? @unique
   // Denormalized read cache of the billed tier. Webhooks are the only writer
   // after signup (seed data is the other). A seller cannot set this from the
   // dashboard or the application form.

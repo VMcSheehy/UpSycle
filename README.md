@@ -3,7 +3,9 @@ up cycled goods marketplacee
 
 ## Seller billing
 
-Approved shops are billed with Stripe subscriptions. Tier 1 is $39.99 a month, Tier 2 is $24.99 a month, and Tier 3 is $14.99 a month. Annual billing is ten times the monthly price. Prices live in `lib/tiers.ts`. Stripe Price ids are not stored in the repo. The app looks them up by `upsycle_tier1_monthly`, `upsycle_tier2_monthly`, `upsycle_tier3_monthly`, and the matching `_annual` keys.
+Approved shops are billed with Stripe subscriptions. Tier 1 (Top Artist) is $39.99 a month, Tier 2 (Featured Artist) is $24.99 a month, and Tier 3 (Artist) is $14.99 a month. Annual billing is ten times the monthly price (two months included). Gallery plans and Trade Pro are not in this catalog. Prices live in `lib/tiers.ts`. Stripe Price ids are not stored in the repo. The app looks them up by `upsycle_tier1_monthly`, `upsycle_tier2_monthly`, `upsycle_tier3_monthly`, and the matching `_annual` keys.
+
+The plans page, the seller application, and seller billing each have a monthly/annual toggle. An applicant's choice is saved as a preference and is not what gets charged. After approval, billing checkout uses the selected price. A shop that already has a subscription switches price from billing settings. Stripe prorates that change. If a Founding Artist schedule is attached, the 50% coupon stays on the current and future phases.
 
 A new seller gets a 7-day trial. The first 50 Founding Artist sellers get 90 days free, then 50% off for 9 months (`founding_artist_50off_9mo`), then the current price. They enter `FOUNDING50` on the billing page, or an admin marks the shop. There is no lifetime price lock. Changing plans in the billing portal moves the seller to the current price, with proration. The portal also updates the card and cancels at the end of the period.
 
@@ -66,6 +68,25 @@ Add-on prices are not billed in this release. Later add-ons should use lookup ke
 ## Buyer service fee
 
 Checkout adds a buyer service fee on the item subtotal. Shipping, insurance, and tax are excluded. The fee is marginal: 8% of the first $500, 6% from $500 to $2,500, 4% from $2,500 to $10,000, and 2% above $10,000, with a $4 minimum. A $15,000 order pays $560. The amount is calculated on the server and shown as its own line. A full refund includes it. Trade orders will be exempt once that program exists. The bands live in `lib/buyer-fee.ts`.
+
+### Campaign email
+
+Two letters, both off until `EMAIL_CAMPAIGNS_ENABLED=true`. They are sent from `hello@upsyclemarket.com`. Order and shipping mail still uses `SES_FROM_EMAIL`. Leave the flag off until the previews have been reviewed.
+
+- Add-on selection window, to approved shops with an active, trialing, or comped plan. It names the upcoming cycle and the highlight prices from `lib/placement.ts` (Home $9.99, subcategory $7.99, category $5.99, each per week), plus the weekly spotlight. A second letter goes out in the last day of the window. Cycle length defaults to 28 days and the window to 7 days, ending when the cycle starts. The weekly Saturday/Sunday placement jobs are unchanged. Set `ADDON_CYCLE_LENGTH_DAYS`, `ADDON_SELECTION_WINDOW_DAYS`, `ADDON_SELECTION_REMINDER_LEAD_DAYS`, and `ADDON_CYCLE_ANCHOR` (default `2026-01-04`).
+- Weekly featured artists, to newsletter addresses that opted in. It uses the active placement period. There is no Artist of the Week model, so that block is left out of the scheduled letter. The admin preview at `/admin/emails` shows a sample that includes it. Default send window is Monday 15:00 UTC, with a catch-up through the next six days (`FEATURED_DIGEST_WEEKDAY_UTC`, `FEATURED_DIGEST_HOUR_UTC`).
+
+Buyers opt in with the checkbox on account signup, which is unchecked until they tick it. Anyone can join from the footer. Unsubscribe is a one-click `List-Unsubscribe` POST and a preference page. Sellers can opt out of the selection letter from the same page.
+
+EventBridge posts to `https://<site>/api/cron/campaigns` every day at 15:00 UTC with header `x-upsycle-cron-secret`. The secret is `upsycle/email/cron-secret` in Secrets Manager, injected as `CRON_SECRET`. A missing or wrong secret is rejected. With the flag off, the route returns without sending.
+
+Turn the letters on with `cdk deploy -c emailCampaignsEnabled=true` (App Runner stack). A later deploy without that context sets the flag back to false. Preview the HTML without sending:
+
+```bash
+npx tsx scripts/preview-campaign-emails.ts tmp/email-previews
+```
+
+Admins can also open `/admin/emails`.
 
 ## Calculated shipping
 

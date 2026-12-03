@@ -3,7 +3,9 @@
  * and the Customer Portal configuration in Stripe test mode.
  *
  * Refuses to run with a live key. Does not change existing subscriptions.
- * Sellers move to a new price when they check out or switch plans in the portal.
+ * Annual prices use the approved 10x monthly rate in lib/tiers.ts (two months
+ * included). Sellers move to a new price when they check out or switch plans.
+ * The change is prorated.
  *
  *   STRIPE_SECRET_KEY=sk_test_... npx tsx scripts/stripe-setup.ts
  */
@@ -59,6 +61,7 @@ async function main() {
   await ensurePortal(stripe, priceIds);
 
   console.log("\nDone. Existing subscriptions were not modified.");
+  console.log("Annual prices are 10 times the monthly price, which includes two months.");
   console.log(JSON.stringify({ actions }, null, 2));
 }
 

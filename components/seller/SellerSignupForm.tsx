@@ -4,7 +4,15 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SellerTier } from "@prisma/client";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
-import { formatTierPrice, SELLER_PLANS, TRIAL_DAYS, type SellerTierId } from "@/lib/tiers";
+import BillingIntervalToggle from "@/components/billing/BillingIntervalToggle";
+import {
+  formatTierPrice,
+  priceCentsForInterval,
+  SELLER_PLANS,
+  TRIAL_DAYS,
+  type BillingInterval,
+  type SellerTierId,
+} from "@/lib/tiers";
 import {
   type AddressInput,
   MAX_STORY_LENGTH,
@@ -47,9 +55,14 @@ interface SellerSignupFormProps {
   existingAccount?: { email: string; defaultAddress?: AddressInput };
   // Set when the maker arrives from a plan card on /sell.
   initialTier?: SellerTierId;
+  initialInterval?: BillingInterval;
 }
 
-export default function SellerSignupForm({ existingAccount, initialTier }: SellerSignupFormProps) {
+export default function SellerSignupForm({
+  existingAccount,
+  initialTier,
+  initialInterval = "month",
+}: SellerSignupFormProps) {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
@@ -68,6 +81,7 @@ export default function SellerSignupForm({ existingAccount, initialTier }: Selle
   const [socialMediaUrls, setSocialMediaUrls] = useState<string[]>([""]);
   const [expectedMonthlySales, setExpectedMonthlySales] = useState("");
   const [tier, setTier] = useState<SellerTier>(initialTier ?? "TIER_1");
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>(initialInterval);
   const [referralEmail, setReferralEmail] = useState("");
 
   const [photos, setPhotos] = useState<PhotoSlot[]>(
@@ -176,6 +190,7 @@ export default function SellerSignupForm({ existingAccount, initialTier }: Selle
       socialMediaUrls: socialMediaUrls.map((s) => s.trim()).filter(Boolean),
       expectedMonthlySales: Number.parseInt(expectedMonthlySales, 10),
       tier,
+      billingInterval,
       referralEmail: referralEmail.trim() || undefined,
       samplePhotoUrls: photos.map((p) => p.uploadedUrl ?? ""),
     };
@@ -466,8 +481,10 @@ export default function SellerSignupForm({ existingAccount, initialTier }: Selle
         <p className="mb-4 text-[0.78rem] font-light text-[var(--muted2)]">
           This is the plan you are applying for. Applying does not charge you. After approval you
           start a {TRIAL_DAYS}-day free trial from your dashboard. Founding Artist sellers get 90
-          days free, then 50% off for 9 months.
+          days free, then 50% off for 9 months. The discount applies to the monthly or annual price
+          you choose.
         </p>
+        <BillingIntervalToggle interval={billingInterval} onChange={setBillingInterval} />
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           {SELLER_PLANS.map((plan) => (
             <label
@@ -499,7 +516,10 @@ export default function SellerSignupForm({ existingAccount, initialTier }: Selle
                   aria-label={`${plan.tierLabel} ${plan.name}`}
                 />
               </div>
-              <div className="text-[var(--rg-light)]">{formatTierPrice(plan.monthlyPriceCents)}/mo</div>
+              <div className="text-[var(--rg-light)]">
+                {formatTierPrice(priceCentsForInterval(plan.id, billingInterval))}
+                {billingInterval === "year" ? "/yr" : "/mo"}
+              </div>
               <p className="text-[0.78rem] font-light text-[var(--muted2)]">{plan.pickerSummary}</p>
             </label>
           ))}

@@ -3,6 +3,8 @@ import * as apprunner from "aws-cdk-lib/aws-apprunner";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as ecrAssets from "aws-cdk-lib/aws-ecr-assets";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
@@ -135,6 +137,16 @@ export class AppRunnerStack extends cdk.Stack {
     stripeSecretKey.grantRead(instanceRole);
     stripeWebhookSecret.grantRead(instanceRole);
 
+    // Bearer secret for POST /api/cron/campaigns. The value is generated here
+    // and is not in the repo. The route still sends nothing until
+    // EMAIL_CAMPAIGNS_ENABLED is true.
+    const campaignCronSecret = new secretsmanager.Secret(this, "EmailCampaignCronSecret", {
+      secretName: "upsycle/email/cron-secret",
+      description: "Presented as x-upsycle-cron-secret by the daily campaign EventBridge rule.",
+      generateSecretString: { excludePunctuation: true, passwordLength: 40 },
+    });
+    campaignCronSecret.grantRead(instanceRole);
+
     const vpcConnector = new apprunner.CfnVpcConnector(this, "VpcConnector", {
       vpcConnectorName: "upsycle-apprunner",
       subnets: props.vpc.selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }).subnetIds,
@@ -165,6 +177,22 @@ export class AppRunnerStack extends cdk.Stack {
               // Set them on the service when Victoria has an EasyPost account.
               // A missing key keeps carrier tracking links and skips auto-updates.
               { name: "SES_FROM_EMAIL", value: `support@${props.sesIdentityDomain.toLowerCase()}` },
+              // Scheduled campaign letters stay off until this is exactly "true".
+              // `cdk deploy -c emailCampaignsEnabled=true` is the way to turn them on
+              // without a later deploy resetting the value.
+              {
+                name: "EMAIL_CAMPAIGNS_ENABLED",
+                value: this.node.tryGetContext("emailCampaignsEnabled") === true ||
+                  this.node.tryGetContext("emailCampaignsEnabled") === "true"
+                  ? "true"
+                  : "false",
+              },
+              { name: "ADDON_CYCLE_LENGTH_DAYS", value: "28" },
+              { name: "ADDON_SELECTION_WINDOW_DAYS", value: "7" },
+              { name: "ADDON_SELECTION_REMINDER_LEAD_DAYS", value: "1" },
+              { name: "ADDON_CYCLE_ANCHOR", value: "2026-01-04" },
+              { name: "FEATURED_DIGEST_WEEKDAY_UTC", value: "1" },
+              { name: "FEATURED_DIGEST_HOUR_UTC", value: "15" },
             ],
             // DATABASE_URL can't be handed over as one composed connection
             // string — Secrets Manager ARN references extract a single JSON
@@ -178,6 +206,7 @@ export class AppRunnerStack extends cdk.Stack {
               { name: "DB_NAME", value: `${props.dbSecret.secretArn}:dbname::` },
               { name: "STRIPE_SECRET_KEY", value: stripeSecretKey.secretArn },
               { name: "STRIPE_WEBHOOK_SECRET", value: stripeWebhookSecret.secretArn },
+              { name: "CRON_SECRET", value: campaignCronSecret.secretArn },
             ],
           },
         },
@@ -236,5 +265,24 @@ export class AppRunnerStack extends cdk.Stack {
 
     this.serviceUrl = this.service.attrServiceUrl;
     new cdk.CfnOutput(this, "AppRunnerServiceUrl", { value: `https://${this.serviceUrl}` });
+
+    // One daily POST. The app decides which letter, if any, is due. The flag
+    // defaults off, so a deploy of this rule does not send mail.
+    const campaignConnection = new events.Connection(this, "EmailCampaignConnection", {
+      authorization: events.Authorization.apiKey("x-upsycle-cron-secret", campaignCronSecret.secretValue),
+      description: "Daily call to the UpSycle campaign cron.",
+    });
+    const campaignDestination = new events.ApiDestination(this, "EmailCampaignDestination", {
+      connection: campaignConnection,
+      endpoint: `${props.siteUrl}/api/cron/campaigns`,
+      httpMethod: events.HttpMethod.POST,
+      description: "POST /api/cron/campaigns",
+    });
+    new events.Rule(this, "EmailCampaignsDaily", {
+      ruleName: "upsycle-email-campaigns-daily",
+      description: "UpSycle: daily campaign check at 15:00 UTC. Sends nothing unless EMAIL_CAMPAIGNS_ENABLED=true.",
+      schedule: events.Schedule.cron({ minute: "0", hour: "15" }),
+      targets: [new targets.ApiDestination(campaignDestination)],
+    });
   }
 }

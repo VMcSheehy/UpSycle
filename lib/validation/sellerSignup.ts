@@ -36,8 +36,9 @@ export interface SellerSignupInput {
   // app/api/sellers/profile/route.ts) — not required at application time.
   story?: string;
   // Seller-selected pricing tier. Public prices are Tier 1 $39.99/mo,
-  // Tier 2 $29.99/mo, and Tier 3 $19.99/mo.
+  // Tier 2 $24.99/mo, and Tier 3 $14.99/mo. Annual is 10 times monthly.
   tier?: SellerTier;
+  billingInterval?: "month" | "year";
 }
 
 export function isValidEmail(value: string): boolean {
@@ -130,6 +131,10 @@ export function validateSellerSignup(
     errors.push("Please select a seller tier.");
   } else if (!["TIER_1", "TIER_2", "TIER_3"].includes(input.tier)) {
     errors.push("Selected tier is not valid.");
+  }
+
+  if (input.billingInterval !== undefined && input.billingInterval !== "month" && input.billingInterval !== "year") {
+    errors.push("Choose monthly or annual billing.");
   }
 
   return errors;

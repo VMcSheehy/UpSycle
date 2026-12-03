@@ -5,15 +5,20 @@ import {
   billingBanner,
   evaluateFoundingEligibility,
   foundingCouponSchedule,
+  replaceUpcomingPhasePrices,
+  schedulePriceSwitchParams,
   sellerListingsArePublic,
   sellerSubscriptionCheckoutParams,
+  subscriptionPriceSwitchParams,
   tierFromStripePrice,
   type BillingState,
+  type PreservedSchedulePhase,
   type SellerBillingRecord,
   type SubscriptionSnapshot,
 } from "@/lib/seller-billing";
 import {
   addonLookupKeys,
+  ANNUAL_PRICING,
   annualPriceCents,
   FOUNDING_OFFER,
   planAnnualPriceCents,
@@ -56,6 +61,8 @@ describe("seller plan prices", () => {
     expect(planAnnualPriceCents("TIER_2")).toBe(24990);
     expect(planAnnualPriceCents("TIER_3")).toBe(14990);
     expect(annualPriceCents(1499)).toBe(14990);
+    expect(ANNUAL_PRICING.monthsFree).toBe(2);
+    expect(ANNUAL_PRICING.monthsBilled).toBe(10);
   });
 
   it("builds Stripe lookup keys for plans and future tiered add-ons", () => {
@@ -279,6 +286,38 @@ describe("founding checkout", () => {
       error: "The Founding Artist offer is full. The first 50 sellers have already claimed it.",
     });
     expect(evaluateFoundingEligibility({ promotionCode: null, adminFlag: false, slotsUsedByOthers: 50, alreadyClaimed: true })).toEqual({ founder: true });
+  });
+});
+
+describe("interval switch", () => {
+  const phases: PreservedSchedulePhase[] = [
+    { startDate: 1_000, endDate: 2_000, priceId: "price_old", quantity: 1, trialEnd: 2_000, couponIds: [] },
+    { startDate: 2_000, endDate: 3_000, priceId: "price_old", quantity: 1, couponIds: [FOUNDING_OFFER.couponId] },
+    { startDate: 3_000, priceId: "price_old", quantity: 1, couponIds: [] },
+  ];
+
+  it("moves the current and future phases to the new price and keeps the founding coupon", () => {
+    const next = replaceUpcomingPhasePrices(phases, "price_annual", 2_500);
+    expect(next[0]?.priceId).toBe("price_old");
+    expect(next[1]?.priceId).toBe("price_annual");
+    expect(next[1]?.couponIds).toEqual([FOUNDING_OFFER.couponId]);
+    expect(next[2]?.priceId).toBe("price_annual");
+
+    const params = schedulePriceSwitchParams(next);
+    expect(params.proration_behavior).toBe("create_prorations");
+    expect(params).not.toHaveProperty("payment_method_types");
+    expect(params.phases?.[1]?.discounts).toEqual([{ coupon: FOUNDING_OFFER.couponId }]);
+    expect(params.phases?.[0]?.discounts).toBe("");
+  });
+
+  it("prorates a direct subscription price change and does not set payment method types", () => {
+    const params = subscriptionPriceSwitchParams({ subscriptionItemId: "si_1", priceId: "price_annual" });
+    expect(params).toEqual({
+      items: [{ id: "si_1", price: "price_annual" }],
+      proration_behavior: "create_prorations",
+      payment_behavior: "pending_if_incomplete",
+    });
+    expect(params).not.toHaveProperty("payment_method_types");
   });
 });
 

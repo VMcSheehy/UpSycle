@@ -3,6 +3,7 @@
 //
 // Launch prices: Tier 1 $39.99/mo, Tier 2 $24.99/mo, Tier 3 $14.99/mo.
 // Annual prices are 10x the monthly price (two months included).
+// Gallery plans and Trade Pro are not in this catalog.
 //
 // Add-on checkout is not in this release. Lookup keys are shaped so a later
 // add-on can bill a different price for each tier.
@@ -10,6 +11,18 @@
 export const TRIAL_DAYS = 7;
 
 export const ANNUAL_MONTHS_BILLED = 10;
+
+/**
+ * Approved annual billing. Annual price = monthly price × monthsBilled.
+ * That is 10 months billed and 2 months included. Change
+ * ANNUAL_MONTHS_BILLED in this file, then run `npm run stripe:setup` with a
+ * test key. Do not point that script at a live key.
+ */
+export const ANNUAL_PRICING = {
+  monthsFree: 12 - ANNUAL_MONTHS_BILLED,
+  monthsBilled: ANNUAL_MONTHS_BILLED,
+  summary: "Annual billing is 10 times the monthly price, which includes two months.",
+} as const;
 
 export type SellerTierId = "TIER_1" | "TIER_2" | "TIER_3";
 
@@ -187,6 +200,10 @@ export function isSellerTierId(value: string | undefined | null): value is Selle
   return value === "TIER_1" || value === "TIER_2" || value === "TIER_3";
 }
 
+export function parseBillingInterval(value: unknown): BillingInterval | null {
+  return value === "month" || value === "year" ? value : null;
+}
+
 export function planById(id: SellerTierId): SellerPlan {
   const plan = PLAN_BY_ID.get(id);
   if (!plan) {
@@ -269,9 +286,12 @@ export function isFoundingPromoCode(code: string | null | undefined): boolean {
 
 export const SELLER_APPLY_PATH = "/sell/signup";
 
-export function sellerApplyHref(planId?: SellerTierId): string {
-  if (!planId) return SELLER_APPLY_PATH;
-  return `${SELLER_APPLY_PATH}?plan=${planId}`;
+export function sellerApplyHref(planId?: SellerTierId, interval?: BillingInterval): string {
+  const params = new URLSearchParams();
+  if (planId) params.set("plan", planId);
+  if (interval) params.set("interval", interval);
+  const query = params.toString();
+  return query ? `${SELLER_APPLY_PATH}?${query}` : SELLER_APPLY_PATH;
 }
 
 export interface SellerFaqItem {
@@ -294,7 +314,7 @@ export function sellerFaqItems(): SellerFaqItem[] {
     },
     {
       question: "When am I charged?",
-      answer: `After the ${TRIAL_DAYS}-day trial, then monthly. You can cancel before the trial ends and you won’t be billed.`,
+      answer: `After the ${TRIAL_DAYS}-day trial, then monthly or annually, whichever you chose. ${ANNUAL_PRICING.summary} You can switch later, and the change is prorated.`,
     },
   ];
 }
