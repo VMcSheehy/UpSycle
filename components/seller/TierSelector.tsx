@@ -1,5 +1,4 @@
 import type { SellerTier } from "@prisma/client";
-
 import { sellerTierLabel } from "@/lib/format";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
 
@@ -7,7 +6,7 @@ const labelClass =
   "mb-2 block text-[0.65rem] font-medium tracking-[0.13em] uppercase text-[var(--muted)]";
 
 // Read-only. Sellers cannot change their own tier from shop settings.
-// An admin, or a future billing flow, is the only writer.
+// An admin, or the billing flow, is the only writer.
 export default function TierSelector({ initialTier }: { initialTier: SellerTier }) {
   return (
     <div>

@@ -44,7 +44,7 @@ const TIER_PLANS = [
     socialPostsPerPeriod: 0,
     canHighlightProducts: false,
     searchRankWeight: 0,
-    isPricingFinalized: false,
+    isPricingFinalized: true,
   },
   {
     tier: SellerTier.TIER_3,
@@ -55,7 +55,7 @@ const TIER_PLANS = [
     socialPostsPerPeriod: 0,
     canHighlightProducts: false,
     searchRankWeight: 0,
-    isPricingFinalized: false,
+    isPricingFinalized: true,
   },
 ];
 
