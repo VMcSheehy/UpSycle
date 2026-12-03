@@ -4,6 +4,7 @@ import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placemen
 import { publiclyListedProductWhere } from "@/lib/public-catalog";
 import ProductCard from "@/components/ProductCard";
 import FeaturedBadge from "@/components/FeaturedBadge";
+import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { formatTierPrice, startingPlan } from "@/lib/tiers";
 
 const artistPlanPrice = formatTierPrice(startingPlan().monthlyPriceCents);
