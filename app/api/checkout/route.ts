@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
           error:
             product.inventoryCount > 0
               ? `Only ${product.inventoryCount} left of "${product.title}" — please reduce the quantity.`
-              : `"${product.title}" is out of stock.`,
+              : `"${product.title}" is sold.`,
         },
         { status: 409 },
       );

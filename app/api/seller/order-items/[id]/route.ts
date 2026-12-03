@@ -136,7 +136,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     if (plan.restoreStock) {
       await tx.product.update({
         where: { id: orderItem.productId },
-        data: { inventoryCount: { increment: orderItem.quantity } },
+        data: { inventoryCount: { increment: orderItem.quantity }, soldAt: null },
       });
     }
 

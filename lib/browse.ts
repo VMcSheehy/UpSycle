@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { dollarsToCents } from "@/lib/format";
 import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placement";
 import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicStockWhere } from "@/lib/sold-listing";
 
 export const BROWSE_PAGE_SIZE = 24;
 
@@ -63,8 +64,8 @@ export type BrowseProduct = Prisma.ProductGetPayload<{ include: typeof productCa
 
 /**
  * Public catalog rule: the seller is approved, and the listing still has
- * stock. Pending and suspended shops stay hidden. A sold-out piece is not
- * an active listing.
+ * stock or sold within the last seven days. Pending and suspended shops
+ * stay hidden.
  */
 export function publicListingWhere(opts: {
   categoryIds?: string[];
@@ -74,7 +75,7 @@ export function publicListingWhere(opts: {
   excludeIds?: string[];
 }): Prisma.ProductWhereInput {
   const where: Prisma.ProductWhereInput = {
-    inventoryCount: { gt: 0 },
+    ...publicStockWhere(),
     sellerProfile: publicSellerWhere(),
   };
 

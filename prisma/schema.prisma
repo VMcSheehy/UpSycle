@@ -446,10 +446,14 @@ model HomepageCuration {
   portraitUrl     String?
   studioPhotoUrl  String?
   position        Int      @default(0)
+  // Top Artist override for one week of a month, for example 2026-12 and week 0.
+  monthKey        String?
+  weekIndex       Int?
   active          Boolean  @default(true)
   createdAt       DateTime @default(now())
 
   @@index([kind, active])
+  @@index([monthKey, weekIndex])
   @@map("homepage_curations")
 }
 
@@ -478,6 +482,9 @@ model Product {
   parcelWeightTenths Int?
   needsFreightQuote  Boolean @default(false)
   inventoryCount    Int     @default(0)
+  // Set when a paid checkout takes the last unit. The piece stays public for
+  // seven days, then leaves browse and search.
+  soldAt            DateTime?
 
   // Seller-assigned display rank among their own listings (1 = highest
   // priority), used to order/place their products elsewhere on the site.

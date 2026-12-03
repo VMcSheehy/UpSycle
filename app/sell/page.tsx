@@ -55,7 +55,7 @@ const highlightSlots: { pageType: PlacementPageType; name: string; detail: strin
   {
     pageType: "HOME",
     name: "Home",
-    detail: "A highlighted spot on the homepage for one week.",
+    detail: "A paid add-on spot. Separate from the Top Artist's one homepage week each month.",
   },
   {
     pageType: "SUBCATEGORY",

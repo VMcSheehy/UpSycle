@@ -20,7 +20,12 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
               where: stockDecrementWhere(productId, quantity),
               data: { inventoryCount: { decrement: quantity } },
             });
-            return result.count === 1;
+            if (result.count !== 1) return false;
+            await tx.product.updateMany({
+              where: { id: productId, inventoryCount: 0, soldAt: null },
+              data: { soldAt: new Date() },
+            });
+            return true;
           },
           createOrder(input) {
             return tx.order.create({

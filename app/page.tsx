@@ -3,7 +3,14 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCategoryTree } from "@/lib/categories";
 import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placement";
-import { publiclyListedProductWhere } from "@/lib/public-catalog";
+import { publicSellerWhere, publiclyListedProductWhere } from "@/lib/public-catalog";
+import { publicStockWhere } from "@/lib/sold-listing";
+import {
+  assignTopArtistWeeks,
+  homepagePlacement,
+  monthKeyFromDate,
+  weeksInMonth,
+} from "@/lib/top-artist-rotation";
 import ProductCard from "@/components/ProductCard";
 import FeaturedBadge from "@/components/FeaturedBadge";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
@@ -133,10 +140,8 @@ export default async function Home() {
     );
     highlightedProducts = resolvedSlots.filter((p): p is ResolvedProduct => p !== null);
   } else {
-    // No weekly draw has run yet — fall back to the original "newest first"
-    // query so the homepage never looks empty pre-launch.
     featuredProducts = await prisma.product.findMany({
-      where: { inventoryCount: { gt: 0 }, ...publiclyListedProductWhere() },
+      where: { ...publicStockWhere(), ...publiclyListedProductWhere() },
       orderBy: { createdAt: "desc" },
       take: 6,
       include: {
@@ -150,6 +155,55 @@ export default async function Home() {
       },
     });
   }
+
+  const now = new Date();
+  const { weekIndex, weekCount } = weeksInMonth(now);
+  const monthKey = monthKeyFromDate(now);
+  const [topArtists, weekOverrides] = await Promise.all([
+    prisma.sellerProfile.findMany({
+      where: { tier: "TIER_1", ...publicSellerWhere(now) },
+      select: { id: true },
+    }),
+    prisma.homepageCuration.findMany({
+      where: { kind: "TOP_ARTIST_WEEK", active: true, monthKey, weekIndex },
+      orderBy: { position: "asc" },
+    }),
+  ]);
+  const automaticWeek = assignTopArtistWeeks(topArtists, weekCount)[weekIndex] ?? [];
+  const scheduled = weekOverrides.some((row) => row.sellerProfileId)
+    ? weekOverrides.flatMap((row) => (row.sellerProfileId ? [{ id: row.sellerProfileId }] : []))
+    : automaticWeek;
+  const placement = homepagePlacement({
+    scheduled,
+    paid: highlightedProducts.map((product) => ({ id: product.sellerProfileId })),
+  });
+  const rotationProducts = (
+    await Promise.all(
+      placement.rotation.map((artist) =>
+        prisma.product.findFirst({
+          where: { sellerProfileId: artist.id, ...publicStockWhere(now) },
+          orderBy: { createdAt: "desc" },
+          include: {
+            photos: { orderBy: { position: "asc" }, take: 1 },
+            sellerProfile: {
+              include: {
+                user: { select: { firstName: true, lastName: true, email: true } },
+                subscription: { select: { status: true, delinquentSince: true } },
+              },
+            },
+          },
+        }),
+      ),
+    )
+  ).filter((product): product is NonNullable<typeof product> => product !== null);
+  if (rotationProducts[0]) {
+    featuredProducts = [
+      rotationProducts[0],
+      ...featuredProducts.filter((product) => product.id !== rotationProducts[0]?.id),
+    ];
+  }
+  const paidIds = new Set(placement.paid.map((artist) => artist.id));
+  highlightedProducts = highlightedProducts.filter((product) => paidIds.has(product.sellerProfileId)).slice(0, 4);
 
   return (
     <>

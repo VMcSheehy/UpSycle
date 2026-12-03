@@ -62,10 +62,11 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 3999,
     audience: "For established sellers, about $2,000+ a month in sales.",
     popular: false,
-    pickerSummary: "Priority Highlighted placement, best lottery odds, unlimited listings.",
+    pickerSummary: "1 week on the homepage every month, best lottery odds, unlimited listings.",
     highlights: [
-      "Priority Highlighted placement",
+      "1 week on the homepage every month",
       "Best weekly spotlight lottery odds",
+      "Sold pieces stay visible for 7 days",
       "Unlimited listings",
       "Up to 30 works on the artist page",
       "Top search ranking",
@@ -76,7 +77,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 30",
       photos: "Up to 15",
       lottery: "Best odds",
-      placement: "Priority Highlighted",
+      placement: "1 week on the homepage every month",
       search: "Highest",
       badge: "Top Artist",
       newsletter: "Monthly feature",
@@ -95,6 +96,7 @@ export const SELLER_PLANS: SellerPlan[] = [
     highlights: [
       "Featured on category pages",
       "Medium weekly spotlight lottery odds",
+      "Sold pieces stay visible for 7 days",
       "Up to 50 listings",
       "Up to 20 works on the artist page",
       "Featured Artist badge",
@@ -124,6 +126,7 @@ export const SELLER_PLANS: SellerPlan[] = [
     highlights: [
       "A standard shop page",
       "An entry in the weekly spotlight lottery",
+      "Sold pieces stay visible for 7 days",
       "Up to 15 listings",
       "Up to 12 works on the artist page",
       "Buy paid highlight spots anytime",

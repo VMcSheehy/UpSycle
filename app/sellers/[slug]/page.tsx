@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/ProductCard";
 import ShareLink from "@/components/ShareLink";
 import { sellerDisplayName } from "@/lib/format";
+import { publicStockWhere } from "@/lib/sold-listing";
 import { worksOnArtistPage } from "@/lib/tiers";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 
@@ -32,7 +33,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
     notFound();
   }
 
-  const where = { sellerProfileId: sellerProfile.id };
+  const where = { sellerProfileId: sellerProfile.id, ...publicStockWhere() };
 
   const [products, totalCount] = await Promise.all([
     prisma.product.findMany({

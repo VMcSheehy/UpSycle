@@ -14,6 +14,7 @@ import {
   stockLabel,
 } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
+import { soldListingIsPublic } from "@/lib/sold-listing";
 
 // Always fetched live from the DB — no build-time prerender.
 export const dynamic = "force-dynamic";
@@ -57,7 +58,12 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     },
   });
 
-  if (!product || !sellerListingsArePublic(product.sellerProfile)) {
+  const sold = product ? soldListingIsPublic(product.soldAt) : false;
+  if (
+    !product ||
+    !sellerListingsArePublic(product.sellerProfile) ||
+    (product.inventoryCount <= 0 && !sold)
+  ) {
     notFound();
   }
 
@@ -179,7 +185,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             {product.needsFreightQuote ? (
               <FreightQuoteForm productId={product.id} />
             ) : (
-              <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} />
+              <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} sold={sold} />
             )}
           </div>
         </div>
