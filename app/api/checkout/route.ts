@@ -26,6 +26,11 @@
 // item subtotal, and the seller's shipping amount. The fee is computed here.
 // A fee sent by the browser is ignored. Trade orders will be exempt once
 // that program exists; checkout does not mark any order as trade today.
+//
+// Shipping, insurance, and the buyer service fee stay with UpSycle. Checkout
+// does not set transfer_data or application_fee_amount. A later Connect
+// transfer may send only the item price (lib/platform-settlement.ts).
+// SHIPPING_MARKUP, default 0, is part of the shipping the platform keeps.
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
