@@ -52,8 +52,8 @@ export default async function SellerSignupPage({
           account so our team can review them in private.
         </p>
         <div className="flex flex-wrap justify-center gap-4">
-          <Link href="/signup" className="btn-primary">
-            Create an account
+          <Link href="/signup?path=artist" className="btn-primary">
+            Create an artist account
           </Link>
           <Link href={`/login?redirectTo=${encodeURIComponent(sellerApplyHref(initialTier, initialInterval))}`} className="btn-secondary">
             Sign in

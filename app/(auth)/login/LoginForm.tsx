@@ -94,7 +94,7 @@ export default function LoginForm() {
         <Link href="/forgot-password">Forgot your password?</Link>
       </p>
       <p className="auth-footer-link">
-        New to UpSycle? <Link href="/signup">Create an account</Link>
+        New to UpSycle? <Link href="/join">Create an account</Link>
       </p>
     </div>
   );

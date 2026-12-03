@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     product: { findMany: vi.fn() },
+    tradeProfile: { findUnique: vi.fn() },
     shippingQuote: { findMany: vi.fn() },
     address: { findFirst: vi.fn() },
     pendingCheckout: { create: vi.fn() },
@@ -21,6 +22,7 @@ import { getStripeClient } from "@/lib/stripe";
 
 const getCurrentUserMock = vi.mocked(getCurrentUser);
 const findProducts = vi.mocked(prisma.product.findMany);
+const findTrade = vi.mocked(prisma.tradeProfile.findUnique);
 const findQuotes = vi.mocked(prisma.shippingQuote.findMany);
 const findAddress = vi.mocked(prisma.address.findFirst);
 const createPending = vi.mocked(prisma.pendingCheckout.create);
@@ -53,6 +55,7 @@ describe("checkout buyer service fee", () => {
       role: "BUYER",
     } as never);
     findQuotes.mockResolvedValue([] as never);
+    findTrade.mockResolvedValue(null as never);
     findAddress.mockResolvedValue({ id: "addr-1" } as never);
     createPending.mockResolvedValue({ id: "pending-1" } as never);
     createSession.mockResolvedValue({ url: "https://checkout.stripe.test/pay/cs_test" });
@@ -73,6 +76,7 @@ describe("checkout buyer service fee", () => {
         sellerProfile: {
           id: "seller-1",
           approvalStatus: "APPROVED",
+          payoutsEnabled: true,
           shipFromLine1: "1 Studio",
           shipFromCity: "Fallbrook",
           shipFromState: "CA",

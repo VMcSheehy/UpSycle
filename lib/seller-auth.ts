@@ -74,9 +74,16 @@ export function sellerAuthFailureMessage(failure: SellerAuthFailure): string {
     case "no-seller-profile":
       return "You need an approved seller account to manage products. Apply to sell on UpSycle Market to get started.";
     case "not-approved":
-      return failure.approvalStatus === SellerApprovalStatus.PENDING
-        ? "Your seller application is still under review. You'll be able to manage products once it's approved."
-        : "Your seller account is currently suspended. Contact support if you believe this is a mistake.";
+      if (failure.approvalStatus === SellerApprovalStatus.PENDING) {
+        return "Your seller application is still under review. You'll be able to manage products once it's approved.";
+      }
+      if (failure.approvalStatus === SellerApprovalStatus.NEEDS_INFO) {
+        return "We need a little more information before we can finish your review. Check your email from UpSycle Market.";
+      }
+      if (failure.approvalStatus === SellerApprovalStatus.REJECTED) {
+        return "This application is not a fit for the current roster.";
+      }
+      return "Your seller account is currently suspended. Contact support if you believe this is a mistake.";
   }
 }
 

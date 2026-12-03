@@ -4,6 +4,8 @@
 
 import type { SellerTier } from "@prisma/client";
 
+import { isArtFormId } from "@/lib/art-forms";
+
 export const REQUIRED_SAMPLE_PHOTOS = 5;
 
 export interface AddressInput {
@@ -39,6 +41,9 @@ export interface SellerSignupInput {
   // Tier 1 $39.99, Tier 2 $24.99, Tier 3 $14.99. Annual is 10 times monthly.
   tier?: SellerTier;
   billingInterval?: "month" | "year";
+  primaryArtForm?: string;
+  exhibitions?: string;
+  acceptedTerms?: boolean;
 }
 
 export function isValidEmail(value: string): boolean {
@@ -99,13 +104,30 @@ export function validateSellerSignup(
   }
 
   if (
-    input.expectedMonthlySales === undefined ||
-    input.expectedMonthlySales === null ||
-    !Number.isFinite(input.expectedMonthlySales) ||
-    !Number.isInteger(input.expectedMonthlySales) ||
-    input.expectedMonthlySales <= 0
+    input.expectedMonthlySales !== undefined &&
+    input.expectedMonthlySales !== null &&
+    (!Number.isFinite(input.expectedMonthlySales) ||
+      !Number.isInteger(input.expectedMonthlySales) ||
+      input.expectedMonthlySales <= 0)
   ) {
     errors.push("Expected monthly sales must be a positive whole number.");
+  }
+
+  const hasWebsite = Boolean(input.websiteUrl && input.websiteUrl.trim());
+  if (!hasWebsite && socialMediaUrls.length === 0) {
+    errors.push("Add a website or at least one social link.");
+  }
+
+  if (!isArtFormId(input.primaryArtForm)) {
+    errors.push("Choose your primary art form.");
+  }
+
+  if (input.exhibitions && input.exhibitions.length > MAX_STORY_LENGTH) {
+    errors.push(`Exhibitions must be ${MAX_STORY_LENGTH} characters or fewer.`);
+  }
+
+  if (input.acceptedTerms !== true) {
+    errors.push("Please accept the Terms & Conditions, Privacy Policy, and Seller Agreement.");
   }
 
   if (

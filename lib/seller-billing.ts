@@ -113,12 +113,17 @@ export function tierFromStripePrice(lookupKey: string | null, metadataTier: stri
 export function sellerListingsArePublic(
   seller: {
     approvalStatus: string;
+    payoutsEnabled?: boolean;
     subscription: { status: string; delinquentSince: Date | null } | null;
   },
   now = new Date(),
   graceDays = billingGraceDays(),
 ): boolean {
   if (seller.approvalStatus !== "APPROVED") return false;
+  // A shop can be built before this is true. It is not public until Stripe
+  // reports payouts enabled. Callers that have not loaded the flag must pass
+  // it; a missing flag hides the shop.
+  if (seller.payoutsEnabled !== true) return false;
   const subscription = seller.subscription;
   if (!subscription) return false;
   if (GOOD_STATUSES.has(subscription.status as SellerSubscriptionStatus)) return true;
@@ -392,7 +397,11 @@ export function billingBanner(
   }
   if (GRACE_STATUSES.has(record.status)) {
     const visible = sellerListingsArePublic(
-      { approvalStatus: "APPROVED", subscription: { status: record.status, delinquentSince: record.delinquentSince } },
+      {
+        approvalStatus: "APPROVED",
+        payoutsEnabled: true,
+        subscription: { status: record.status, delinquentSince: record.delinquentSince },
+      },
       now,
       graceDays,
     );

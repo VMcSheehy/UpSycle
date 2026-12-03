@@ -28,9 +28,12 @@
 // that program exists; checkout does not mark any order as trade today.
 //
 // Shipping, insurance, and the buyer service fee stay with UpSycle. Checkout
-// does not set transfer_data or application_fee_amount. A later Connect
-// transfer may send only the item price (lib/platform-settlement.ts).
-// SHIPPING_MARKUP, default 0, is part of the shipping the platform keeps.
+// does not set transfer_data or application_fee_amount. After payment, a
+// Stripe test-mode Connect transfer sends only the item price
+// (lib/platform-settlement.ts). Card processing fees stay with UpSycle and
+// are absorbed from the buyer service fee. SHIPPING_MARKUP, default 0, is
+// part of the shipping the platform keeps. A verified trade account pays no
+// buyer service fee.
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
@@ -44,6 +47,7 @@ import { sellerDisplayName } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import { applyCheckoutShipping, parseShippingMarkup, stripeShippingLines } from "@/lib/shipping";
 import { buyerServiceFeeCents, BUYER_FEE_LABEL, itemSubtotalCents } from "@/lib/buyer-fee";
+import { tradeCheckoutExempt } from "@/lib/trade-program";
 import { orderTotalCents, type StoredCartLine } from "@/lib/stored-cart";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE, type CheckoutCartItem } from "@/lib/cart";
@@ -142,6 +146,7 @@ export async function POST(request: NextRequest) {
         select: {
           id: true,
           approvalStatus: true,
+          payoutsEnabled: true,
           shipFromLine1: true,
           shipFromCity: true,
           shipFromState: true,
@@ -286,7 +291,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const serviceFeeCents = buyerServiceFeeCents(itemSubtotalCents(validatedLines), { tradeOrder: false });
+  const tradeProfile = await prisma.tradeProfile.findUnique({
+    where: { userId: user.id },
+    select: { approvalStatus: true },
+  });
+  const serviceFeeCents = buyerServiceFeeCents(itemSubtotalCents(validatedLines), {
+    tradeOrder: tradeCheckoutExempt(tradeProfile),
+  });
   const totalAmountCents = orderTotalCents(validatedLines) + serviceFeeCents;
   const pending = await prisma.pendingCheckout.create({
     data: {

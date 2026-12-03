@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { confirmSignUp, getCognitoErrorMessage } from "@/lib/cognito";
+import { sendAudienceEmail } from "@/lib/audience-mail";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -28,5 +30,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: getCognitoErrorMessage(err) }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { firstName: true, signupPath: true },
+  });
+  if (user?.signupPath === "COLLECTOR") {
+    await sendAudienceEmail({
+      id: "collector-welcome",
+      to: email,
+      firstName: user.firstName ?? "there",
+    });
+  }
+
+  return NextResponse.json({ ok: true, path: user?.signupPath ?? null });
 }

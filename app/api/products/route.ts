@@ -34,7 +34,32 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ errors }, { status: 400 });
   }
 
-  const input = body as ProductInput;
+  const input = body as ProductInput & { galleryArtistId?: string };
+
+  const gallery = await prisma.galleryProfile.findFirst({
+    where: { sellerProfileId: auth.seller.sellerProfileId },
+    select: { id: true },
+  });
+  let galleryArtistId: string | null = null;
+  if (gallery) {
+    if (!input.galleryArtistId) {
+      return NextResponse.json(
+        { errors: ["Choose an approved gallery artist. Each artist is reviewed individually."] },
+        { status: 400 },
+      );
+    }
+    const artist = await prisma.galleryArtist.findFirst({
+      where: { id: input.galleryArtistId, galleryProfileId: gallery.id, approvalStatus: "APPROVED" },
+      select: { id: true },
+    });
+    if (!artist) {
+      return NextResponse.json(
+        { errors: ["That artist is not approved for this gallery yet."] },
+        { status: 400 },
+      );
+    }
+    galleryArtistId = artist.id;
+  }
 
   const category = await prisma.category.findUnique({ where: { id: input.categoryId } });
   if (!category) {
@@ -74,6 +99,7 @@ export async function POST(request: NextRequest) {
           inventoryCount: input.inventoryCount,
           marketingPriority: existingCount + 1,
           proofOfHandcraftedUrl: input.proofOfHandcraftedUrl.trim(),
+          galleryArtistId,
           photos: {
             create: photoUrls.map((url, index) => ({ url, position: index })),
           },

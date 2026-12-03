@@ -5,7 +5,7 @@ import type { PlacementPageType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { dollarsToCents } from "@/lib/format";
 import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placement";
-import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicSellerWhere, visibleGalleryArtistWhere } from "@/lib/public-catalog";
 import { publicStockWhere } from "@/lib/sold-listing";
 
 export const BROWSE_PAGE_SIZE = 24;
@@ -77,6 +77,7 @@ export function publicListingWhere(opts: {
   const where: Prisma.ProductWhereInput = {
     ...publicStockWhere(),
     sellerProfile: publicSellerWhere(),
+    AND: [visibleGalleryArtistWhere],
   };
 
   if (opts.categoryIds && opts.categoryIds.length > 0) {

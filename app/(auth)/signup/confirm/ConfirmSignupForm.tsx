@@ -30,7 +30,16 @@ export default function ConfirmSignupForm() {
         setError(data.error || "Something went wrong. Please try again.");
         return;
       }
-      router.push("/login?confirmed=1");
+      const path = typeof data.path === "string" ? data.path.toLowerCase() : searchParams.get("path");
+      const next =
+        path === "artist"
+          ? "/login?confirmed=1&redirectTo=%2Fsell%2Fsignup"
+          : path === "gallery"
+            ? "/login?confirmed=1&redirectTo=%2Fgalleries%2Fapply"
+            : path === "designer"
+              ? "/login?confirmed=1&redirectTo=%2Ftrade%2Fverify"
+              : "/login?confirmed=1&redirectTo=%2Fbrowse";
+      router.push(next);
     } catch {
       setError("Could not reach the server. Please check your connection and try again.");
     } finally {

@@ -4,7 +4,7 @@
 // the file must be the last form field so S3 applies the signed conditions.
 export async function uploadViaPresignedPost(
   file: File,
-  keyPrefix: "seller-sample-photos" | "product-photos" | "proof-of-handcrafted",
+  keyPrefix: "seller-sample-photos" | "product-photos" | "proof-of-handcrafted" | "trade-documents",
 ): Promise<string> {
   const presignRes = await fetch("/api/upload", {
     method: "POST",

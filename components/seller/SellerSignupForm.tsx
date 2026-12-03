@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ART_FORMS } from "@/lib/art-forms";
 import type { SellerTier } from "@prisma/client";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
 import BillingIntervalToggle from "@/components/billing/BillingIntervalToggle";
@@ -77,6 +79,9 @@ export default function SellerSignupForm({
   const [country, setCountry] = useState(existingAccount?.defaultAddress?.country ?? "US");
 
   const [story, setStory] = useState("");
+  const [primaryArtForm, setPrimaryArtForm] = useState("");
+  const [exhibitions, setExhibitions] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [socialMediaUrls, setSocialMediaUrls] = useState<string[]>([""]);
   const [expectedMonthlySales, setExpectedMonthlySales] = useState("");
@@ -188,7 +193,10 @@ export default function SellerSignupForm({
       story: story.trim() || undefined,
       websiteUrl: websiteUrl.trim() || undefined,
       socialMediaUrls: socialMediaUrls.map((s) => s.trim()).filter(Boolean),
-      expectedMonthlySales: Number.parseInt(expectedMonthlySales, 10),
+      expectedMonthlySales: expectedMonthlySales.trim() ? Number.parseInt(expectedMonthlySales, 10) : undefined,
+      primaryArtForm,
+      exhibitions: exhibitions.trim() || undefined,
+      acceptedTerms,
       tier,
       billingInterval,
       referralEmail: referralEmail.trim() || undefined,
@@ -301,7 +309,10 @@ export default function SellerSignupForm({
 
       {/* ADDRESS */}
       <div className={sectionClass}>
-        <h2 className={sectionHeadingClass}>Local Address</h2>
+        <h2 className={sectionHeadingClass}>Studio or ship-from address</h2>
+        <p className="mb-4 text-[0.78rem] font-light text-[var(--muted2)]">
+          This is where work ships from. It is not a home address, and it is not shown on your shop.
+        </p>
         <div className="mb-4">
           <label className={labelClass} htmlFor="line1">
             Address Line 1 *
@@ -411,6 +422,26 @@ export default function SellerSignupForm({
         </div>
 
         <div className="mb-5">
+          <label className={labelClass} htmlFor="primaryArtForm">
+            Primary art form *
+          </label>
+          <select
+            id="primaryArtForm"
+            required
+            className={inputClass}
+            value={primaryArtForm}
+            onChange={(e) => setPrimaryArtForm(e.target.value)}
+          >
+            <option value="">Choose one</option>
+            {ART_FORMS.map((form) => (
+              <option key={form.id} value={form.id}>
+                {form.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="mb-5">
           <label className={labelClass} htmlFor="websiteUrl">
             Website URL
           </label>
@@ -457,15 +488,28 @@ export default function SellerSignupForm({
         </div>
 
         <div className="mb-5">
+          <label className={labelClass} htmlFor="exhibitions">
+            Juried fairs, exhibitions, or gallery representation
+          </label>
+          <textarea
+            id="exhibitions"
+            rows={3}
+            maxLength={MAX_STORY_LENGTH}
+            className={inputClass}
+            value={exhibitions}
+            onChange={(e) => setExhibitions(e.target.value)}
+          />
+        </div>
+
+        <div className="mb-5">
           <label className={labelClass} htmlFor="expectedMonthlySales">
-            Expected Monthly Sales Volume *
+            Expected monthly sales
           </label>
           <input
             id="expectedMonthlySales"
             type="number"
             min={1}
             step={1}
-            required
             className={inputClass}
             value={expectedMonthlySales}
             onChange={(e) => setExpectedMonthlySales(e.target.value)}
@@ -619,7 +663,21 @@ export default function SellerSignupForm({
         </div>
       </div>
 
-      <button type="submit" className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={submitting}>
+      <label className="mb-6 flex items-start gap-3 text-sm font-light leading-relaxed text-[var(--muted2)]">
+        <input
+          type="checkbox"
+          className="mt-1 accent-[var(--rg-core)]"
+          checked={acceptedTerms}
+          onChange={(e) => setAcceptedTerms(e.target.checked)}
+        />
+        <span>
+          I have read and agree to the <Link href="/terms" className="text-[var(--rg-light)] underline">Terms &amp; Conditions</Link>, the{" "}
+          <Link href="/privacy" className="text-[var(--rg-light)] underline">Privacy Policy</Link>, and the{" "}
+          <Link href="/terms/seller" className="text-[var(--rg-light)] underline">Seller Agreement</Link>.
+        </span>
+      </label>
+
+      <button type="submit" className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={submitting || !acceptedTerms}>
         {submitting ? "Submitting Application…" : "Submit Application"}
       </button>
     </form>

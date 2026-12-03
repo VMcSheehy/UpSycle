@@ -1,0 +1,95 @@
+import type Stripe from "stripe";
+
+import { connectTransferDecision, connectTransfersBySeller } from "@/lib/platform-settlement";
+import { prisma } from "@/lib/prisma";
+import { getStripeClient } from "@/lib/stripe";
+import { stripeKeyMode } from "@/lib/stripe-mode";
+import { logInfo } from "@/lib/log";
+
+function chargeIdFromPaymentIntent(paymentIntent: Stripe.PaymentIntent): string | null {
+  const latest = paymentIntent.latest_charge;
+  if (!latest) return null;
+  return typeof latest === "string" ? latest : latest.id;
+}
+
+/**
+ * Sends one test-mode transfer per seller for the item price only.
+ * A second delivery of the same order does not transfer again.
+ * Live keys and missing payout accounts are recorded as skipped.
+ */
+export async function sendConnectTransfersForOrder(orderId: string): Promise<void> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: { select: { sellerProfileId: true, unitPriceCents: true, quantity: true } },
+    },
+  });
+  if (!order?.stripePaymentId) return;
+
+  const mode = stripeKeyMode();
+  const transfers = connectTransfersBySeller(order.items);
+  const sellers = await prisma.sellerProfile.findMany({
+    where: { id: { in: transfers.map((transfer) => transfer.sellerProfileId) } },
+    select: { id: true, stripeConnectAccountId: true, payoutsEnabled: true },
+  });
+  const byId = new Map(sellers.map((seller) => [seller.id, seller]));
+
+  let chargeId: string | null = null;
+  if (mode === "test" && order.stripePaymentId.startsWith("pi_")) {
+    const paymentIntent = await getStripeClient().paymentIntents.retrieve(order.stripePaymentId);
+    chargeId = chargeIdFromPaymentIntent(paymentIntent);
+  }
+
+  for (const transfer of transfers) {
+    const existing = await prisma.connectTransfer.findUnique({
+      where: { orderId_sellerProfileId: { orderId, sellerProfileId: transfer.sellerProfileId } },
+    });
+    if (existing?.status === "SENT" || existing?.status === "SKIPPED") continue;
+
+    const seller = byId.get(transfer.sellerProfileId);
+    const decision = connectTransferDecision({
+      mode,
+      connectAccountId: seller?.stripeConnectAccountId ?? null,
+      payoutsEnabled: seller?.payoutsEnabled === true,
+      amountCents: transfer.amountCents,
+    });
+
+    if (decision !== "send" || !chargeId || !seller?.stripeConnectAccountId) {
+      logInfo("connect-transfer.skipped", { orderId, sellerProfileId: transfer.sellerProfileId, mode });
+      await prisma.connectTransfer.upsert({
+        where: { orderId_sellerProfileId: { orderId, sellerProfileId: transfer.sellerProfileId } },
+        create: {
+          orderId,
+          sellerProfileId: transfer.sellerProfileId,
+          amountCents: transfer.amountCents,
+          status: "SKIPPED",
+        },
+        update: { status: "SKIPPED", amountCents: transfer.amountCents },
+      });
+      continue;
+    }
+
+    const created = await getStripeClient().transfers.create(
+      {
+        amount: transfer.amountCents,
+        currency: "usd",
+        destination: seller.stripeConnectAccountId,
+        source_transaction: chargeId,
+        metadata: { orderId, sellerProfileId: transfer.sellerProfileId },
+      },
+      { idempotencyKey: `connect_${orderId}_${transfer.sellerProfileId}` },
+    );
+
+    await prisma.connectTransfer.upsert({
+      where: { orderId_sellerProfileId: { orderId, sellerProfileId: transfer.sellerProfileId } },
+      create: {
+        orderId,
+        sellerProfileId: transfer.sellerProfileId,
+        amountCents: transfer.amountCents,
+        stripeTransferId: created.id,
+        status: "SENT",
+      },
+      update: { status: "SENT", stripeTransferId: created.id, amountCents: transfer.amountCents },
+    });
+  }
+}

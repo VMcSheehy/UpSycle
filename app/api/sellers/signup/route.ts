@@ -25,6 +25,20 @@ import { logError } from "@/lib/log";
 import { AUTH_WINDOW_MS, SIGNUP_LIMIT, rateLimitResponse } from "@/lib/rate-limit";
 import { generateUniqueSellerSlug } from "@/lib/slug";
 import { type SellerSignupInput, validateSellerSignup } from "@/lib/validation/sellerSignup";
+import { requiredTerms } from "@/lib/terms";
+import { sendAudienceEmail } from "@/lib/audience-mail";
+import { clientIp, clientUserAgent } from "@/lib/request-meta";
+
+function termsRows(userId: string, request: NextRequest) {
+  return requiredTerms("ARTIST").map((doc) => ({
+    userId,
+    document: doc.document,
+    version: doc.version,
+    ipAddress: clientIp(request),
+    userAgent: clientUserAgent(request),
+    signupPath: "ARTIST" as const,
+  }));
+}
 
 /** Same "name, else email local-part" fallback as lib/format.ts's sellerDisplayName. */
 function nameOrEmailPrefix(person: { firstName: string | null; lastName: string | null; email: string }): string {
@@ -60,12 +74,12 @@ export async function POST(request: NextRequest) {
   const input = body as SellerSignupInput;
 
   if (currentUser) {
-    return attachSellerToExistingUser(currentUser.id, input);
+    return attachSellerToExistingUser(request, currentUser.id, input);
   }
-  return createNewSellerAccount(input);
+  return createNewSellerAccount(request, input);
 }
 
-async function attachSellerToExistingUser(userId: string, input: SellerSignupInput) {
+async function attachSellerToExistingUser(request: NextRequest, userId: string, input: SellerSignupInput) {
   const existingSellerProfile = await prisma.sellerProfile.findUnique({ where: { userId } });
   if (existingSellerProfile) {
     return NextResponse.json(
@@ -117,10 +131,19 @@ async function attachSellerToExistingUser(userId: string, input: SellerSignupInp
           story: input.story?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           socialMediaUrls: input.socialMediaUrls.filter((u) => u.trim()),
-          expectedMonthlySales: input.expectedMonthlySales,
+          expectedMonthlySales: input.expectedMonthlySales ?? null,
           supplierList: (input.supplierList ?? []).filter((s) => s.trim()),
           requestedTier: input.tier,
-          preferredBillingInterval: input.billingInterval === "year" || input.billingInterval === "month" ? input.billingInterval : null,
+          preferredBillingInterval:
+            input.billingInterval === "year" || input.billingInterval === "month" ? input.billingInterval : null,
+          primaryArtForm: input.primaryArtForm ?? null,
+          exhibitions: input.exhibitions?.trim() || null,
+          shipFromLine1: input.address.line1.trim(),
+          shipFromLine2: input.address.line2?.trim() || null,
+          shipFromCity: input.address.city.trim(),
+          shipFromState: input.address.state.trim(),
+          shipFromPostalCode: input.address.postalCode.trim(),
+          shipFromCountry: input.address.country.trim() || "US",
           approvalStatus: "PENDING",
           samplePhotos: {
             create: samplePhotoUrls.map((url) => ({ url })),
@@ -138,8 +161,19 @@ async function attachSellerToExistingUser(userId: string, input: SellerSignupInp
         }
       }
 
+      await tx.termsAcceptance.createMany({ data: termsRows(userId, request) });
+
       return { userId, sellerProfile };
     });
+
+    const applicant = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true } });
+    if (applicant) {
+      await sendAudienceEmail({
+        id: "artist-welcome",
+        to: applicant.email,
+        firstName: applicant.firstName ?? "there",
+      });
+    }
 
     return NextResponse.json(
       { userId: created.userId, approvalStatus: created.sellerProfile.approvalStatus },
@@ -154,7 +188,7 @@ async function attachSellerToExistingUser(userId: string, input: SellerSignupInp
   }
 }
 
-async function createNewSellerAccount(input: SellerSignupInput) {
+async function createNewSellerAccount(request: NextRequest, input: SellerSignupInput) {
   const email = input.email!.trim();
   // No firstName/lastName collected on this path yet (see User.create below),
   // so the slug is derived from the email's local part.
@@ -206,10 +240,19 @@ async function createNewSellerAccount(input: SellerSignupInput) {
           story: input.story?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           socialMediaUrls: input.socialMediaUrls.filter((u) => u.trim()),
-          expectedMonthlySales: input.expectedMonthlySales,
+          expectedMonthlySales: input.expectedMonthlySales ?? null,
           supplierList: (input.supplierList ?? []).filter((s) => s.trim()),
           requestedTier: input.tier,
-          preferredBillingInterval: input.billingInterval === "year" || input.billingInterval === "month" ? input.billingInterval : null,
+          preferredBillingInterval:
+            input.billingInterval === "year" || input.billingInterval === "month" ? input.billingInterval : null,
+          primaryArtForm: input.primaryArtForm ?? null,
+          exhibitions: input.exhibitions?.trim() || null,
+          shipFromLine1: input.address.line1.trim(),
+          shipFromLine2: input.address.line2?.trim() || null,
+          shipFromCity: input.address.city.trim(),
+          shipFromState: input.address.state.trim(),
+          shipFromPostalCode: input.address.postalCode.trim(),
+          shipFromCountry: input.address.country.trim() || "US",
           approvalStatus: "PENDING",
           samplePhotos: {
             create: samplePhotoUrls.map((url) => ({ url })),
@@ -236,7 +279,15 @@ async function createNewSellerAccount(input: SellerSignupInput) {
         }
       }
 
+      await tx.termsAcceptance.createMany({ data: termsRows(user.id, request) });
+
       return { user, sellerProfile };
+    });
+
+    await sendAudienceEmail({
+      id: "artist-welcome",
+      to: created.user.email,
+      firstName: created.user.firstName ?? "there",
     });
 
     return NextResponse.json(
