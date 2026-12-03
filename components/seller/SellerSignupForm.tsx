@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SellerTier } from "@prisma/client";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
-import { formatTierPrice, SELLER_PLANS, TRIAL_DAYS } from "@/lib/tiers";
+import { formatTierPrice, SELLER_PLANS, TRIAL_DAYS, type SellerTierId } from "@/lib/tiers";
 import {
   type AddressInput,
   MAX_STORY_LENGTH,
@@ -45,9 +45,11 @@ interface SellerSignupFormProps {
   // address from the account's existing default, if any. See
   // app/(seller)/sell/signup/page.tsx.
   existingAccount?: { email: string; defaultAddress?: AddressInput };
+  // Set when the maker arrives from a plan card on /sell.
+  initialTier?: SellerTierId;
 }
 
-export default function SellerSignupForm({ existingAccount }: SellerSignupFormProps) {
+export default function SellerSignupForm({ existingAccount, initialTier }: SellerSignupFormProps) {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
@@ -65,7 +67,7 @@ export default function SellerSignupForm({ existingAccount }: SellerSignupFormPr
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [socialMediaUrls, setSocialMediaUrls] = useState<string[]>([""]);
   const [expectedMonthlySales, setExpectedMonthlySales] = useState("");
-  const [tier, setTier] = useState<SellerTier>("TIER_1");
+  const [tier, setTier] = useState<SellerTier>(initialTier ?? "TIER_1");
   const [referralEmail, setReferralEmail] = useState("");
 
   const [photos, setPhotos] = useState<PhotoSlot[]>(

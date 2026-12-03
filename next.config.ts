@@ -18,14 +18,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders() }];
   },
-
-  async redirects() {
-    return [
-      // "Start Selling" (Header) / "Open a Shop" (Footer) both point here —
-      // the actual signup form lives at /sell/signup.
-      { source: "/sell", destination: "/sell/signup", permanent: false },
-    ];
-  },
 };
 
 export default nextConfig;
