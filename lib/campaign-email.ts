@@ -78,7 +78,7 @@ export function addonWindowLetter(input: {
   const opens = formatCycleDate(input.cycle.windowOpens);
   const closes = formatCycleDate(input.cycle.windowCloses);
   const starts = formatCycleDate(input.cycle.cycleStart);
-  const ends = formatCycleDate(input.cycle.cycleEnd);
+  const ends = formatCycleDate(new Date(input.cycle.cycleEnd.getTime() - 24 * 60 * 60 * 1000));
   const lastChance = input.kind === "last_chance";
   const subject = lastChance ? "A last invitation, before the window closes" : "The selection window is open";
   const title = lastChance ? "Before the window closes" : "The window is open";

@@ -63,6 +63,7 @@ describe("campaign letters", () => {
 
   it("uses the brand colors, the postal address, and an unsubscribe link", () => {
     const allowed = new Set(ALLOWED_EMAIL_COLORS.map((color) => color.toLowerCase()));
+    expect(previews[0]?.letter.text).toContain("through Saturday, February 28, 2026");
     expect(previews.map((preview) => preview.letter.subject)).toEqual([
       "The selection window is open",
       "A last invitation, before the window closes",
