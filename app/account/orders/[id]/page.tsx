@@ -30,6 +30,7 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           sellerProfile: {
             include: { user: { select: { firstName: true, lastName: true, email: true } } },
           },
+          shipment: true,
         },
       },
     },
@@ -40,6 +41,15 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   // probe which order ids exist.
   if (!order || order.buyerId !== user.id) {
     notFound();
+  }
+
+  const shipments = new Map<string, typeof order.items>();
+  for (const item of order.items) {
+    if (item.fulfillmentMethod !== "SHIP") continue;
+    const key = item.shipmentId ?? item.id;
+    const group = shipments.get(key) ?? [];
+    group.push(item);
+    shipments.set(key, group);
   }
 
   return (
@@ -81,8 +91,49 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           <div className="grad-text font-serif text-[1.3rem] font-semibold">
             {formatPriceCents(order.totalAmountCents)}
           </div>
+          <a href={`/account/orders/${order.id}/invoice`} className="btn-secondary mt-4 inline-block">
+            Download invoice
+          </a>
         </div>
       </div>
+
+      {shipments.size > 0 ? (
+        <div className="mb-8 flex flex-col gap-4">
+          <div className="text-[0.62rem] uppercase tracking-[0.12em] text-[var(--rg-core)]">Tracking</div>
+          {[...shipments.values()].map((group) => {
+            const first = group[0];
+            if (!first) return null;
+            const trackingNumber = first.shipment?.trackingNumber ?? first.trackingNumber;
+            const carrier = first.carrier ?? first.shipment?.carrier;
+            return (
+              <div key={first.shipmentId ?? first.id} className="border border-[var(--border)] bg-[var(--charcoal)] p-5">
+                <div className="mb-1 text-[0.78rem] text-[var(--cream)]">
+                  {sellerDisplayName(first.sellerProfile)}
+                </div>
+                <div className="mb-3 text-[0.85rem] font-light text-[var(--muted2)]">
+                  {group.map((item) => item.product?.title ?? "Piece").join(", ")}
+                </div>
+                {trackingNumber ? (
+                  <div className="text-[0.85rem] font-light leading-relaxed text-[var(--muted2)]">
+                    <div>Carrier: {carrier ?? "Updating"}</div>
+                    <div>Tracking number: {trackingNumber}</div>
+                    <div>Estimated delivery: {first.shipment?.estimatedDelivery ?? "not available yet"}</div>
+                    {first.trackingUrl ? (
+                      <a className="text-[var(--rg-light)] underline" href={first.trackingUrl} target="_blank" rel="noreferrer">
+                        Track shipment
+                      </a>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-[0.85rem] font-light text-[var(--muted2)]">
+                    Tracking appears here after the artist prints the prepaid label.
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div className="mb-4 text-[0.62rem] uppercase tracking-[0.12em] text-[var(--rg-core)]">Items</div>
       <div className="flex flex-col gap-px bg-[var(--border)]">

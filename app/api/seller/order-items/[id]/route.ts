@@ -8,7 +8,8 @@ import { NextRequest, NextResponse } from "next/server";
 import type { ShippingStatus } from "@prisma/client";
 
 import { logError } from "@/lib/log";
-import { aggregateOrderStatus, lineChargeCents, orderFullyRefundedAfterCancel, planOrderItemChange, type LineStatus } from "@/lib/order-status";
+import { buyerRefundForLine } from "@/lib/platform-settlement";
+import { aggregateOrderStatus, orderFullyRefundedAfterCancel, planOrderItemChange, type LineStatus } from "@/lib/order-status";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
 import { getApprovedSeller } from "@/lib/require-seller";
@@ -40,6 +41,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     where: { id },
     include: {
       product: { select: { title: true } },
+      shipment: { select: { labelUrl: true } },
       order: {
         select: {
           id: true,
@@ -64,7 +66,14 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: "Choose shipped, delivered, or cancelled." }, { status: 400 });
   }
 
-  const chargeCents = lineChargeCents(orderItem);
+  // Shipping and insurance go back to the buyer only when the label was not
+  // bought. A purchased label means UpSycle already paid the carrier.
+  const refundable = buyerRefundForLine({
+    itemCents: orderItem.unitPriceCents * orderItem.quantity,
+    platformHeldCents: orderItem.shippingCostCents,
+    labelPurchased: Boolean(orderItem.shipment?.labelUrl),
+  });
+  const chargeCents = refundable.totalCents;
   const plan = planOrderItemChange({
     current: orderItem.shippingStatus,
     requested: body.shippingStatus,

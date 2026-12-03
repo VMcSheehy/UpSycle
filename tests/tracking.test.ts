@@ -185,11 +185,19 @@ describe("shipped email", () => {
     const content = orderEmailContent({
       kind: "shipped",
       orderId: "order-12345678",
-      productTitle: "Bowl",
+      artistName: "Ada Maker",
+      pieceNames: ["Bowl", "Cup"],
+      carrier: "USPS",
+      trackingNumber: "9400111899223344556677",
       trackingUrl: "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223344556677",
+      estimatedDelivery: "December 8, 2026",
     });
-    expect(content.subject).toBe("Your order shipped");
-    expect(content.text).toContain("Bowl");
+    expect(content.subject).toBe("Your piece has shipped");
+    expect(content.text).toContain("Artist: Ada Maker");
+    expect(content.text).toContain("Pieces: Bowl, Cup");
+    expect(content.text).toContain("Carrier: USPS");
+    expect(content.text).toContain("Tracking number: 9400111899223344556677");
     expect(content.text).toContain("https://tools.usps.com/go/TrackConfirmAction");
+    expect(content.text).toContain("Estimated delivery: December 8, 2026");
   });
 });

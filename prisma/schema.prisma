@@ -536,6 +536,9 @@ model Order {
   // buyerFeeRefundedCents is set after Stripe accepts that part of the refund.
   buyerServiceFeeCents  Int @default(0)
   buyerFeeRefundedCents Int @default(0)
+  // Receipt details. Tax is zero while Stripe Tax is not collecting.
+  taxCents   Int     @default(0)
+  cardLast4  String?
   // Unique so a retried Stripe webhook cannot insert a second order for the
   // same charge. Nulls stay allowed (Postgres unique indexes permit them).
   stripePaymentId  String? @unique
@@ -654,6 +657,7 @@ model Shipment {
   insured             Boolean  @default(false)
   trackingNumber      String?
   labelUrl            String?
+  estimatedDelivery   String?
   createdAt           DateTime @default(now())
 
   order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)

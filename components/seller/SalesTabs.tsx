@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { FulfillmentMethod, ShippingStatus } from "@prisma/client";
 
 import { formatPriceCents, shippingStatusLabel } from "@/lib/format";
+import { buyerRefundForLine } from "@/lib/platform-settlement";
 
 export interface SaleItemView {
   id: string;
@@ -333,7 +334,12 @@ export default function SalesTabs({
                       {inFlightIds.has(item.id) ? "Saving…" : "Mark as delivered"}
                     </button>
                   ) : item.shippingStatus === "CANCELLED" &&
-                    item.refundedAmountCents < item.unitPriceCents * item.quantity + item.shippingCostCents ? (
+                    item.refundedAmountCents <
+                      buyerRefundForLine({
+                        itemCents: item.unitPriceCents * item.quantity,
+                        platformHeldCents: item.shippingCostCents,
+                        labelPurchased: Boolean(item.labelUrl),
+                      }).totalCents ? (
                     <button
                       type="button"
                       onClick={() => updateStatus(item.id, "CANCELLED")}

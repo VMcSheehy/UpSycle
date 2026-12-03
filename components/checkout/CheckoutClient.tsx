@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/hooks/useCart";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
+import { checkoutChargeLines, checkoutItemLineCents } from "@/lib/platform-settlement";
 
 interface AddressOption {
   id: string;
@@ -151,18 +152,31 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
   }, [hydrated, addressId, lines, fulfillmentByProduct]);
 
   const validLines = lines.filter((l) => l.priceCents != null && l.available !== false);
-  const subtotalCents = validLines.reduce((sum, l) => sum + (l.priceCents ?? 0) * l.quantity, 0);
+  const subtotalCents = validLines.reduce(
+    (sum, line) => sum + checkoutItemLineCents(line.priceCents ?? 0, line.quantity),
+    0,
+  );
   const calculatedShipping = rateGroups.some((group) => group.mode === "calculated");
   const shippingCents = calculatedShipping
     ? rateGroups.reduce((sum, group) => {
         if (group.mode === "flat") return sum + (group.flatCents ?? 0);
         if (group.mode !== "calculated") return sum;
         const chosen = group.rates?.find((rate) => rate.id === rateChoice[group.sellerProfileId]) ?? group.rates?.[0];
-        const insurance = insuredBySeller[group.sellerProfileId] ? (group.insuranceFeeCents ?? 0) : 0;
-        return sum + (chosen?.buyerChargeCents ?? 0) + insurance;
+        return sum + (chosen?.buyerChargeCents ?? 0);
       }, 0)
     : validLines.reduce((sum, line) => sum + effectiveShippingCents(line), 0);
-  const totalCents = subtotalCents + buyerServiceFeeCents + shippingCents;
+  const insuranceCents = calculatedShipping
+    ? rateGroups.reduce((sum, group) => {
+        if (group.mode !== "calculated" || !insuredBySeller[group.sellerProfileId]) return sum;
+        return sum + (group.insuranceFeeCents ?? 0);
+      }, 0)
+    : 0;
+  const charges = checkoutChargeLines({
+    itemCents: subtotalCents,
+    shippingCents,
+    insuranceCents,
+  });
+  const totalCents = charges.totalCents + buyerServiceFeeCents;
   const distinctSellers = new Set(validLines.map((l) => l.sellerName).filter(Boolean));
   const hasShippingLine = validLines.some(
     (l) => !(l.offersLocalPickup && fulfillmentFor(l.productId) === "PICKUP"),
@@ -392,7 +406,7 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
               </div>
               {line.priceCents != null && (
                 <div className="shrink-0 text-[var(--cream)]">
-                  {formatPriceCents(line.priceCents * line.quantity + effectiveShippingCents(line))}
+                  {formatPriceCents(checkoutItemLineCents(line.priceCents, line.quantity))}
                 </div>
               )}
             </div>
@@ -413,7 +427,7 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
         <dl className="mb-6 space-y-2 text-[0.85rem]">
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Subtotal</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(subtotalCents)}</dd>
+            <dd className="text-[var(--cream)]">{formatPriceCents(charges.itemCents)}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
@@ -421,7 +435,11 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
           </div>
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Shipping</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(shippingCents)}</dd>
+            <dd className="text-[var(--cream)]">{formatPriceCents(charges.shippingCents)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-[var(--muted)]">Shipping insurance</dt>
+            <dd className="text-[var(--cream)]">{formatPriceCents(charges.insuranceCents)}</dd>
           </div>
           <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">
             <dt className="text-[var(--cream)]">Total</dt>

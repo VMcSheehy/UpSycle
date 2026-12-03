@@ -25,8 +25,10 @@ import { parseStoredCartLines } from "@/lib/stored-cart";
 import { paymentIntentIdFromSession, refundStripePayment } from "@/lib/stripe-refund";
 import { checkoutEventShouldFulfill } from "@/lib/stripe-events";
 import { attachOrderShipments } from "@/lib/order-shipments";
+import { cardLast4FromPaymentMethod } from "@/lib/invoice";
 import { sendOrderEmail } from "@/lib/order-email";
 import { logError } from "@/lib/log";
+import { getSiteUrl } from "@/lib/site-url";
 import {
   applyStripeBillingSignal,
   invoiceSubscriptionId,
@@ -196,6 +198,7 @@ async function handleCartCheckout(
       return NextResponse.json({ received: true, refunded: true, reason: result.reason });
     }
     await attachOrderShipments(result.orderId, pending.shipmentsJson);
+    await recordReceipt(stripe, session, stripePaymentId, result.orderId);
     await notifyOrderPlaced(result.orderId, result.refundedCents);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });
   } catch (err) {
@@ -273,6 +276,12 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
     if (!order?.buyer.email) return;
     const itemSubtotal = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
     const shipping = order.items.reduce((sum, item) => sum + item.shippingCostCents, 0);
+    let invoiceUrl: string | null = null;
+    try {
+      invoiceUrl = `${getSiteUrl()}/account/orders/${order.id}/invoice`;
+    } catch (err) {
+      logError("order-email.invoice-url", err, { orderId });
+    }
     await sendOrderEmail({
       to: order.buyer.email,
       kind: "placed",
@@ -282,9 +291,31 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
       itemSubtotalCents: itemSubtotal,
       shippingCents: shipping,
       totalAmountCents: order.totalAmountCents,
+      invoiceUrl,
     });
   } catch (err) {
     logError("order-email.placed", err, { orderId });
+  }
+}
+
+async function recordReceipt(
+  stripe: Stripe,
+  session: Stripe.Checkout.Session,
+  stripePaymentId: string,
+  orderId: string,
+): Promise<void> {
+  try {
+    const taxCents = session.total_details?.amount_tax ?? 0;
+    const paymentIntent = await stripe.paymentIntents.retrieve(stripePaymentId, {
+      expand: ["payment_method"],
+    });
+    const cardLast4 = cardLast4FromPaymentMethod(paymentIntent.payment_method);
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { taxCents, ...(cardLast4 ? { cardLast4 } : {}) },
+    });
+  } catch (err) {
+    logError("order.receipt", err, { orderId });
   }
 }
 

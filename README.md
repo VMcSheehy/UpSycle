@@ -69,7 +69,7 @@ Checkout adds a buyer service fee on the item subtotal. Shipping, insurance, and
 
 ## Calculated shipping
 
-The buyer pays shipping. Sellers do not. EasyPost is the default carrier account, behind the same provider used for tracking, so Shippo can be added later without rewriting checkout.
+The buyer pays shipping and any shipping insurance to UpSycle. That money stays with UpSycle. UpSycle buys the EasyPost label, and the seller prints it without paying postage. A seller payout is the item price only. `SHIPPING_MARKUP` defaults to 0 and is kept by the platform. EasyPost is the default carrier account, behind the same provider used for tracking, so Shippo can be added later without rewriting checkout.
 
 On each listing the seller picks a package preset (jewelry, photograph, framed art, glass, woodworking) or types length, width, height, and weight. They can change the numbers after picking a preset. A flat shipping rate stays on the listing for when live rates are off. "Oversized / needs freight quote" removes the item from checkout and shows a request form. That request is saved and emailed to the seller.
 
