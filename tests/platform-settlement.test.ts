@@ -9,6 +9,7 @@ import {
   settleCharge,
   settleFreightCharge,
 } from "@/lib/platform-settlement";
+import { buyerServiceFeeCents } from "@/lib/buyer-fee";
 import { parseShippingMarkup, stripeShippingLines } from "@/lib/shipping";
 
 const painting = {

@@ -10,7 +10,7 @@ import { logError, logWarning } from "@/lib/log";
 import { aggregateOrderStatus } from "@/lib/order-status";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
-import { carrierFromProvider, decideTrackingUpdate, verifyTrackingSignature } from "@/lib/tracking";
+import { carrierFromProvider, decideTrackingUpdate, estimatedDeliveryLabel, verifyTrackingSignature } from "@/lib/tracking";
 import { trackingWebhookSecret } from "@/lib/tracking-provider";
 
 interface TrackerResult {
@@ -21,6 +21,7 @@ interface TrackerResult {
   status?: string;
   status_detail?: string;
   public_url?: string | null;
+  est_delivery_date?: string | null;
 }
 
 interface TrackingEventBody {
@@ -77,6 +78,7 @@ export async function POST(request: NextRequest) {
     select: {
       id: true,
       orderId: true,
+      shipmentId: true,
       shippingStatus: true,
       product: { select: { title: true } },
       order: { select: { buyer: { select: { email: true } } } },
@@ -98,19 +100,42 @@ export async function POST(request: NextRequest) {
       if (existing) return { duplicate: true as const, emails: [] as EmailNotice[] };
 
       const emails: EmailNotice[] = [];
+      const estimate = estimatedDeliveryLabel({ estDeliveryDate: tracker.est_delivery_date });
+      const shipmentIds = [
+        ...new Set(items.map((item) => item.shipmentId).filter((id): id is string => Boolean(id))),
+      ];
+      if (shipmentIds.length > 0 && (estimate || trackingNumber)) {
+        await tx.shipment.updateMany({
+          where: { id: { in: shipmentIds } },
+          data: {
+            ...(estimate ? { estimatedDelivery: estimate } : {}),
+            ...(trackingNumber ? { trackingNumber } : {}),
+          },
+        });
+      }
       for (const item of items) {
         const decision = decideTrackingUpdate({
           current: item.shippingStatus,
           carrierStatus: tracker.status,
           statusDetail: tracker.status_detail,
         });
-        if ("ignore" in decision) continue;
+        const trackingPatch = {
+          ...(tracker.public_url ? { trackingUrl: tracker.public_url } : {}),
+          ...(trackingNumber ? { trackingNumber } : {}),
+          ...(carrier ? { carrier } : {}),
+        };
+        if ("ignore" in decision) {
+          if (Object.keys(trackingPatch).length > 0) {
+            await tx.orderItem.update({ where: { id: item.id }, data: trackingPatch });
+          }
+          continue;
+        }
 
         await tx.orderItem.update({
           where: { id: item.id },
           data: {
             shippingStatus: decision.status,
-            ...(tracker.public_url ? { trackingUrl: tracker.public_url } : {}),
+            ...trackingPatch,
           },
         });
         const lines = await tx.orderItem.findMany({

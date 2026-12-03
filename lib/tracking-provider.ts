@@ -1,6 +1,6 @@
 import { logError, logWarning } from "@/lib/log";
 import { dollarsToCents } from "@/lib/shipping";
-import { providerCarrierCode, type ShippingCarrier } from "@/lib/tracking";
+import { estimatedDeliveryLabel, providerCarrierCode, type ShippingCarrier } from "@/lib/tracking";
 
 export interface RegisteredTracker {
   trackerId: string | null;
@@ -23,6 +23,7 @@ export interface PurchasedLabel {
   labelUrl: string;
   labelCostCents: number;
   publicUrl: string | null;
+  estimatedDelivery: string | null;
 }
 
 export interface QuoteAddress {
@@ -186,8 +187,8 @@ class EasyPostTrackingProvider implements TrackingProvider {
       const body = (await response.json()) as {
         tracking_code?: string;
         postage_label?: { label_url?: string; label_pdf_url?: string };
-        selected_rate?: { rate?: string };
-        tracker?: { public_url?: string | null };
+        selected_rate?: { rate?: string; delivery_days?: number | null; delivery_date?: string | null };
+        tracker?: { public_url?: string | null; est_delivery_date?: string | null };
       };
       const labelUrl = body.postage_label?.label_pdf_url || body.postage_label?.label_url;
       if (!body.tracking_code || !labelUrl) return null;
@@ -196,6 +197,10 @@ class EasyPostTrackingProvider implements TrackingProvider {
         labelUrl,
         labelCostCents: body.selected_rate?.rate != null ? dollarsToCents(body.selected_rate.rate) : 0,
         publicUrl: body.tracker?.public_url ?? null,
+        estimatedDelivery: estimatedDeliveryLabel({
+          estDeliveryDate: body.tracker?.est_delivery_date ?? body.selected_rate?.delivery_date,
+          deliveryDays: body.selected_rate?.delivery_days,
+        }),
       };
     } catch (err) {
       logError("shipping.buy_failed", err, { provider: this.name });

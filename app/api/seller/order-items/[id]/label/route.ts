@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 
+import { sellerDisplayName } from "@/lib/format";
 import { aggregateOrderStatus } from "@/lib/order-status";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
@@ -27,6 +28,7 @@ export async function POST(_request: Request, { params }: RouteContext) {
     include: {
       shipment: true,
       product: { select: { title: true } },
+      sellerProfile: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
       order: {
         select: {
           id: true,
@@ -73,7 +75,11 @@ export async function POST(_request: Request, { params }: RouteContext) {
   await prisma.$transaction(async (tx) => {
     await tx.shipment.update({
       where: { id: orderItem.shipment!.id },
-      data: { labelUrl: purchased.labelUrl, trackingNumber: purchased.trackingNumber },
+      data: {
+        labelUrl: purchased.labelUrl,
+        trackingNumber: purchased.trackingNumber,
+        ...(purchased.estimatedDelivery ? { estimatedDelivery: purchased.estimatedDelivery } : {}),
+      },
     });
     for (const line of lines) {
       if (line.shippingStatus === "CANCELLED" || line.shippingStatus === "DELIVERED") continue;
@@ -98,12 +104,17 @@ export async function POST(_request: Request, { params }: RouteContext) {
     });
   });
 
+  const pieceNames = lines.map((line) => line.product.title).filter((title): title is string => Boolean(title));
   await sendOrderEmail({
     to: orderItem.order.buyer.email,
     kind: "shipped",
     orderId: orderItem.order.id,
-    productTitle: lines[0]?.product.title ?? orderItem.product.title,
+    artistName: sellerDisplayName(orderItem.sellerProfile),
+    pieceNames: pieceNames.length > 0 ? pieceNames : [orderItem.product.title],
+    carrier: orderItem.shipment.carrier ?? undefined,
+    trackingNumber: purchased.trackingNumber,
     trackingUrl,
+    estimatedDelivery: purchased.estimatedDelivery,
   });
 
   return NextResponse.json({ labelUrl: purchased.labelUrl, trackingNumber: purchased.trackingNumber });

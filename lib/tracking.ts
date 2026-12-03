@@ -67,6 +67,28 @@ export function carrierTrackingUrl(carrier: ShippingCarrier, trackingNumber: str
   }
 }
 
+/** Buyer-facing delivery estimate from an EasyPost date or a day count. */
+export function estimatedDeliveryLabel(input: {
+  estDeliveryDate?: string | null;
+  deliveryDays?: number | null;
+}): string | null {
+  if (input.estDeliveryDate) {
+    const date = new Date(input.estDeliveryDate);
+    if (!Number.isNaN(date.getTime())) {
+      return date.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+    }
+  }
+  if (input.deliveryDays != null && input.deliveryDays > 0) {
+    return `About ${input.deliveryDays} day${input.deliveryDays === 1 ? "" : "s"}`;
+  }
+  return null;
+}
+
 const EXCEPTION_DETAILS = new Set([
   "damaged",
   "lost",

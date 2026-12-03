@@ -10,11 +10,17 @@ export function orderEmailContent(input: {
   productTitle?: string;
   refundCents?: number;
   trackingUrl?: string | null;
+  trackingNumber?: string | null;
   detail?: string | null;
   buyerServiceFeeCents?: number;
   itemSubtotalCents?: number;
   shippingCents?: number;
   totalAmountCents?: number;
+  invoiceUrl?: string | null;
+  artistName?: string | null;
+  pieceNames?: string[];
+  carrier?: string | null;
+  estimatedDelivery?: string | null;
 }): { subject: string; text: string } {
   const shortId = input.orderId.slice(0, 8);
   const item = input.productTitle ? ` (${input.productTitle})` : "";
@@ -33,14 +39,28 @@ export function orderEmailContent(input: {
           : "";
       return {
         subject: `UpSycle Market order ${shortId}`,
-        text: `We received your UpSycle Market order ${input.orderId}.${receipt}${refund} Each seller ships their own items. You can review the order in your account.`,
+        text: `We received your UpSycle Market order ${input.orderId}.${receipt}${refund} Each seller ships their own items. You can review the order in your account.${
+          input.invoiceUrl ? ` Your invoice: ${input.invoiceUrl}` : ""
+        }`,
       };
     }
-    case "shipped":
-      return {
-        subject: "Your order shipped",
-        text: `An item in order ${input.orderId}${item} has shipped.${track}`,
-      };
+    case "shipped": {
+      const pieces =
+        input.pieceNames && input.pieceNames.length > 0
+          ? input.pieceNames.join(", ")
+          : input.productTitle ?? "your piece";
+      const lines = [
+        "Your piece has shipped.",
+        `Artist: ${input.artistName ?? "the artist"}`,
+        `Pieces: ${pieces}`,
+        `Carrier: ${input.carrier ?? "not available"}`,
+        `Tracking number: ${input.trackingNumber ?? "not available"}`,
+        input.trackingUrl ? `Track: ${input.trackingUrl}` : "Track: not available yet",
+        `Estimated delivery: ${input.estimatedDelivery ?? "not available yet"}`,
+        `Order: ${input.orderId}`,
+      ].filter((line): line is string => Boolean(line));
+      return { subject: "Your piece has shipped", text: lines.join("\n") };
+    }
     case "delivered":
       return {
         subject: `Your UpSycle Market order ${shortId} was delivered`,
