@@ -9,9 +9,6 @@ import FeaturedBadge from "@/components/FeaturedBadge";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { buyerFeeRangeLabel, buyerFeeScheduleSentence, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
-import { formatTierPrice, startingPlan } from "@/lib/tiers";
-
-const artistPlanPrice = formatTierPrice(startingPlan().monthlyPriceCents);
 
 // Featured products below are fetched live from the DB, so this page can't
 // be statically generated at build time (no DATABASE_URL available then).
@@ -27,7 +24,7 @@ const trustItems = [
 
 const categoryBlurbs: Record<string, string> = {
   jewelry: "Necklaces, earrings, bracelets & more — reclaimed metals and stones shaped by hand.",
-  "home-goods": "Wood working, glass blowing, and pottery — handmade pieces for everyday life.",
+  "home-goods": "Wood, glass, and painting for the home.",
   furniture: "Dressers, tables, chairs & more — given a second life by hand.",
 };
 
@@ -36,7 +33,7 @@ const howItWorksCards = [
     num: "01",
     type: "For Buyers",
     title: "Discover Work You'll Treasure",
-    desc: "Browse curated, upcycled and handmade pieces — each with the artist's full story behind it. Every item is one-of-a-kind. When it's gone, it's gone.",
+    desc: "Browse a curated fine-art marketplace. Each work carries the artist's name, and when it is gone, it is gone.",
     feeAmount: buyerFeeRangeLabel(),
     feeLabel: `buyer service fee on the item subtotal · ${formatPriceCents(BUYER_FEE_MINIMUM_CENTS)} minimum · shipping is separate`,
   },
@@ -45,21 +42,21 @@ const howItWorksCards = [
     type: "For Artists",
     title: "Your Craft, Your Platform",
     desc: "List your work in a space built specifically for makers. No competing with factory goods. No getting lost in a catalog of millions.",
-    feeAmount: artistPlanPrice,
-    feeLabel: "per month · flat subscription, no per-sale commissions",
+    feeAmount: "Plan",
+    feeLabel: "flat monthly plan · prices are on the Sell page for artists",
   },
   {
     num: "03",
     type: "Payments",
     title: "Simple, Transparent Pricing",
-    desc: `No hidden fees. ${buyerFeeScheduleSentence()} Artists pay ${artistPlanPrice}/month. Every dollar is clear so makers can focus on creating.`,
+    desc: `No hidden fees. ${buyerFeeScheduleSentence()} Artists pay a flat monthly plan. Prices are on the Sell page.`,
     feeAmount: "Stripe",
     feeLabel: "secure processing · fast payouts",
   },
 ];
 
 const artistValues = [
-  "Zero tolerance for resellers — every listing must be handmade or upcycled by the seller personally",
+  "Every listing is work made by the artist. Resale is not allowed.",
   "Each artist receives a featured profile with their story, craft, and creative vision front and center",
   "A monthly subscription — makers keep more of every sale with no per-transaction commissions",
   "Our founder personally travels to discover makers — city by city, market by market, studio by studio",
@@ -175,21 +172,23 @@ export default async function Home() {
         />
 
         <div className="relative z-[2] flex flex-col items-center">
-          <Image
-            src="/brand/logo-full.webp"
-            alt="UpSycle Market — Created By US, Treasured by You"
-            width={715}
-            height={720}
-            priority
-            quality={90}
-            sizes="(max-width: 768px) 68vw, 300px"
-            className="mb-5 h-auto w-[min(68vw,300px)]"
-          />
-          <p className="mb-4 text-[0.84rem] font-light tracking-[0.08em] text-[var(--cream)]">
-            A marketplace supporting only independent artists
+          {featuredProducts[0]?.photos[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element -- listing photos are stored on the shop CDN
+            <img
+              src={featuredProducts[0].photos[0].url}
+              alt={featuredProducts[0].title}
+              className="mb-8 h-[62vh] w-[min(92vw,920px)] object-cover"
+            />
+          ) : (
+            <div className="mb-8 flex h-[48vh] w-[min(92vw,920px)] items-end bg-[#000000] p-8">
+              <p className="font-serif text-4xl text-[#FFEBE4]">Artwork leads the room.</p>
+            </div>
+          )}
+          <p className="mb-4 text-[0.84rem] font-light tracking-[0.08em] text-[#FFEBE4]">
+            A curated fine-art marketplace
           </p>
-          <p className="mb-12 text-[0.65rem] font-medium tracking-[0.22em] uppercase text-[var(--rg-core)] opacity-85">
-            Handmade &nbsp;·&nbsp; Upcycled &nbsp;·&nbsp; Sustainable
+          <p className="mb-12 text-[0.65rem] font-medium tracking-[0.22em] uppercase text-[#C78A6E]">
+            Jewelry · Painting · Photography · Glass · Woodworking
           </p>
 
           <div className="mb-16 flex flex-wrap justify-center gap-3.5">
@@ -213,21 +212,35 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Slim maker note. Full plan prices live on /sell, not here. */}
-      <Link
-        href="/sell"
-        className="block bg-[#FFEBE4] no-underline"
-        style={{ color: "#000000" }}
-      >
-        <div className="sec-max flex flex-col items-start justify-between gap-4 px-6 py-[18px] sm:flex-row sm:items-center md:px-14">
-          <p className="text-[0.92rem] font-medium tracking-[0.02em] text-[#000000]">
-            Sell your handmade work, plans from <strong className="font-semibold">{artistPlanPrice}/mo</strong>
-          </p>
-          <span className="inline-flex shrink-0 items-center justify-center bg-[#000000] px-5 py-3 text-[0.68rem] font-semibold tracking-[0.18em] text-[#FFEBE4] uppercase">
-            See seller plans
-          </span>
+      <section className="bg-[#000000] px-6 py-16 md:px-14">
+        <div className="sec-max">
+          <div className="mb-6 text-[0.65rem] uppercase tracking-[0.2em] text-[#C78A6E]">Art forms</div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            {[
+              ["Jewelry", "/browse/jewelry"],
+              ["Painting", "/browse/painting"],
+              ["Photography", "/browse/photography"],
+              ["Glass", "/browse/glass"],
+              ["Woodworking", "/browse/woodworking"],
+            ].map(([name, href]) => (
+              <Link key={name} href={href} className="border border-[#C78A6E] bg-[#000000] px-4 py-8 text-center text-[#FFEBE4] no-underline">
+                {name}
+              </Link>
+            ))}
+          </div>
         </div>
-      </Link>
+      </section>
+      <section className="bg-[#FFEBE4] px-6 py-10 text-[#000000] md:px-14">
+        <div className="sec-max flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-[0.65rem] uppercase tracking-[0.18em]">Launch date coming soon</p>
+            <p className="font-serif text-3xl">upsyclemarket.com</p>
+          </div>
+          <Link href="/trade" className="bg-[#000000] px-5 py-3 text-[0.68rem] uppercase tracking-[0.16em] text-[#FFEBE4] no-underline">
+            Trade for designers
+          </Link>
+        </div>
+      </section>
 
       {/* ═══ HOW WE ARE DIFFERENT ═══ */}
       <section className="bg-[var(--charcoal)] px-6 py-24 md:px-14">
@@ -238,10 +251,8 @@ export default async function Home() {
             <br className="hidden md:block" /> and never had
           </h2>
           <p className="mb-14 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
-            Woodworkers. Jewelers. Potters. Glass blowers. Upcycled furniture makers. These artists
-            are selling their finest work at local fairs when they deserve to reach thousands.
-            UpSycle Market gives them a permanent home &mdash; a curated worldwide showcase where
-            independent artistry is the only standard and one of a kind is the only product.
+            Jewelers, painters, photographers, glass artists, and woodworkers. UpSycle is a curated
+            fine-art marketplace for work made by the artist.
           </p>
 
           <div className="mx-auto mb-14 h-px w-16 bg-[var(--border)]" />
@@ -561,7 +572,7 @@ export default async function Home() {
             Traveling this country, I found artists whose work stopped me cold &mdash; a jewelry
             maker in New Mexico crafting pieces from reclaimed silver and desert stone, a glass
             blower in Seattle turning salvaged glass into unrepeatable vessels of color, a potter
-            in Connecticut whose quiet, handmade work you instinctively reach out to hold. Masters,
+            in Connecticut whose quiet work you instinctively reach out to hold. Masters,
             every one of them. Known only to the communities lucky enough to live nearby.
           </p>
 
@@ -594,14 +605,11 @@ export default async function Home() {
           </div>
 
           <p className="mb-4 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
-            UpSycle Market is a curated marketplace built exclusively for upcycled and handmade
-            goods. Every maker is vetted. Every item has a story. Nothing here is mass-produced.
-            Nothing here exists anywhere else.
+            UpSycle Market is a curated fine-art marketplace. Every artist is reviewed. Every work
+            is one of a kind. Nothing here is mass-produced.
           </p>
           <p className="mb-4 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
-            The upcycled goods market is projected to double by 2030. Every item sold is one less
-            in a landfill. We are not trying to be the biggest marketplace &mdash; we are trying to
-            be the most intentional one.
+            We are not trying to be the biggest marketplace. We are trying to be a careful one.
           </p>
           <p className="text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
             Beautiful pieces are found, many times by accident. UpSycle Market gives artists a

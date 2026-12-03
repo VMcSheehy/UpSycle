@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
 import { inchesToTenths, ouncesToGrams } from "@/lib/shipping";
-import { type ProductInput, validateProductInput } from "@/lib/validation/product";
+import { maxListingPhotos, type ProductInput, validateProductInput } from "@/lib/validation/product";
 
 export async function POST(request: NextRequest) {
   const auth = await resolveSellerAuth();
@@ -26,7 +26,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ errors: ["Request body must be valid JSON."] }, { status: 400 });
   }
 
-  const errors = validateProductInput(body, { ownerUserId: auth.seller.userId });
+  const errors = validateProductInput(body, {
+    ownerUserId: auth.seller.userId,
+    maxPhotos: maxListingPhotos(auth.seller.tier),
+  });
   if (errors.length > 0) {
     return NextResponse.json({ errors }, { status: 400 });
   }

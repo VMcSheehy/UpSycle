@@ -436,6 +436,23 @@ model Category {
   @@map("categories")
 }
 
+// Admin-curated homepage spots. Artist of the Week is unpaid. Featured works
+// sit beside at most four paid Highlighted slots.
+model HomepageCuration {
+  id              String   @id @default(uuid())
+  kind            String
+  sellerProfileId String?
+  productId       String?
+  portraitUrl     String?
+  studioPhotoUrl  String?
+  position        Int      @default(0)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  @@index([kind, active])
+  @@map("homepage_curations")
+}
+
 // ---------------------------------------------------------------------------
 // Products
 // ---------------------------------------------------------------------------

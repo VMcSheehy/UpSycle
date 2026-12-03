@@ -194,7 +194,7 @@ export async function renderInvoicePdf(invoice: Invoice, logoPng: Uint8Array): P
   drawText(page, `Payment method ${payment}`, 36, y, 10, font);
 
   page.drawRectangle({ x: 0, y: 0, width: 612, height: 28, color: COLOR.clay });
-  page.drawText("Created By US, Treasured By You", {
+  page.drawText("UpSycle Market", {
     x: 36,
     y: 10,
     size: 9,

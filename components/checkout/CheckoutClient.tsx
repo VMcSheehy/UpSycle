@@ -54,12 +54,25 @@ interface SellerRateGroup {
 
 type FulfillmentMethod = "SHIP" | "PICKUP";
 
-export default function CheckoutClient({ addresses }: { addresses: AddressOption[] }) {
+export default function CheckoutClient({
+  addresses,
+  guest = false,
+}: {
+  addresses: AddressOption[];
+  guest?: boolean;
+}) {
   const { items, hydrated } = useCart();
   const [lines, setLines] = useState<ResolvedLine[]>([]);
   const [buyerServiceFeeCents, setBuyerServiceFeeCents] = useState(0);
   const [loading, setLoading] = useState(false);
   const [addressId, setAddressId] = useState<string | undefined>(addresses[0]?.id);
+  const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestName, setGuestName] = useState("");
+  const [addrLine1, setAddrLine1] = useState("");
+  const [addrCity, setAddrCity] = useState("");
+  const [addrState, setAddrState] = useState("");
+  const [addrPostal, setAddrPostal] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fulfillmentByProduct, setFulfillmentByProduct] = useState<Record<string, FulfillmentMethod>>({});
@@ -187,7 +200,9 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
     !loading &&
     validLines.length === lines.length &&
     lines.length > 0 &&
-    (!hasShippingLine || !!addressId) &&
+    (!hasShippingLine ||
+      (!addingAddress && !!addressId) ||
+      (addingAddress && Boolean(addrLine1 && addrCity && addrState && addrPostal) && (!guest || guestEmail.includes("@")))) &&
     !ratesLoading &&
     !rateGroups.some((group) => group.mode === "freight") &&
     rateGroups.every((group) => group.mode !== "calculated" || Boolean(rateChoice[group.sellerProfileId] || group.rates?.[0]));
@@ -202,7 +217,19 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           items: items.map((i) => ({ ...i, fulfillmentMethod: fulfillmentFor(i.productId) })),
-          shippingAddressId: hasShippingLine ? addressId : undefined,
+          shippingAddressId: hasShippingLine && !addingAddress ? addressId : undefined,
+          ...(addingAddress
+            ? {
+                newAddress: {
+                  line1: addrLine1,
+                  city: addrCity,
+                  state: addrState,
+                  postalCode: addrPostal,
+                  country: "US",
+                },
+              }
+            : {}),
+          ...(guest ? { guest: { email: guestEmail, firstName: guestName } } : {}),
           shipments: rateGroups
             .filter((group) => group.mode === "calculated")
             .map((group) => ({
@@ -252,11 +279,13 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
         {hasShippingLine ? (
           <>
             <h2 className="mb-4 font-serif text-[1.2rem] text-[var(--cream)]">Shipping Address</h2>
-            {addresses.length === 0 ? (
-              <p className="form-error">
-                We couldn&rsquo;t find a saved shipping address on your account. Please contact support.
-              </p>
-            ) : (
+            {guest ? (
+              <div className="mb-6 grid gap-3">
+                <input className="border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[var(--cream)]" placeholder="Email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} />
+                <input className="border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[var(--cream)]" placeholder="Name" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+              </div>
+            ) : null}
+            {addresses.length > 0 && !addingAddress ? (
               <div className="mb-10 space-y-3">
                 {addresses.map((address) => (
                   <label
@@ -290,6 +319,18 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
                   </label>
                 ))}
               </div>
+            ) : null}
+            {addingAddress ? (
+              <div className="mb-10 grid gap-3">
+                <input className="border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[var(--cream)]" placeholder="Street address" value={addrLine1} onChange={(e) => setAddrLine1(e.target.value)} />
+                <input className="border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[var(--cream)]" placeholder="City" value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
+                <input className="border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[var(--cream)]" placeholder="State" value={addrState} onChange={(e) => setAddrState(e.target.value)} />
+                <input className="border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[var(--cream)]" placeholder="ZIP" value={addrPostal} onChange={(e) => setAddrPostal(e.target.value)} />
+              </div>
+            ) : (
+              <button type="button" className="mb-10 text-[0.75rem] uppercase tracking-[0.12em] text-[var(--rg-light)]" onClick={() => setAddingAddress(true)}>
+                Use a new address
+              </button>
             )}
           </>
         ) : (
@@ -415,8 +456,7 @@ export default function CheckoutClient({ addresses }: { addresses: AddressOption
 
         {distinctSellers.size > 1 && (
           <p className="form-hint mt-4">
-            This order includes items from {distinctSellers.size} different sellers. It will be paid for as a
-            single charge to UpSycle Market; each seller ships their own items independently, and you can track
+            This order includes work from {distinctSellers.size} artists. It is one charge to UpSycle. Each artist ships their own work, and you can track
             each item&rsquo;s shipping status separately once the order is placed.
           </p>
         )}

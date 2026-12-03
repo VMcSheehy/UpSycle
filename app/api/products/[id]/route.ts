@@ -16,8 +16,8 @@ import { reorderProductPriority } from "@/lib/product-priority";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
 import { inchesToTenths, ouncesToGrams, presetById } from "@/lib/shipping";
 import {
-  MAX_PRODUCT_PHOTOS,
   MIN_PRODUCT_PHOTOS,
+  maxListingPhotos,
   type ProductInput,
   isAllowedProductPhotoUrl,
   isAllowedProofUrl,
@@ -93,8 +93,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
   if (body.photoUrls !== undefined) {
     const photoUrls = body.photoUrls.map((u) => u.trim()).filter(Boolean);
-    if (photoUrls.length < MIN_PRODUCT_PHOTOS || photoUrls.length > MAX_PRODUCT_PHOTOS) {
-      errors.push(`Between ${MIN_PRODUCT_PHOTOS} and ${MAX_PRODUCT_PHOTOS} product photos are required.`);
+    const photoCap = maxListingPhotos(auth.seller.tier);
+    if (photoUrls.length < MIN_PRODUCT_PHOTOS || photoUrls.length > photoCap) {
+      errors.push(`A listing needs ${MIN_PRODUCT_PHOTOS} to ${photoCap} photos.`);
     } else if (photoUrls.some((url) => !isAllowedProductPhotoUrl(url, auth.seller.userId))) {
       errors.push("Product photos must be uploaded to UpSycle.");
     }

@@ -75,6 +75,7 @@ async function uploadFile(
 }
 
 interface ProductFormProps {
+  maxPhotos?: number;
   categories: CategoryOption[];
   /** Present => edit mode (PATCH an existing product); absent => create (POST). */
   product?: ExistingProduct;
@@ -88,8 +89,9 @@ interface ProductFormProps {
  * client-side validation mirrored from lib/validation/product.ts (the API
  * route re-validates authoritatively).
  */
-export default function ProductForm({ categories, product }: ProductFormProps) {
+export default function ProductForm({ categories, product, maxPhotos = MAX_PRODUCT_PHOTOS }: ProductFormProps) {
   const router = useRouter();
+  const photoCap = maxPhotos;
   const isEdit = Boolean(product);
 
   const [title, setTitle] = useState(product?.title ?? "");
@@ -189,7 +191,7 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
   }
 
   function addPhotoSlot() {
-    setPhotos((prev) => (prev.length < MAX_PRODUCT_PHOTOS ? [...prev, { ...emptySlot }] : prev));
+    setPhotos((prev) => (prev.length < photoCap ? [...prev, { ...emptySlot }] : prev));
   }
 
   function handleProofSelect(fileList: FileList | null) {
@@ -236,7 +238,7 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
       photoUrls: photos.map((p) => p.uploadedUrl ?? ""),
     };
 
-    const errors = validateProductInput(payload);
+    const errors = validateProductInput(payload, { maxPhotos: photoCap });
     if (errors.length > 0) {
       setFormErrors(errors);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -523,7 +525,7 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
           Product Photos <span className="text-[var(--rg-core)]">*</span>
         </h2>
         <p className="mb-4 text-[0.78rem] font-light text-[var(--muted2)]">
-          Upload {MIN_PRODUCT_PHOTOS}–{MAX_PRODUCT_PHOTOS} photos of this exact item.
+          Upload {MIN_PRODUCT_PHOTOS}–{photoCap} photos of this exact item.
         </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
           {photos.map((slot, index) => (
@@ -585,7 +587,7 @@ export default function ProductForm({ categories, product }: ProductFormProps) {
             </div>
           ))}
         </div>
-        {photos.length < MAX_PRODUCT_PHOTOS && (
+        {photos.length < photoCap && (
           <button type="button" className={`${addLinkClass} mt-3`} onClick={addPhotoSlot}>
             + Add another photo
           </button>

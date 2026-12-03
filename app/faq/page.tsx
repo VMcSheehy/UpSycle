@@ -37,9 +37,9 @@ export default function FaqPage() {
               <div>
                 <h2 className={questionClass}>What can I buy here?</h2>
                 <p className={answerClass}>
-                  Handmade and upcycled goods from independent artists. Every piece is one of a
-                  kind. UpSycle Market does not allow factory goods or resellers. Every listing
-                  must be handmade or upcycled by the seller personally.
+                  Fine art from independent artists: jewelry, painting, photography, glass, and
+                  woodworking. Every piece is one of a kind. UpSycle does not allow factory goods
+                  or resellers. Every listing is work made by the artist.
                 </p>
               </div>
               <div>

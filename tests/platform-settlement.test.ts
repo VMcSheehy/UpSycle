@@ -23,7 +23,9 @@ describe("platform shipping settlement", () => {
     expect(PLAN_SALE_DEDUCTION_CENTS).toBe(0);
     expect(parseShippingMarkup(undefined)).toEqual({ kind: "flat", cents: 0 });
 
-    const feeCents = 15_400;
+    const feeCents = buyerServiceFeeCents(240_000);
+    expect(feeCents).toBe(15_400);
+    expect(240_000 + 4_500 + 1_200 + feeCents).toBe(261_100);
     const settlement = settleCharge({
       lines: [painting],
       buyerServiceFeeCents: feeCents,
