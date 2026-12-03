@@ -19,6 +19,7 @@ export interface CreateOrderInput {
   buyerId: string;
   shippingAddressId: string | null;
   totalAmountCents: number;
+  buyerServiceFeeCents: number;
   stripePaymentId: string;
   lines: StoredCartLine[];
 }
@@ -51,6 +52,7 @@ export interface CartFulfillmentInput {
     buyerId: string;
     shippingAddressId: string | null;
     totalAmountCents: number;
+    buyerServiceFeeCents?: number;
     lines: StoredCartLine[] | null;
   };
   store: CheckoutStore;
@@ -139,7 +141,12 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
   const locked = await input.store.withPaymentLock(stripePaymentId, async (tx) => {
     const existing = await tx.findOrderByStripePaymentId(stripePaymentId);
     if (existing) {
-      return { duplicate: existing, order: null as { id: string } | null, skipped: [] as StoredCartLine[] };
+      return {
+        duplicate: existing,
+        order: null as { id: string } | null,
+        skipped: [] as StoredCartLine[],
+        refundDueCents: 0,
+      };
     }
 
     const fulfilled: StoredCartLine[] = [];
@@ -150,7 +157,12 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
       else skipped.push(line);
     }
 
-    const refundDueCents = orderTotalCents(skipped);
+    // A full refund (nothing left to ship) returns the buyer service fee.
+    // A partial stock refund returns only the missing lines. The fee stays
+    // on the order because the rest of the order was still purchased.
+    const buyerServiceFeeCents = pending.buyerServiceFeeCents ?? 0;
+    const refundDueCents =
+      orderTotalCents(skipped) + (fulfilled.length === 0 ? buyerServiceFeeCents : 0);
     if (fulfilled.length === 0) {
       await tx.savePending({
         status: "REFUNDED",
@@ -158,13 +170,14 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
         refundDueCents,
         refundedAmountCents: 0,
       });
-      return { duplicate: null, order: null, skipped };
+      return { duplicate: null, order: null, skipped, refundDueCents };
     }
 
     const order = await tx.createOrder({
       buyerId: pending.buyerId,
       shippingAddressId: pending.shippingAddressId,
-      totalAmountCents: orderTotalCents(fulfilled),
+      totalAmountCents: orderTotalCents(fulfilled) + buyerServiceFeeCents,
+      buyerServiceFeeCents,
       stripePaymentId,
       lines: fulfilled,
     });
@@ -174,14 +187,14 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
       refundDueCents,
       refundedAmountCents: 0,
     });
-    return { duplicate: null, order, skipped };
+    return { duplicate: null, order, skipped, refundDueCents };
   });
 
   if (locked.duplicate) {
     return { outcome: "duplicate", orderId: locked.duplicate.id };
   }
 
-  const refundedCents = orderTotalCents(locked.skipped);
+  const refundedCents = locked.refundDueCents;
   if (refundedCents > 0) {
     await input.refund(refundedCents);
     await input.savePending({ refundedAmountCents: refundedCents });

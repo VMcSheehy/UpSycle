@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import ShippingStatusBadge from "@/components/ShippingStatusBadge";
 import { requireCurrentUser } from "@/lib/current-user";
+import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatDate, formatPriceCents, sellerDisplayName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
@@ -150,6 +151,17 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           );
         })}
       </div>
+
+      <dl className="mt-6 space-y-2 border border-[var(--border)] bg-[var(--charcoal)] p-6 text-[0.85rem]">
+        <div className="flex justify-between">
+          <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
+          <dd className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</dd>
+        </div>
+        <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">
+          <dt className="text-[var(--cream)]">Total</dt>
+          <dd className="grad-text">{formatPriceCents(order.totalAmountCents)}</dd>
+        </div>
+      </dl>
     </section>
   );
 }

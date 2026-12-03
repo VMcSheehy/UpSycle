@@ -63,6 +63,10 @@ Stripe Tax is on for the account, and there are no tax registrations yet. Checko
 
 Add-on prices are not billed in this release. Later add-ons should use lookup keys `upsycle_addon_<name>_t1`, `_t2`, and `_t3` so each tier can have its own price.
 
+## Buyer service fee
+
+Checkout adds a buyer service fee on the item subtotal. Shipping, insurance, and tax are excluded. The fee is marginal: 8% of the first $500, 6% from $500 to $2,500, 4% from $2,500 to $10,000, and 2% above $10,000, with a $4 minimum. A $15,000 order pays $560. The amount is calculated on the server and shown as its own line. A full refund includes it. Trade orders will be exempt once that program exists. The bands live in `lib/buyer-fee.ts`.
+
 ## Calculated shipping
 
 The buyer pays shipping. Sellers do not. EasyPost is the default carrier account, behind the same provider used for tracking, so Shippo can be added later without rewriting checkout.

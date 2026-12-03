@@ -7,6 +7,8 @@ import { publiclyListedProductWhere } from "@/lib/public-catalog";
 import ProductCard from "@/components/ProductCard";
 import FeaturedBadge from "@/components/FeaturedBadge";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
+import { buyerFeeRangeLabel, buyerFeeScheduleSentence, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
+import { formatPriceCents } from "@/lib/format";
 import { formatTierPrice, startingPlan } from "@/lib/tiers";
 
 const artistPlanPrice = formatTierPrice(startingPlan().monthlyPriceCents);
@@ -35,8 +37,8 @@ const howItWorksCards = [
     type: "For Buyers",
     title: "Discover Work You'll Treasure",
     desc: "Browse curated, upcycled and handmade pieces — each with the artist's full story behind it. Every item is one-of-a-kind. When it's gone, it's gone.",
-    feeAmount: "$0",
-    feeLabel: "buyer service fee · you pay the item price and the seller's shipping",
+    feeAmount: buyerFeeRangeLabel(),
+    feeLabel: `buyer service fee on the item subtotal · ${formatPriceCents(BUYER_FEE_MINIMUM_CENTS)} minimum · shipping is separate`,
   },
   {
     num: "02",
@@ -50,7 +52,7 @@ const howItWorksCards = [
     num: "03",
     type: "Payments",
     title: "Simple, Transparent Pricing",
-    desc: `No hidden fees. Buyers pay the item price plus the seller's shipping. Artists pay ${artistPlanPrice}/month. Every dollar is clear so makers can focus on creating.`,
+    desc: `No hidden fees. ${buyerFeeScheduleSentence()} Artists pay ${artistPlanPrice}/month. Every dollar is clear so makers can focus on creating.`,
     feeAmount: "Stripe",
     feeLabel: "secure processing · fast payouts",
   },

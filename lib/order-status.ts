@@ -1,3 +1,5 @@
+import { buyerFeeIncludedInRefund } from "@/lib/buyer-fee";
+
 export type LineStatus =
   | "PENDING_SHIPMENT"
   | "SHIPPED"
@@ -39,10 +41,17 @@ export function aggregateOrderStatus(lines: LineStatus[]): LineStatus {
 
 export type OrderItemPlan =
   | { kind: "reject"; status: 400 | 409; error: string }
-  | { kind: "finish-refund"; amountCents: number }
-  | { kind: "transition"; to: LineStatus; refundCents: number; restoreStock: boolean };
+  | { kind: "finish-refund"; amountCents: number; buyerFeeRefundCents: number }
+  | { kind: "transition"; to: LineStatus; refundCents: number; buyerFeeRefundCents: number; restoreStock: boolean };
 
 const REQUESTABLE: LineStatus[] = ["SHIPPED", "DELIVERED", "CANCELLED"];
+
+export function orderFullyRefundedAfterCancel(
+  lines: Array<{ id: string; shippingStatus: LineStatus }>,
+  cancellingId: string,
+): boolean {
+  return lines.every((line) => line.id === cancellingId || line.shippingStatus === "CANCELLED");
+}
 
 export function planOrderItemChange(input: {
   current: LineStatus;
@@ -50,18 +59,33 @@ export function planOrderItemChange(input: {
   refundedAmountCents: number;
   chargeCents: number;
   hasPayment: boolean;
+  orderFullyRefunded?: boolean;
+  buyerServiceFeeCents?: number;
+  buyerFeeRefundedCents?: number;
 }): OrderItemPlan {
   if (!REQUESTABLE.includes(input.requested as LineStatus)) {
     return { kind: "reject", status: 400, error: "Choose shipped, delivered, or cancelled." };
   }
   const requested = input.requested as LineStatus;
+  const buyerFeeRefundCents = buyerFeeIncludedInRefund({
+    orderFullyRefunded: input.orderFullyRefunded === true && requested === "CANCELLED",
+    buyerServiceFeeCents: input.buyerServiceFeeCents ?? 0,
+    buyerFeeRefundedCents: input.buyerFeeRefundedCents ?? 0,
+  });
 
   if (input.current === "CANCELLED" && requested === "CANCELLED") {
     const stillDue = Math.max(0, input.chargeCents - input.refundedAmountCents);
-    if (stillDue === 0 || !input.hasPayment) {
+    if (stillDue === 0 && buyerFeeRefundCents === 0) {
       return { kind: "reject", status: 409, error: "This item is already cancelled." };
     }
-    return { kind: "finish-refund", amountCents: stillDue };
+    if (!input.hasPayment) {
+      return {
+        kind: "reject",
+        status: 409,
+        error: "This order has no card payment to refund, so it cannot be cancelled here.",
+      };
+    }
+    return { kind: "finish-refund", amountCents: stillDue, buyerFeeRefundCents };
   }
 
   if (!canTransition(input.current, requested)) {
@@ -84,9 +108,10 @@ export function planOrderItemChange(input: {
       kind: "transition",
       to: "CANCELLED",
       refundCents: input.chargeCents,
+      buyerFeeRefundCents,
       restoreStock: true,
     };
   }
 
-  return { kind: "transition", to: requested, refundCents: 0, restoreStock: false };
+  return { kind: "transition", to: requested, refundCents: 0, buyerFeeRefundCents: 0, restoreStock: false };
 }

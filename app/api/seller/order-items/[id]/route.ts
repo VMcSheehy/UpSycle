@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { ShippingStatus } from "@prisma/client";
 
 import { logError } from "@/lib/log";
-import { aggregateOrderStatus, lineChargeCents, planOrderItemChange, type LineStatus } from "@/lib/order-status";
+import { aggregateOrderStatus, lineChargeCents, orderFullyRefundedAfterCancel, planOrderItemChange, type LineStatus } from "@/lib/order-status";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
 import { getApprovedSeller } from "@/lib/require-seller";
@@ -40,7 +40,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     where: { id },
     include: {
       product: { select: { title: true } },
-      order: { select: { id: true, stripePaymentId: true, buyer: { select: { email: true } } } },
+      order: {
+        select: {
+          id: true,
+          stripePaymentId: true,
+          buyerServiceFeeCents: true,
+          buyerFeeRefundedCents: true,
+          buyer: { select: { email: true } },
+          items: { select: { id: true, shippingStatus: true } },
+        },
+      },
     },
   });
 
@@ -62,6 +71,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     refundedAmountCents: orderItem.refundedAmountCents,
     chargeCents,
     hasPayment: Boolean(orderItem.order.stripePaymentId),
+    orderFullyRefunded: orderFullyRefundedAfterCancel(orderItem.order.items, orderItem.id),
+    buyerServiceFeeCents: orderItem.order.buyerServiceFeeCents,
+    buyerFeeRefundedCents: orderItem.order.buyerFeeRefundedCents,
   });
 
   if (plan.kind === "reject") {
@@ -76,6 +88,17 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         { status: 502 },
       );
     }
+    const feeRefundId = await refundBuyerFee(
+      orderItem.order.stripePaymentId,
+      orderItem.order.id,
+      plan.buyerFeeRefundCents,
+    );
+    if (!feeRefundId && plan.buyerFeeRefundCents > 0) {
+      return NextResponse.json(
+        { error: "The item refund went through, but the buyer service fee refund did not. Choose cancelled again to retry it." },
+        { status: 502 },
+      );
+    }
     const updated = await prisma.orderItem.update({
       where: { id: orderItem.id },
       data: {
@@ -83,12 +106,13 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         stripeRefundId: stripeRefundId ?? orderItem.stripeRefundId,
       },
     });
+    await recordBuyerFeeRefund(orderItem.order.id, plan.buyerFeeRefundCents);
     await notifyBuyer(
       "CANCELLED",
       orderItem.order.buyer.email,
       orderItem.order.id,
       orderItem.product.title,
-      plan.amountCents,
+      plan.amountCents + plan.buyerFeeRefundCents,
     );
     return NextResponse.json({ orderItem: updated });
   }
@@ -143,7 +167,31 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     });
   }
 
-  await notifyBuyer(plan.to, orderItem.order.buyer.email, orderItem.order.id, orderItem.product.title, plan.refundCents);
+  if (plan.buyerFeeRefundCents > 0) {
+    const feeRefundId = await refundBuyerFee(
+      orderItem.order.stripePaymentId,
+      orderItem.order.id,
+      plan.buyerFeeRefundCents,
+    );
+    if (!feeRefundId) {
+      return NextResponse.json(
+        {
+          error:
+            "The item is cancelled, but the buyer service fee refund did not go through. Choose cancelled again to retry it.",
+        },
+        { status: 502 },
+      );
+    }
+    await recordBuyerFeeRefund(orderItem.order.id, plan.buyerFeeRefundCents);
+  }
+
+  await notifyBuyer(
+    plan.to,
+    orderItem.order.buyer.email,
+    orderItem.order.id,
+    orderItem.product.title,
+    plan.refundCents + plan.buyerFeeRefundCents,
+  );
 
   return NextResponse.json({ orderItem: updated });
 }
@@ -237,6 +285,33 @@ async function addTracking(
   }
 
   return NextResponse.json({ orderItem: updated });
+}
+
+async function refundBuyerFee(
+  stripePaymentId: string | null,
+  orderId: string,
+  amountCents: number,
+): Promise<string | undefined> {
+  if (!stripePaymentId || amountCents <= 0) return undefined;
+  try {
+    return await refundStripePayment(
+      getStripeClient(),
+      stripePaymentId,
+      amountCents,
+      `buyer-fee-${orderId}`,
+    );
+  } catch (err) {
+    logError("order.buyer-fee-refund", err, { orderId });
+    return undefined;
+  }
+}
+
+async function recordBuyerFeeRefund(orderId: string, amountCents: number): Promise<void> {
+  if (amountCents <= 0) return;
+  await prisma.order.updateMany({
+    where: { id: orderId, buyerFeeRefundedCents: 0 },
+    data: { buyerFeeRefundedCents: amountCents },
+  });
 }
 
 async function refundLine(

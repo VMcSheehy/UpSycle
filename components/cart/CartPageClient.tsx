@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/hooks/useCart";
+import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
 
 interface ResolvedLine {
@@ -23,6 +24,7 @@ export default function CartPageClient() {
   const router = useRouter();
   const { items, hydrated, updateQuantity, removeFromCart } = useCart();
   const [lines, setLines] = useState<ResolvedLine[]>([]);
+  const [buyerServiceFeeCents, setBuyerServiceFeeCents] = useState(0);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -41,7 +43,10 @@ export default function CartPageClient() {
     })
       .then((res) => res.json())
       .then((data) => {
-        if (!cancelled) setLines(data.lines ?? []);
+        if (!cancelled) {
+          setLines(data.lines ?? []);
+          setBuyerServiceFeeCents(Number.isInteger(data.buyerServiceFeeCents) ? data.buyerServiceFeeCents : 0);
+        }
       })
       .catch(() => {
         if (!cancelled) setLines([]);
@@ -80,7 +85,7 @@ export default function CartPageClient() {
     (sum, line) => sum + (line.shippingMode === "live" ? 0 : (line.shippingCostCents ?? 0)),
     0,
   );
-  const totalCents = subtotalCents + shippingCents;
+  const totalCents = subtotalCents + buyerServiceFeeCents + shippingCents;
   const hasUnavailable = lines.some((l) => !l.priceCents || l.available === false);
 
   return (
@@ -162,6 +167,10 @@ export default function CartPageClient() {
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Subtotal</dt>
             <dd className="text-[var(--cream)]">{formatPriceCents(subtotalCents)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
+            <dd className="text-[var(--cream)]">{formatPriceCents(buyerServiceFeeCents)}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Shipping</dt>

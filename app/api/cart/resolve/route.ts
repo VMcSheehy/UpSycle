@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { sellerDisplayName } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import { MAX_QUANTITY_PER_LINE, type CartItem } from "@/lib/cart";
+import { buyerServiceFeeCents, itemSubtotalCents } from "@/lib/buyer-fee";
 import { shipFromReady, tenthsToInches } from "@/lib/shipping";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 
@@ -98,5 +99,16 @@ export async function POST(request: NextRequest) {
     };
   });
 
-  return NextResponse.json({ lines });
+  const purchasable = lines.filter((line) => line.available && line.priceCents != null);
+  const buyerServiceFee = buyerServiceFeeCents(
+    itemSubtotalCents(
+      purchasable.map((line) => ({
+        unitPriceCents: line.priceCents ?? 0,
+        quantity: line.quantity,
+      })),
+    ),
+    { tradeOrder: false },
+  );
+
+  return NextResponse.json({ lines, buyerServiceFeeCents: buyerServiceFee });
 }

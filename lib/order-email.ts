@@ -54,6 +54,10 @@ export async function sendOrderEmail(input: {
   refundCents?: number;
   trackingUrl?: string | null;
   detail?: string | null;
+  buyerServiceFeeCents?: number;
+  itemSubtotalCents?: number;
+  shippingCents?: number;
+  totalAmountCents?: number;
 }): Promise<"sent" | "skipped" | "failed"> {
   const from = process.env.SES_FROM_EMAIL?.trim();
   const content = orderEmailContent(input);

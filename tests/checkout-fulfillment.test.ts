@@ -25,13 +25,20 @@ function line(overrides: Partial<StoredCartLine> = {}): StoredCartLine {
 
 function harness(inventory: Record<string, number>) {
   const stock = { ...inventory };
-  const orders: { id: string; stripePaymentId: string; lines: StoredCartLine[]; total: number }[] = [];
+  const orders: {
+    id: string;
+    stripePaymentId: string;
+    lines: StoredCartLine[];
+    total: number;
+    fee: number;
+  }[] = [];
   const refunds: number[] = [];
   let seq = 0;
   const pending: PendingCheckoutState & {
     buyerId: string;
     shippingAddressId: string | null;
     totalAmountCents: number;
+    buyerServiceFeeCents: number;
     lines: StoredCartLine[] | null;
   } = {
     status: "OPEN",
@@ -41,6 +48,7 @@ function harness(inventory: Record<string, number>) {
     buyerId: "buyer-1",
     shippingAddressId: "addr-1",
     totalAmountCents: 0,
+    buyerServiceFeeCents: 0,
     lines: null,
   };
 
@@ -75,6 +83,7 @@ function harness(inventory: Record<string, number>) {
             stripePaymentId: input.stripePaymentId,
             lines: input.lines,
             total: input.totalAmountCents,
+            fee: input.buyerServiceFeeCents,
           });
           return { id };
         },
@@ -258,6 +267,58 @@ describe("fulfillPaidCart", () => {
     expect(cart.orders).toHaveLength(0);
     expect(cart.stock.p1).toBe(1);
     expect(cart.refunds).toEqual([2200]);
+  });
+
+  it("includes the buyer service fee in a full stock refund and keeps it on a partial one", async () => {
+    const cart = harness({ p1: 0, p2: 0 });
+    const lines = [line({ productId: "p1", unitPriceCents: 1000, shippingCostCents: 200 })];
+    cart.pending.totalAmountCents = 1600;
+    cart.pending.buyerServiceFeeCents = 400;
+    cart.pending.lines = lines;
+
+    const gone = await fulfillPaidCart({
+      paymentStatus: "paid",
+      amountTotal: 1600,
+      stripePaymentId: "pi_fee_gone",
+      pending: cart.pending,
+      store: cart.store,
+      refund: cart.refund,
+      savePending: async (patch) => {
+        if (patch.status) cart.pending.status = patch.status;
+        if (patch.stripePaymentId) cart.pending.stripePaymentId = patch.stripePaymentId;
+        if (patch.refundDueCents !== undefined) cart.pending.refundDueCents = patch.refundDueCents;
+        if (patch.refundedAmountCents !== undefined) cart.pending.refundedAmountCents = patch.refundedAmountCents;
+      },
+    });
+    expect(gone).toMatchObject({ outcome: "refunded", reason: "no_stock", refundedCents: 1600 });
+    expect(cart.refunds).toEqual([1600]);
+
+    const partial = harness({ p1: 0, p2: 2 });
+    const mixed = [
+      line({ productId: "p1", unitPriceCents: 1000, shippingCostCents: 200 }),
+      line({ productId: "p2", unitPriceCents: 1000, shippingCostCents: 0, title: "Cup" }),
+    ];
+    partial.pending.totalAmountCents = 2600;
+    partial.pending.buyerServiceFeeCents = 400;
+    partial.pending.lines = mixed;
+    const kept = await fulfillPaidCart({
+      paymentStatus: "paid",
+      amountTotal: 2600,
+      stripePaymentId: "pi_fee_partial",
+      pending: partial.pending,
+      store: partial.store,
+      refund: partial.refund,
+      savePending: async (patch) => {
+        if (patch.status) partial.pending.status = patch.status;
+        if (patch.stripePaymentId) partial.pending.stripePaymentId = patch.stripePaymentId;
+        if (patch.refundDueCents !== undefined) partial.pending.refundDueCents = patch.refundDueCents;
+        if (patch.refundedAmountCents !== undefined) partial.pending.refundedAmountCents = patch.refundedAmountCents;
+      },
+    });
+    expect(kept).toMatchObject({ outcome: "fulfilled", refundedCents: 1200 });
+    expect(partial.orders[0].fee).toBe(400);
+    expect(partial.orders[0].total).toBe(1400);
+    expect(partial.refunds).toEqual([1200]);
   });
 
   it("requires remaining stock and a seller in good billing standing before decrementing", () => {

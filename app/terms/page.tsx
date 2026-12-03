@@ -315,9 +315,11 @@ export default function TermsPage() {
           time. All payments shall be in US dollars.
         </p>
         <p>
-          You agree to pay all charges at the prices then in effect for your purchases and any
-          applicable shipping fees, and you authorize us to charge your chosen payment provider for
-          any such amounts upon placing your order. We reserve the right to correct any errors or
+          You agree to pay all charges at the prices then in effect for your purchases, the
+          buyer service fee shown at checkout, and any applicable shipping fees, and you authorize
+          us to charge your chosen payment provider for any such amounts upon placing your order.
+          The buyer service fee is calculated on the item subtotal. It does not include shipping,
+          insurance, or tax. We reserve the right to correct any errors or
           mistakes in pricing, even if we have already requested or received payment.
         </p>
         <p>

@@ -22,8 +22,10 @@
 // deferring the harder multi-account money-movement problem instead of
 // silently half-implementing it.
 //
-// Buyers are charged the item price plus the seller's shipping amount.
-// UpSycle does not add a buyer service fee on top of that.
+// Buyers are charged the item price, a banded buyer service fee on that
+// item subtotal, and the seller's shipping amount. The fee is computed here.
+// A fee sent by the browser is ignored. Trade orders will be exempt once
+// that program exists; checkout does not mark any order as trade today.
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
@@ -35,6 +37,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import { sellerDisplayName } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import { applyCheckoutShipping, parseShippingMarkup, stripeShippingLines } from "@/lib/shipping";
+import { buyerServiceFeeCents, BUYER_FEE_LABEL, itemSubtotalCents } from "@/lib/buyer-fee";
 import { orderTotalCents, type StoredCartLine } from "@/lib/stored-cart";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE, type CheckoutCartItem } from "@/lib/cart";
@@ -44,6 +47,8 @@ interface CheckoutBody {
   items?: CheckoutCartItem[];
   shippingAddressId?: string;
   shipments?: Array<{ sellerProfileId?: string; rateId?: string; insured?: boolean }>;
+  // Present only so a tampered client can be ignored. The fee is computed below.
+  buyerServiceFeeCents?: number;
 }
 
 export async function POST(request: NextRequest) {
@@ -225,12 +230,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const totalAmountCents = orderTotalCents(validatedLines);
+  const serviceFeeCents = buyerServiceFeeCents(itemSubtotalCents(validatedLines), { tradeOrder: false });
+  const totalAmountCents = orderTotalCents(validatedLines) + serviceFeeCents;
   const pending = await prisma.pendingCheckout.create({
     data: {
       buyerId: user.id,
       shippingAddressId: address?.id ?? null,
       totalAmountCents,
+      buyerServiceFeeCents: serviceFeeCents,
       linesJson: validatedLines as unknown as Prisma.InputJsonValue,
       shipmentsJson: priced.shipments as unknown as Prisma.InputJsonValue,
     },
@@ -262,6 +269,16 @@ export async function POST(request: NextRequest) {
         currency: "usd",
         unit_amount: shippingLine.amountCents,
         product_data: { name: shippingLine.name },
+      },
+      quantity: 1,
+    });
+  }
+  if (serviceFeeCents > 0) {
+    lineItems.push({
+      price_data: {
+        currency: "usd",
+        unit_amount: serviceFeeCents,
+        product_data: { name: BUYER_FEE_LABEL },
       },
       quantity: 1,
     });

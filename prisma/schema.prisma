@@ -531,6 +531,11 @@ model Order {
   // thing sellers update directly.
   shippingStatus   ShippingStatus @default(PENDING_SHIPMENT)
   totalAmountCents Int
+  // Buyer service fee charged on the item subtotal. Shipping, insurance, and
+  // tax are excluded. A full refund of the order includes this amount.
+  // buyerFeeRefundedCents is set after Stripe accepts that part of the refund.
+  buyerServiceFeeCents  Int @default(0)
+  buyerFeeRefundedCents Int @default(0)
   // Unique so a retried Stripe webhook cannot insert a second order for the
   // same charge. Nulls stay allowed (Postgres unique indexes permit them).
   stripePaymentId  String? @unique
@@ -561,6 +566,8 @@ model PendingCheckout {
   buyerId             String
   shippingAddressId   String?
   totalAmountCents    Int
+  // Fee computed at checkout from the item subtotal. Included in totalAmountCents.
+  buyerServiceFeeCents Int @default(0)
   linesJson           Json
   status              PendingCheckoutStatus @default(OPEN)
   stripePaymentId     String?               @unique
