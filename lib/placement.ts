@@ -2,7 +2,7 @@
 // placement system (Prompts/product_layout.md). Single source of truth so the
 // Lambda draw job, the seller purchase flow, the admin override UI, and the
 // three page templates can't drift from each other on slot counts/pricing.
-import type { PlacementPageType } from "@prisma/client";
+import type { PlacementPageType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { publicSellerWhere, sellerListingsArePublic } from "@/lib/public-catalog";
 
@@ -61,18 +61,37 @@ const featuredProductInclude = {
  * Category > random-fill-paid ranking) wins when present; otherwise falls
  * back to the seller's #1 `marketingPriority` product, which is the normal
  * case for every single-placement winner and every self-purchased paid slot.
+ *
+ * Pass `scope.categoryIds` on a category or subcategory page so the piece
+ * actually belongs to that category (and is still an active listing from an
+ * approved seller). Without a scope, behavior is unchanged for the homepage.
  */
-export async function resolveFeaturedProduct(sellerProfileId: string, featuredProductId: string | null) {
+export async function resolveFeaturedProduct(
+  sellerProfileId: string,
+  featuredProductId: string | null,
+  scope?: { categoryIds: string[] },
+) {
+  const categoryScope: Prisma.ProductWhereInput = scope
+    ? {
+        categoryId: { in: scope.categoryIds },
+        inventoryCount: { gt: 0 },
+      }
+    : {};
+
   if (featuredProductId) {
-    const pinned = await prisma.product.findUnique({
-      where: { id: featuredProductId },
+    const pinned = await prisma.product.findFirst({
+      where: { id: featuredProductId, sellerProfileId, ...categoryScope },
       include: featuredProductInclude,
     });
-    if (pinned && sellerListingsArePublic(pinned.sellerProfile)) return pinned;
-    if (pinned) return null;
+    // A pinned piece that exists but is not publicly listable stays hidden.
+    // A pin that is simply outside this category falls through to another
+    // in-stock piece from the same seller.
+    if (pinned) {
+      return sellerListingsArePublic(pinned.sellerProfile) ? pinned : null;
+    }
   }
   return prisma.product.findFirst({
-    where: { sellerProfileId, sellerProfile: publicSellerWhere() },
+    where: { sellerProfileId, sellerProfile: publicSellerWhere(), ...categoryScope },
     orderBy: { marketingPriority: "asc" },
     include: featuredProductInclude,
   });

@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import CategoryNav from "@/components/CategoryNav";
+import MobileBrowseMenu from "@/components/MobileBrowseMenu";
 import CartBadge from "@/components/cart/CartBadge";
 import LogoutButton from "@/components/LogoutButton";
 import { getCurrentUser } from "@/lib/current-user";
 import { resolveSellerAuth } from "@/lib/seller-auth";
-import { CATEGORY_TREE } from "@/lib/categories";
+import { getCategoryTree } from "@/lib/categories";
 
 const navLinks = [
   { href: "/#how-it-works", label: "How It Works" },
@@ -19,7 +20,7 @@ const authNavLinkClass =
   "text-[0.68rem] font-medium tracking-[0.13em] uppercase text-[rgba(245,237,224,0.4)] no-underline transition-colors hover:text-[var(--rg-light)]";
 
 export default async function Header() {
-  const user = await getCurrentUser();
+  const [user, categories] = await Promise.all([getCurrentUser(), getCategoryTree()]);
   const isApprovedSeller = user ? (await resolveSellerAuth()).ok : false;
 
   return (
@@ -47,8 +48,11 @@ export default async function Header() {
         />
       </Link>
       <ul className="flex items-center gap-4 list-none xl:gap-5">
+        <li className="md:hidden">
+          <MobileBrowseMenu categories={categories} />
+        </li>
         <li className="hidden md:block">
-          <CategoryNav categories={CATEGORY_TREE} />
+          <CategoryNav categories={categories} />
         </li>
         <li className="hidden lg:block">
           <form action="/browse" method="GET" className="flex items-center">
@@ -75,7 +79,7 @@ export default async function Header() {
         <li>
           <Link
             href={isApprovedSeller ? "/sell/products" : "/sell"}
-            className="border border-[var(--rg-core)] text-[var(--rg-light)] px-5 py-2 text-[0.68rem] font-medium tracking-[0.13em] uppercase no-underline transition-all hover:bg-[var(--rg-core)] hover:text-[var(--black)]"
+            className="whitespace-nowrap border border-[var(--rg-core)] px-3 py-2 text-[0.62rem] font-medium tracking-[0.13em] text-[var(--rg-light)] uppercase no-underline transition-all hover:bg-[var(--rg-core)] hover:text-[var(--black)] md:px-5 md:text-[0.68rem]"
           >
             {isApprovedSeller ? "Seller Dashboard" : "Start Selling"}
           </Link>
