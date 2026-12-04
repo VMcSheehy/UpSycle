@@ -76,6 +76,9 @@ model User {
 
   signupPath       SignupPath?
   marketingOptIn   Boolean           @default(false)
+  // One Stripe customer for this person. Checkout reuses it so a second
+  // session does not create another customer.
+  stripeCustomerId String?           @unique
   termsAcceptances TermsAcceptance[]
   galleryProfile   GalleryProfile?
   tradeProfile     TradeProfile?

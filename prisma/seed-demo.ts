@@ -2,6 +2,7 @@
 // Creates the accounts the demo role bar signs in as, plus a public catalog.
 // Safe to run again: it deletes rows owned by @demo.upsycle.test and the
 // placement periods those rows used. Do not point it at a production database.
+import { config as loadEnv } from "dotenv";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -17,6 +18,8 @@ import {
 import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
 import { monthKeyFromDate, weeksInMonth } from "../lib/top-artist-rotation";
 import { planById } from "../lib/tiers";
+
+loadEnv();
 
 const prisma = new PrismaClient();
 
@@ -530,6 +533,14 @@ async function main() {
       startsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - now.getUTCDay())),
       endsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 7)),
       status: "ACTIVE",
+    },
+  });
+  const purchaseWindowStart = new Date(period.endsAt);
+  await prisma.placementPeriod.create({
+    data: {
+      startsAt: purchaseWindowStart,
+      endsAt: new Date(purchaseWindowStart.getTime() + 7 * 24 * 60 * 60 * 1000),
+      status: "PENDING",
     },
   });
   for (const [rank, slug] of topSlugs.entries()) {

@@ -75,6 +75,73 @@ export function suggestedGalleryPlan(artistCount: number): GalleryPlanId {
   return "ENTERPRISE";
 }
 
+export const GALLERY_PLAN_BANDS: Record<GalleryPlanId, { min: number; max: number | null }> = {
+  STUDIO: { min: 2, max: 5 },
+  COLLECTIVE: { min: 6, max: 15 },
+  SHOWCASE: { min: 16, max: 30 },
+  ENTERPRISE: { min: 31, max: null },
+};
+
+export function planFitsArtistCount(planId: GalleryPlanId, artistCount: number): boolean {
+  const band = GALLERY_PLAN_BANDS[planId];
+  if (!Number.isInteger(artistCount) || artistCount < band.min) return false;
+  if (band.max !== null && artistCount > band.max) return false;
+  return true;
+}
+
+export function galleryPlanBandMessage(planId: GalleryPlanId): string {
+  const band = GALLERY_PLAN_BANDS[planId];
+  const range = band.max === null ? `${band.min} or more artists` : `${band.min}–${band.max} artists`;
+  return `${galleryPlanById(planId).name} is for ${range}.`;
+}
+
+/** A roster can list fewer artists than the declared total, but not more than the plan allows. */
+export function rosterFitsPlan(planId: GalleryPlanId, rosterCount: number): boolean {
+  const band = GALLERY_PLAN_BANDS[planId];
+  if (rosterCount < 0) return false;
+  if (band.max !== null && rosterCount > band.max) return false;
+  return true;
+}
+
+export type GalleryCheckoutDecision =
+  | { action: "checkout" }
+  | { action: "portal" }
+  | { action: "reject"; status: 400 | 409; error: string };
+
+const GALLERY_LIVE_STATUSES = new Set(["ACTIVE", "TRIALING", "PAST_DUE"]);
+
+export function galleryCheckoutDecision(input: {
+  billingStatus: string;
+  stripeSubscriptionId: string | null;
+  hasCustomer: boolean;
+  plan: GalleryPlanId;
+  artistCount: number;
+  openCheckoutSession: boolean;
+}): GalleryCheckoutDecision {
+  const subscribed = Boolean(input.stripeSubscriptionId) && GALLERY_LIVE_STATUSES.has(input.billingStatus);
+  if (subscribed) {
+    if (!input.hasCustomer) {
+      return {
+        action: "reject",
+        status: 409,
+        error: "This gallery already has a plan. Plan changes open in the billing portal.",
+      };
+    }
+    return { action: "portal" };
+  }
+  if (!planFitsArtistCount(input.plan, input.artistCount)) {
+    return { action: "reject", status: 400, error: galleryPlanBandMessage(input.plan) };
+  }
+  if (input.openCheckoutSession) {
+    return {
+      action: "reject",
+      status: 409,
+      error: "A checkout is already open. Finish it or wait for it to expire before starting another.",
+    };
+  }
+  return { action: "checkout" };
+}
+
 export function galleryPriceCents(
   planId: GalleryPlanId,
   interval: BillingInterval,

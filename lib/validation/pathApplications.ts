@@ -1,5 +1,5 @@
 import { isArtFormId, isTradeProjectType } from "@/lib/art-forms";
-import { isGalleryPlanId } from "@/lib/gallery-plans";
+import { galleryPlanBandMessage, isGalleryPlanId, planFitsArtistCount, rosterFitsPlan } from "@/lib/gallery-plans";
 import { isValidEmail, isValidUrl } from "@/lib/validation/sellerSignup";
 
 export interface GalleryApplicationInput {
@@ -51,6 +51,13 @@ export function validateGalleryApplication(input: GalleryApplicationInput): stri
   }
   if (input.consignmentConfirmed !== true) errors.push("Confirm that you hold a consignment agreement with each artist.");
   if (!isGalleryPlanId(input.plan)) errors.push("Choose a gallery plan.");
+  else if (Number.isInteger(input.artistCount) && !planFitsArtistCount(input.plan, input.artistCount ?? 0)) {
+    errors.push(galleryPlanBandMessage(input.plan));
+  }
+  const namedArtists = (input.roster ?? []).filter((artist) => artist.name?.trim()).length;
+  if (isGalleryPlanId(input.plan) && namedArtists > 0 && !rosterFitsPlan(input.plan, namedArtists)) {
+    errors.push(`The roster has ${namedArtists} artists. ${galleryPlanBandMessage(input.plan)}`);
+  }
   if (input.billingInterval !== "month" && input.billingInterval !== "year") {
     errors.push("Choose monthly or annual billing.");
   }

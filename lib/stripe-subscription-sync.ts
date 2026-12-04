@@ -239,6 +239,18 @@ export async function persistBillingApply(
         create: { sellerProfileId: record.sellerProfileId, ...data },
         update: data,
       });
+      if (record.stripeCustomerId) {
+        const profile = await tx.sellerProfile.findUnique({
+          where: { id: record.sellerProfileId },
+          select: { userId: true },
+        });
+        if (profile) {
+          await tx.user.update({
+            where: { id: profile.userId },
+            data: { stripeCustomerId: record.stripeCustomerId },
+          });
+        }
+      }
       await tx.sellerProfile.update({
         where: { id: record.sellerProfileId },
         data: { tier: record.tier, searchRankWeight: plan.searchRankWeight },

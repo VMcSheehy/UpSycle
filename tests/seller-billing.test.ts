@@ -9,6 +9,7 @@ import {
   schedulePriceSwitchParams,
   sellerListingsArePublic,
   sellerSubscriptionCheckoutParams,
+  subscriptionCheckoutBlock,
   subscriptionPriceSwitchParams,
   tierFromStripePrice,
   type BillingState,
@@ -52,6 +53,23 @@ function state(record: SellerBillingRecord | null = null): BillingState {
   return { record, processedEventIds: [] };
 }
 
+describe("subscription checkout guard", () => {
+  it("blocks a second checkout while a plan or an open session exists", () => {
+    expect(
+      subscriptionCheckoutBlock({ status: "ACTIVE", stripeSubscriptionId: "sub_1", openCheckoutSession: false }),
+    ).toMatch(/Manage billing/);
+    expect(
+      subscriptionCheckoutBlock({ status: "TRIALING", stripeSubscriptionId: "sub_1", openCheckoutSession: false }),
+    ).toMatch(/Manage billing/);
+    expect(
+      subscriptionCheckoutBlock({ status: "CANCELED", stripeSubscriptionId: "sub_1", openCheckoutSession: true }),
+    ).toMatch(/already open/);
+    expect(
+      subscriptionCheckoutBlock({ status: "COMPED", stripeSubscriptionId: null, openCheckoutSession: false }),
+    ).toBeNull();
+  });
+});
+
 describe("seller plan prices", () => {
   it("uses the approved monthly prices and 10x annual prices", () => {
     expect(planById("TIER_1").monthlyPriceCents).toBe(3999);
@@ -93,6 +111,27 @@ describe("webhook to seller record", () => {
     expect(result.state.record?.stripeSubscriptionId).toBe("sub_1");
     expect(result.state.record?.trialEnd?.toISOString()).toBe("2026-06-22T00:00:00.000Z");
     expect(result.state.record?.currentPeriodEnd?.toISOString()).toBe("2026-07-15T00:00:00.000Z");
+  });
+
+  it("keeps the live subscription when a second checkout completes", () => {
+    const current = applyBillingEvent(
+      state(),
+      { kind: "subscription", eventId: "evt_1", snapshot: snapshot({ stripeStatus: "active", subscriptionId: "sub_1" }) },
+      NOW,
+    ).state;
+    const duplicate = applyBillingEvent(
+      current,
+      {
+        kind: "subscription",
+        eventId: "evt_2",
+        snapshot: snapshot({ stripeStatus: "trialing", subscriptionId: "sub_2", customerId: "cus_2" }),
+      },
+      NOW,
+    );
+    expect(duplicate.duplicate).toBe(true);
+    expect(duplicate.state.record?.stripeSubscriptionId).toBe("sub_1");
+    expect(duplicate.state.record?.stripeCustomerId).toBe("cus_1");
+    expect(duplicate.state.record?.status).toBe("ACTIVE");
   });
 
   it("does not change the tier when the lookup key is unknown", () => {

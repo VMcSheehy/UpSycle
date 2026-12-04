@@ -12,6 +12,7 @@ import {
   evaluateFoundingEligibility,
   randomIntegrationSuffix,
   sellerSubscriptionCheckoutParams,
+  subscriptionCheckoutBlock,
 } from "@/lib/seller-billing";
 import { FOUNDING_CLAIM_HOLD_MS, isSellerTierId, sellerPlanLookupKey, type BillingInterval } from "@/lib/tiers";
 
@@ -38,18 +39,20 @@ export async function POST(request: NextRequest) {
 
   const seller = await prisma.sellerProfile.findUnique({
     where: { id: auth.seller.sellerProfileId },
-    include: { subscription: true, user: { select: { email: true } }, foundingClaim: true },
+    include: { subscription: true, user: { select: { id: true, email: true, stripeCustomerId: true } }, foundingClaim: true },
   });
   if (!seller) {
     return NextResponse.json({ error: "Seller profile not found." }, { status: 404 });
   }
 
   const live = seller.subscription;
-  if (live?.stripeSubscriptionId && (live.status === "ACTIVE" || live.status === "TRIALING" || live.status === "PAST_DUE")) {
-    return NextResponse.json(
-      { error: "You already have a plan. Use Manage billing to change it." },
-      { status: 409 },
-    );
+  const alreadySubscribed = subscriptionCheckoutBlock({
+    status: live?.status ?? null,
+    stripeSubscriptionId: live?.stripeSubscriptionId ?? null,
+    openCheckoutSession: false,
+  });
+  if (alreadySubscribed) {
+    return NextResponse.json({ error: alreadySubscribed }, { status: 409 });
   }
 
   const cutoff = new Date(Date.now() - FOUNDING_CLAIM_HOLD_MS);
@@ -128,25 +131,72 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const session = await stripe.checkout.sessions.create(
-      sellerSubscriptionCheckoutParams({
-        priceId,
-        sellerProfileId: seller.id,
-        customerId: seller.subscription?.stripeCustomerId ?? null,
-        customerEmail: seller.user.email,
-        founder,
-        siteUrl,
-        integrationSuffix: randomIntegrationSuffix(),
-      }),
+    const sessionUrl = await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`seller-checkout:${seller.id}`})::bigint)`;
+        const fresh = await tx.sellerSubscription.findUnique({ where: { sellerProfileId: seller.id } });
+        const account = await tx.user.findUnique({
+          where: { id: seller.user.id },
+          select: { stripeCustomerId: true, email: true },
+        });
+        let customerId = account?.stripeCustomerId ?? fresh?.stripeCustomerId ?? null;
+        const blocked = subscriptionCheckoutBlock({
+          status: fresh?.status ?? null,
+          stripeSubscriptionId: fresh?.stripeSubscriptionId ?? null,
+          openCheckoutSession: false,
+        });
+        if (blocked) return { error: blocked };
+
+        if (!customerId) {
+          const customer = await stripe.customers.create({
+            email: account?.email ?? seller.user.email,
+            metadata: { userId: seller.user.id, sellerProfileId: seller.id },
+          });
+          customerId = customer.id;
+          await tx.user.update({ where: { id: seller.user.id }, data: { stripeCustomerId: customerId } });
+          if (fresh) {
+            await tx.sellerSubscription.update({
+              where: { sellerProfileId: seller.id },
+              data: { stripeCustomerId: customerId },
+            });
+          }
+        }
+
+        const open = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 5 });
+        const openBlock = subscriptionCheckoutBlock({
+          status: fresh?.status ?? null,
+          stripeSubscriptionId: fresh?.stripeSubscriptionId ?? null,
+          openCheckoutSession: open.data.some((session) => session.mode === "subscription"),
+        });
+        if (openBlock) return { error: openBlock };
+
+        const session = await stripe.checkout.sessions.create(
+          sellerSubscriptionCheckoutParams({
+            priceId,
+            sellerProfileId: seller.id,
+            customerId,
+            customerEmail: seller.user.email,
+            founder,
+            siteUrl,
+            integrationSuffix: randomIntegrationSuffix(),
+          }),
+        );
+        if (!session.url) throw new Error("Stripe did not return a Checkout Session URL.");
+        if (founder) {
+          await tx.foundingOfferClaim.update({
+            where: { sellerProfileId: seller.id },
+            data: { stripeCheckoutSessionId: session.id },
+          });
+        }
+        return { url: session.url };
+      },
+      { timeout: 20_000 },
     );
-    if (!session.url) throw new Error("Stripe did not return a Checkout Session URL.");
-    if (founder) {
-      await prisma.foundingOfferClaim.update({
-        where: { sellerProfileId: seller.id },
-        data: { stripeCheckoutSessionId: session.id },
-      });
+    if ("error" in sessionUrl) {
+      if (founder) await releasePendingClaim(seller.id);
+      return NextResponse.json({ error: sessionUrl.error }, { status: 409 });
     }
-    return NextResponse.json({ url: session.url });
+    return NextResponse.json({ url: sessionUrl.url });
   } catch (err) {
     console.error("Failed to create seller subscription checkout", err);
     if (founder) await releasePendingClaim(seller.id);
