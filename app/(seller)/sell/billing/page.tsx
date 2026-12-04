@@ -5,7 +5,8 @@ import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-au
 import { findSellerBillingRecord } from "@/lib/stripe-subscription-sync";
 import BillingBanner, { currentPlanSummary } from "@/components/seller/BillingBanner";
 import SellerPlanPicker from "@/components/seller/SellerPlanPicker";
-import { SELLER_PLANS } from "@/lib/tiers";
+import { canSwitchBilledPlan } from "@/lib/seller-billing";
+import { SELLER_PLANS, parseBillingInterval, type SellerTierId } from "@/lib/tiers";
 
 export const metadata: Metadata = {
   title: "Billing — UpSycle Market",
@@ -43,7 +44,7 @@ export default async function SellerBillingPage({
     findSellerBillingRecord({ sellerProfileId: auth.seller.sellerProfileId }),
     prisma.sellerProfile.findUnique({
       where: { id: auth.seller.sellerProfileId },
-      select: { foundingOffer: true },
+      select: { foundingOffer: true, preferredBillingInterval: true },
     }),
   ]);
 
@@ -74,6 +75,13 @@ export default async function SellerBillingPage({
           plans={SELLER_PLANS}
           foundingOffer={seller?.foundingOffer ?? false}
           canManageBilling={Boolean(record?.stripeCustomerId)}
+          initialInterval={parseBillingInterval(seller?.preferredBillingInterval) ?? "month"}
+          initialTier={record?.tier as SellerTierId | undefined}
+          livePlan={
+            record && canSwitchBilledPlan(record.status, record.stripeSubscriptionId) && record.billingInterval
+              ? { tier: record.tier, interval: record.billingInterval }
+              : null
+          }
         />
       </div>
     </div>

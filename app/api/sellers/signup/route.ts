@@ -120,6 +120,7 @@ async function attachSellerToExistingUser(userId: string, input: SellerSignupInp
           expectedMonthlySales: input.expectedMonthlySales,
           supplierList: (input.supplierList ?? []).filter((s) => s.trim()),
           requestedTier: input.tier,
+          preferredBillingInterval: input.billingInterval === "year" || input.billingInterval === "month" ? input.billingInterval : null,
           approvalStatus: "PENDING",
           samplePhotos: {
             create: samplePhotoUrls.map((url) => ({ url })),
@@ -208,6 +209,7 @@ async function createNewSellerAccount(input: SellerSignupInput) {
           expectedMonthlySales: input.expectedMonthlySales,
           supplierList: (input.supplierList ?? []).filter((s) => s.trim()),
           requestedTier: input.tier,
+          preferredBillingInterval: input.billingInterval === "year" || input.billingInterval === "month" ? input.billingInterval : null,
           approvalStatus: "PENDING",
           samplePhotos: {
             create: samplePhotoUrls.map((url) => ({ url })),

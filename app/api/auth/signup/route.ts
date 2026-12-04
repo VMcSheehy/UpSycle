@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicAuthError } from "@/lib/auth-errors";
 import { deleteUnconfirmedUser, signUp } from "@/lib/cognito";
 import { logError } from "@/lib/log";
+import { newsletterOptInRequested, upsertNewsletterOptIn } from "@/lib/newsletter";
 import { prisma } from "@/lib/prisma";
 import { AUTH_WINDOW_MS, SIGNUP_LIMIT, rateLimitResponse } from "@/lib/rate-limit";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
@@ -25,6 +26,7 @@ interface SignupBody {
   firstName: string;
   lastName: string;
   address: SignupAddress;
+  newsletterOptIn?: unknown;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -106,6 +108,9 @@ export async function POST(request: NextRequest) {
           isDefault: true,
         },
       });
+      if (newsletterOptInRequested(body.newsletterOptIn)) {
+        await upsertNewsletterOptIn(tx, { email, userId: user.id, source: "buyer_signup" });
+      }
     });
   } catch (err) {
     console.error("Failed to persist buyer profile after Cognito signup", err);

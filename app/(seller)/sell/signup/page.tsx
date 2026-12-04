@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { resolveSellerAuth } from "@/lib/seller-auth";
 import type { AddressInput } from "@/lib/validation/sellerSignup";
-import { isSellerTierId } from "@/lib/tiers";
+import { isSellerTierId, parseBillingInterval, sellerApplyHref } from "@/lib/tiers";
 
 export const metadata: Metadata = {
   title: "Sell on UpSycle Market — Seller Signup",
@@ -20,10 +20,11 @@ export const dynamic = "force-dynamic";
 export default async function SellerSignupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string }>;
+  searchParams: Promise<{ plan?: string; interval?: string }>;
 }) {
-  const { plan } = await searchParams;
+  const { plan, interval } = await searchParams;
   const initialTier = isSellerTierId(plan) ? plan : undefined;
+  const initialInterval = parseBillingInterval(interval) ?? "month";
   const auth = await resolveSellerAuth();
 
   // Approved sellers pick a plan and start Checkout from billing, not the application.
@@ -54,7 +55,7 @@ export default async function SellerSignupPage({
           <Link href="/signup" className="btn-primary">
             Create an account
           </Link>
-          <Link href="/login?redirectTo=%2Fsell%2Fsignup" className="btn-secondary">
+          <Link href={`/login?redirectTo=${encodeURIComponent(sellerApplyHref(initialTier, initialInterval))}`} className="btn-secondary">
             Sign in
           </Link>
         </div>
@@ -103,7 +104,7 @@ export default async function SellerSignupPage({
           will be created in a pending state until an admin reviews your application.
         </p>
       </div>
-      <SellerSignupForm existingAccount={existingAccount} initialTier={initialTier} />
+      <SellerSignupForm existingAccount={existingAccount} initialTier={initialTier} initialInterval={initialInterval} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   foundingCouponSchedule,
   type BillingApplyResult,
   type BillingSignal,
+  type PreservedSchedulePhase,
   type SellerBillingRecord,
   type SubscriptionSnapshot,
 } from "@/lib/seller-billing";
@@ -124,6 +125,35 @@ function recordFromRow(
     foundingCouponScheduled: subscription.foundingCouponScheduled,
     delinquentSince: subscription.delinquentSince,
   };
+}
+
+function couponIdFromPhaseDiscount(discount: unknown): string | null {
+  const fromSubscriptionShape = couponIdFromDiscount(discount);
+  if (fromSubscriptionShape) return fromSubscriptionShape;
+  if (!discount || typeof discount !== "object" || !("coupon" in discount)) return null;
+  const coupon = (discount as { coupon?: string | { id: string } | null }).coupon;
+  if (!coupon) return null;
+  return typeof coupon === "string" ? coupon : coupon.id;
+}
+
+export function preservedPhasesFromSchedule(schedule: Stripe.SubscriptionSchedule): PreservedSchedulePhase[] {
+  return schedule.phases.map((phase) => {
+    const item = phase.items[0];
+    const price = item?.price;
+    const priceId = typeof price === "string" ? price : price?.id ?? "";
+    const couponIds = (phase.discounts ?? [])
+      .map((discount) => couponIdFromPhaseDiscount(discount))
+      .filter((id): id is string => Boolean(id));
+    const trialEnd = typeof phase.trial_end === "number" ? phase.trial_end : undefined;
+    return {
+      startDate: phase.start_date,
+      endDate: typeof phase.end_date === "number" ? phase.end_date : undefined,
+      priceId,
+      quantity: item?.quantity ?? 1,
+      ...(trialEnd !== undefined ? { trialEnd } : {}),
+      couponIds,
+    };
+  });
 }
 
 export async function scheduleFoundingCoupon(subscriptionId: string): Promise<void> {

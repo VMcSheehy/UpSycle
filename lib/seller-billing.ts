@@ -412,6 +412,68 @@ export function billingBanner(
   return null;
 }
 
+const SWITCHABLE_STATUSES = new Set(["ACTIVE", "TRIALING", "PAST_DUE"]);
+
+export function canSwitchBilledPlan(status: string, stripeSubscriptionId: string | null): boolean {
+  return Boolean(stripeSubscriptionId) && SWITCHABLE_STATUSES.has(status);
+}
+
+export interface PreservedSchedulePhase {
+  startDate: number;
+  endDate?: number;
+  priceId: string;
+  quantity: number;
+  trialEnd?: number;
+  /** Coupon ids already on this phase, including the Founding Artist coupon. */
+  couponIds: string[];
+}
+
+/** Past phases keep their price. The current and future phases move to the new price and keep their coupons. */
+export function replaceUpcomingPhasePrices(
+  phases: PreservedSchedulePhase[],
+  newPriceId: string,
+  nowUnix: number,
+): PreservedSchedulePhase[] {
+  return phases.map((phase) => {
+    const ended = phase.endDate !== undefined && phase.endDate <= nowUnix;
+    if (ended) return phase;
+    return { ...phase, priceId: newPriceId };
+  });
+}
+
+export function subscriptionPriceSwitchParams(input: {
+  subscriptionItemId: string;
+  priceId: string;
+}): Stripe.SubscriptionUpdateParams {
+  return {
+    items: [{ id: input.subscriptionItemId, price: input.priceId }],
+    proration_behavior: "create_prorations",
+    payment_behavior: "pending_if_incomplete",
+  };
+}
+
+export function schedulePriceSwitchParams(
+  phases: PreservedSchedulePhase[],
+): Stripe.SubscriptionScheduleUpdateParams {
+  return {
+    end_behavior: "release",
+    // The update itself is prorated. Phase boundaries stay unprorated so the
+    // Founding Artist trial still hands off to the 50% coupon without a second charge.
+    proration_behavior: "create_prorations",
+    phases: phases.map((phase) => {
+      const params: Stripe.SubscriptionScheduleUpdateParams.Phase = {
+        items: [{ price: phase.priceId, quantity: phase.quantity }],
+        start_date: phase.startDate,
+        proration_behavior: "none",
+      };
+      if (phase.endDate !== undefined) params.end_date = phase.endDate;
+      if (phase.trialEnd !== undefined) params.trial_end = phase.trialEnd;
+      params.discounts = phase.couponIds.length > 0 ? phase.couponIds.map((coupon) => ({ coupon })) : "";
+      return params;
+    }),
+  };
+}
+
 /** stripe-setup refuses live keys before it creates anything. */
 export function assertTestModeSecretKey(key: string | undefined): void {
   if (!key || !key.trim()) {

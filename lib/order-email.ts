@@ -16,6 +16,53 @@ function sesClient(): SESv2Client {
   return client;
 }
 
+export async function sendHtmlEmail(input: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  from: string;
+  unsubscribeUrl?: string;
+}): Promise<"sent" | "skipped" | "failed"> {
+  const from = input.from.trim();
+  if (!from) {
+    logInfo("email.skipped", { reason: "from address unset", subject: input.subject });
+    return "skipped";
+  }
+  if (!process.env.SES_FROM_EMAIL?.trim()) {
+    logInfo("email.skipped", { reason: "SES_FROM_EMAIL unset", subject: input.subject });
+    return "skipped";
+  }
+  const headers = input.unsubscribeUrl
+    ? [
+        { Name: "List-Unsubscribe", Value: `<${input.unsubscribeUrl}>` },
+        { Name: "List-Unsubscribe-Post", Value: "List-Unsubscribe=One-Click" },
+      ]
+    : undefined;
+  try {
+    await sesClient().send(
+      new SendEmailCommand({
+        FromEmailAddress: from,
+        Destination: { ToAddresses: [input.to] },
+        Content: {
+          Simple: {
+            Subject: { Data: input.subject, Charset: "UTF-8" },
+            Body: {
+              Html: { Data: input.html, Charset: "UTF-8" },
+              Text: { Data: input.text, Charset: "UTF-8" },
+            },
+            Headers: headers,
+          },
+        },
+      }),
+    );
+    return "sent";
+  } catch (err) {
+    logError("email.failed", err, { subject: input.subject });
+    return "failed";
+  }
+}
+
 export async function sendTextEmail(input: {
   to: string;
   subject: string;

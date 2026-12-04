@@ -16,6 +16,7 @@ interface FormState {
   state: string;
   postalCode: string;
   country: string;
+  newsletterOptIn: boolean;
 }
 
 const initialState: FormState = {
@@ -30,6 +31,7 @@ const initialState: FormState = {
   state: "",
   postalCode: "",
   country: "US",
+  newsletterOptIn: false,
 };
 
 export default function SignupPage() {
@@ -73,6 +75,7 @@ export default function SignupPage() {
             postalCode: form.postalCode,
             country: form.country,
           },
+          newsletterOptIn: form.newsletterOptIn,
         }),
       });
       const data = await res.json();
@@ -267,6 +270,16 @@ export default function SignupPage() {
             />
           </div>
         </div>
+
+        <label className="mt-2 flex items-start gap-3 text-[0.85rem] font-light leading-relaxed text-[var(--muted2)]">
+          <input
+            type="checkbox"
+            className="mt-1 accent-[var(--rg-core)]"
+            checked={form.newsletterOptIn}
+            onChange={(e) => update("newsletterOptIn", e.target.checked)}
+          />
+          <span>Email me the weekly letter of featured artists. You can unsubscribe at any time.</span>
+        </label>
 
         <button
           type="submit"
