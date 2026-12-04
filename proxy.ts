@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { ACCESS_TOKEN_COOKIE, ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/auth-constants";
+import { ACCESS_TOKEN_COOKIE, DEMO_ROLE_COOKIE, ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/auth-constants";
 import { refreshCognitoTokens } from "@/lib/cognito-refresh";
+import { isDemoRole } from "@/lib/demo-mode";
 import { isJwtExpired } from "@/lib/jwt-expiry";
 
 // Coarse session gate. The ID token cookie expires after about an hour;
@@ -38,6 +39,12 @@ function cookieOptions(maxAge: number) {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (process.env.DEMO_MODE === "true") {
+    const role = request.cookies.get(DEMO_ROLE_COOKIE)?.value;
+    if (isDemoRole(role)) return NextResponse.next();
+  }
+
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );

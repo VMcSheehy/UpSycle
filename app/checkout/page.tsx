@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import CheckoutClient from "@/components/checkout/CheckoutClient";
+import { demoStripeKeyMode, isDemoMode } from "@/lib/demo-mode";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,13 @@ export default async function CheckoutPage() {
         <h1 className="sec-title">
           Confirm your <em>order</em>
         </h1>
-        <CheckoutClient addresses={addresses} guest={!user} />
+        <CheckoutClient
+          addresses={addresses}
+          guest={!user}
+          paymentMode={
+            !isDemoMode() ? "live" : demoStripeKeyMode() === "test" ? "stripe-test" : demoStripeKeyMode() === "live" ? "blocked" : "simulated"
+          }
+        />
       </div>
     </section>
   );

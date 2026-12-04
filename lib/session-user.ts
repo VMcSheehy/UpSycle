@@ -1,3 +1,7 @@
+import { cookies } from "next/headers";
+
+import { DEMO_ROLE_COOKIE } from "@/lib/auth-constants";
+import { demoPersona, isDemoMode, isDemoRole } from "@/lib/demo-mode";
 import { prisma } from "@/lib/prisma";
 import { getIdToken } from "@/lib/session";
 import { verifyIdToken } from "@/lib/verify-token";
@@ -11,7 +15,16 @@ export interface SessionIdentity {
   email?: string;
 }
 
+async function readDemoIdentity(): Promise<SessionIdentity | null> {
+  const role = (await cookies()).get(DEMO_ROLE_COOKIE)?.value;
+  if (!isDemoRole(role)) return null;
+  const persona = demoPersona(role);
+  return { cognitoSub: persona.cognitoSub, email: persona.email };
+}
+
 export async function readSessionIdentity(): Promise<SessionIdentity | null> {
+  if (isDemoMode()) return readDemoIdentity();
+
   const idToken = await getIdToken();
   if (!idToken) return null;
 

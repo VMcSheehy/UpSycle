@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Welcome letter previews — UpSycle 
 export const dynamic = "force-dynamic";
 
 export default function AudienceEmailPreviewPage() {
-  const letters = sampleAudienceEmails();
+  const letters = sampleAudienceEmails("/brand/wordmark.webp");
   const live = audienceEmailMaySend();
   return (
     <div>

@@ -319,7 +319,11 @@ a {
 .admin-sidebar {
   background: var(--charcoal);
   border-right: 1px solid var(--border);
-  padding: 44px 0 28px;
+  padding: 120px 0 28px;
+}
+
+body.demo-mode .admin-sidebar {
+  padding-top: 168px;
 }
 
 .admin-sidebar-header {
@@ -370,8 +374,12 @@ a {
 
 .admin-main {
   background: var(--black);
-  padding: 36px 44px;
+  padding: 120px 44px 36px;
   overflow-x: hidden;
+}
+
+body.demo-mode .admin-main {
+  padding-top: 168px;
 }
 
 @media (max-width: 860px) {

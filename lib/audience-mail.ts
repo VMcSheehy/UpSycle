@@ -5,6 +5,7 @@ import {
   buildAudienceEmail,
   type AudienceEmailInput,
 } from "@/lib/audience-email";
+import { isDemoMode } from "@/lib/demo-mode";
 import { logError, logInfo } from "@/lib/log";
 
 let client: SESv2Client | undefined;
@@ -21,6 +22,7 @@ function sesClient(): SESv2Client {
  * the letter so we never write to a real inbox from a fixture.
  */
 export function audienceEmailMaySend(): boolean {
+  if (isDemoMode()) return false;
   if (process.env.NODE_ENV === "test") return false;
   if (process.env.SES_PRODUCTION_ACCESS !== "true") return false;
   if (!process.env.SES_FROM_EMAIL?.trim()) return false;
@@ -31,6 +33,10 @@ export async function sendAudienceEmail(
   input: AudienceEmailInput & { to: string },
 ): Promise<"sent" | "held" | "failed"> {
   const letter = buildAudienceEmail(input);
+  if (isDemoMode()) {
+    logInfo("demo-email", { to: input.to, subject: letter.subject, text: letter.text });
+    return "held";
+  }
   if (!audienceEmailMaySend()) {
     logInfo("audience-email.held", { id: input.id, to: input.to, subject: letter.subject });
     return "held";

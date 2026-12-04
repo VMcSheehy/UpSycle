@@ -41,6 +41,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { guestCheckoutDecision, isGuestEmail } from "@/lib/guest-buyer";
+import { fulfillDemoCheckout } from "@/lib/demo-checkout";
+import { demoStripeKeyMode, isDemoMode } from "@/lib/demo-mode";
 import { getStripeClient } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site-url";
 import { sellerDisplayName } from "@/lib/format";
@@ -309,6 +311,23 @@ export async function POST(request: NextRequest) {
       shipmentsJson: priced.shipments as unknown as Prisma.InputJsonValue,
     },
   });
+
+  if (isDemoMode()) {
+    const stripeMode = demoStripeKeyMode();
+    if (stripeMode === "live") {
+      return NextResponse.json({ error: "Demo mode refuses a live Stripe key." }, { status: 403 });
+    }
+    if (stripeMode === "missing") {
+      const orderId = await fulfillDemoCheckout(pending.id);
+      if (!orderId) {
+        return NextResponse.json(
+          { error: "This preview could not record the order. Please try another piece." },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json({ url: `${siteUrl}/checkout/success?demo_order=${orderId}` });
+    }
+  }
 
   const stripe = getStripeClient();
   const lineItems: Array<{

@@ -1,6 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
+import { cookies } from "next/headers";
 import CategoryNav from "@/components/CategoryNav";
+import DemoRoleSwitcher from "@/components/demo/DemoRoleSwitcher";
+import { DEMO_ROLE_COOKIE } from "@/lib/auth-constants";
+import { isDemoMode, isDemoRole } from "@/lib/demo-mode";
 import MobileBrowseMenu from "@/components/MobileBrowseMenu";
 import CartBadge from "@/components/cart/CartBadge";
 import LogoutButton from "@/components/LogoutButton";
@@ -22,9 +27,17 @@ const authNavLinkClass =
 export default async function Header() {
   const [user, categories] = await Promise.all([getCurrentUser(), getCategoryTree()]);
   const isApprovedSeller = user ? (await resolveSellerAuth()).ok : false;
+  const demo = isDemoMode();
+  const roleCookie = demo ? (await cookies()).get(DEMO_ROLE_COOKIE)?.value : undefined;
+  const demoRole = isDemoRole(roleCookie) ? roleCookie : "visitor";
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-[200] border-b border-[var(--border)] bg-[rgba(3,3,3,0.94)] backdrop-blur-[14px]">
+      {demo ? (
+        <Suspense fallback={null}>
+          <DemoRoleSwitcher active={demoRole} />
+        </Suspense>
+      ) : null}
       <div className="flex items-center justify-between px-6 py-4 md:px-14 lg:px-20 xl:px-16">
       <Link href="/" className="flex shrink-0 items-center gap-2.5 no-underline md:gap-3">
         <Image
