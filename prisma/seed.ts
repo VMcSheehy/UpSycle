@@ -463,13 +463,14 @@ async function seedSellers() {
       // Keep slug/story/tier in sync with SELLERS on rerun — earlier seed
       // runs used `update: {}`, which left a stale slug in place (from a
       // pre-slug-feature backfill) instead of the value this script defines.
-      update: { slug: s.slug, story: s.story, tier: s.tier, approvalStatus: SellerApprovalStatus.APPROVED },
+      update: { slug: s.slug, story: s.story, tier: s.tier, approvalStatus: SellerApprovalStatus.APPROVED, payoutsEnabled: true },
       create: {
         userId: user.id,
         slug: s.slug,
         story: s.story,
         tier: s.tier,
         approvalStatus: SellerApprovalStatus.APPROVED,
+        payoutsEnabled: true,
         socialMediaUrls: [],
         supplierList: [],
       },

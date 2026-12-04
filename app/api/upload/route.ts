@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
   const resolvedPrefix: UploadPrefix = keyPrefix === undefined ? "seller-sample-photos" : (keyPrefix as UploadPrefix);
   if (typeof keyPrefix === "string" && !isUploadPrefix(keyPrefix)) {
     return NextResponse.json(
-      { error: "keyPrefix must be one of: seller-sample-photos, product-photos, proof-of-handcrafted." },
+      { error: "keyPrefix must be one of: seller-sample-photos, product-photos, proof-of-handcrafted, trade-documents." },
       { status: 400 },
     );
   }

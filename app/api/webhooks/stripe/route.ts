@@ -34,6 +34,8 @@ import {
   invoiceSubscriptionId,
   snapshotFromSubscription,
 } from "@/lib/stripe-subscription-sync";
+import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
+import { syncConnectAccount } from "@/lib/connect-account-sync";
 
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("stripe-signature");
@@ -104,11 +106,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true, outcome });
   }
 
+  if (event.type === "account.updated") {
+    const account = event.data.object as Stripe.Account;
+    await syncConnectAccount(account);
+    return NextResponse.json({ received: true });
+  }
+
   if (!checkoutEventShouldFulfill(event.type)) {
     return NextResponse.json({ received: true });
   }
 
   const session = event.data.object as Stripe.Checkout.Session;
+  const pathKind = session.metadata?.kind;
+  if (pathKind === "gallery_plan" || pathKind === "gallery_addon" || pathKind === "trade_pro") {
+    const { recordPathCheckout } = await import("@/lib/path-checkout");
+    await recordPathCheckout(session);
+    return NextResponse.json({ received: true });
+  }
   if (session.mode === "subscription" || session.metadata?.kind === "seller_subscription") {
     const subscriptionId =
       typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
@@ -199,6 +213,7 @@ async function handleCartCheckout(
     }
     await attachOrderShipments(result.orderId, pending.shipmentsJson);
     await recordReceipt(stripe, session, stripePaymentId, result.orderId);
+    await sendConnectTransfersForOrder(result.orderId);
     await notifyOrderPlaced(result.orderId, result.refundedCents);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });
   } catch (err) {

@@ -7,9 +7,10 @@
 // shipping markup, and the buyer service fee stay with the platform. They
 // are never transferred to a seller's Stripe Connect account.
 //
-// Connect transfers are not sent today: SellerProfile has no connected
-// account, and Checkout does not set transfer_data or application_fee_amount.
-// connectTransferCents is the amount a later transfer must use.
+// Checkout still charges the platform account. After the charge succeeds, a
+// Connect transfer in Stripe test mode sends connectTransferCents — the full
+// item price — to each seller. Card processing fees are not deducted from
+// that transfer. UpSycle pays them out of the buyer service fee it keeps.
 
 /** Current seller plans deduct nothing from a sale. */
 export const PLAN_SALE_DEDUCTION_CENTS = 0;
@@ -29,6 +30,40 @@ export interface ChargeSettlement {
   platformFeeCents: number;
   platformTotalCents: number;
   buyerTotalCents: number;
+}
+
+export function connectTransfersBySeller(
+  lines: Array<{ sellerProfileId: string; unitPriceCents: number; quantity: number }>,
+): Array<{ sellerProfileId: string; amountCents: number }> {
+  const grouped = new Map<string, Array<{ unitPriceCents: number; quantity: number }>>();
+  for (const line of lines) {
+    const current = grouped.get(line.sellerProfileId) ?? [];
+    current.push(line);
+    grouped.set(line.sellerProfileId, current);
+  }
+  return [...grouped.entries()].map(([sellerProfileId, sellerLines]) => ({
+    sellerProfileId,
+    amountCents: sellerPayoutCents(sellerLines),
+  }));
+}
+
+export type ConnectTransferDecision = "send" | "skip";
+
+/**
+ * A transfer is created only in Stripe test mode, only when payouts are
+ * verified, and only for a positive item-price amount. Live keys are refused.
+ * The amount is not reduced by Stripe processing fees.
+ */
+export function connectTransferDecision(input: {
+  mode: "test" | "live" | "missing";
+  connectAccountId: string | null;
+  payoutsEnabled: boolean;
+  amountCents: number;
+}): ConnectTransferDecision {
+  if (input.mode !== "test") return "skip";
+  if (!input.connectAccountId || !input.payoutsEnabled) return "skip";
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) return "skip";
+  return "send";
 }
 
 export function sellerPayoutCents(

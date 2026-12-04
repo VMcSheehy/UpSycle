@@ -74,6 +74,12 @@ model User {
   pendingCheckouts  PendingCheckout[]
   newsletterSubscription NewsletterSubscriber?
 
+  signupPath       SignupPath?
+  marketingOptIn   Boolean           @default(false)
+  termsAcceptances TermsAcceptance[]
+  galleryProfile   GalleryProfile?
+  tradeProfile     TradeProfile?
+
   @@map("users")
 }
 
@@ -81,6 +87,15 @@ enum Role {
   BUYER
   SELLER
   ADMIN
+  GALLERY
+  DESIGNER
+}
+
+enum SignupPath {
+  ARTIST
+  GALLERY
+  DESIGNER
+  COLLECTOR
 }
 
 // Join table giving each User zero-to-many Roles (see rationale above).
@@ -103,6 +118,8 @@ enum SellerApprovalStatus {
   PENDING
   APPROVED
   SUSPENDED
+  REJECTED
+  NEEDS_INFO
 }
 
 // Paid subscription tier a seller applies under / can change from their
@@ -344,6 +361,14 @@ model SellerProfile {
   shipFromPostalCode String?
   shipFromCountry    String  @default("US")
 
+  primaryArtForm          String?
+  exhibitions             String?
+  stripeConnectAccountId  String?  @unique
+  payoutsEnabled          Boolean  @default(false)
+  chargesEnabled          Boolean  @default(false)
+  connectDetailsSubmitted Boolean  @default(false)
+  reviewNote              String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -358,6 +383,8 @@ model SellerProfile {
   slotPurchases FeaturedSlotPurchase[]
   shipments     Shipment[]
   freightRequests ShippingQuoteRequest[]
+  connectTransfers ConnectTransfer[]
+  galleryShop      GalleryProfile?
 
   @@map("seller_profiles")
 }
@@ -496,12 +523,14 @@ model Product {
   marketingPriority Int
 
   proofOfHandcraftedUrl String // required proof-of-handcrafted upload (S3 key/URL)
+  galleryArtistId       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   sellerProfile SellerProfile     @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
   category      Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  galleryArtist GalleryArtist?    @relation(fields: [galleryArtistId], references: [id], onDelete: SetNull)
   photos          ProductPhoto[]
   orderItems      OrderItem[]
   questions       ProductQuestion[]
@@ -616,6 +645,7 @@ model Order {
   shippingAddress Address?    @relation("ShippingAddress", fields: [shippingAddressId], references: [id], onDelete: Restrict)
   items           OrderItem[]
   shipments       Shipment[]
+  connectTransfers ConnectTransfer[]
 
   @@map("orders")
 }
@@ -876,4 +906,181 @@ model FeaturedSlotPurchase {
   @@unique([periodId, pageType, categoryId, slotNumber])
   @@index([periodId, pageType, categoryId])
   @@map("featured_slot_purchases")
+}
+
+// ---------------------------------------------------------------------------
+// Terms acceptance, galleries, trade, and Connect payouts
+// ---------------------------------------------------------------------------
+
+model TermsAcceptance {
+  id         String     @id @default(uuid())
+  userId     String
+  document   String
+  version    String
+  acceptedAt DateTime   @default(now())
+  ipAddress  String?
+  userAgent  String?
+  signupPath SignupPath?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, document])
+  @@map("terms_acceptances")
+}
+
+enum GalleryPlan {
+  STUDIO
+  COLLECTIVE
+  SHOWCASE
+  ENTERPRISE
+}
+
+enum GalleryBillingStatus {
+  NONE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  COMPED
+}
+
+model GalleryProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  slug   String @unique
+
+  galleryName   String
+  legalEntity   String
+  line1         String
+  line2         String?
+  city          String
+  state         String
+  postalCode    String
+  country       String  @default("US")
+  websiteUrl    String
+  instagramUrl  String
+  yearsOperating Int
+  artistCount   Int
+  mediums       String[]
+  consignmentConfirmed Boolean @default(false)
+  plan          GalleryPlan
+  billingInterval String @default("month")
+  foundingClaim Boolean @default(false)
+  applicationStatus SellerApprovalStatus @default(PENDING)
+  billingStatus GalleryBillingStatus @default(NONE)
+  trialEndsAt   DateTime?
+  story         String?
+  stripeConnectAccountId String? @unique
+  payoutsEnabled Boolean @default(false)
+  chargesEnabled Boolean @default(false)
+  connectDetailsSubmitted Boolean @default(false)
+  reviewNote    String?
+  sellerProfileId String? @unique
+  stripeCustomerId String?
+  stripeSubscriptionId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sellerProfile SellerProfile?  @relation(fields: [sellerProfileId], references: [id], onDelete: SetNull)
+  artists       GalleryArtist[]
+  addonPurchases GalleryAddonPurchase[]
+  samplePhotos  GallerySamplePhoto[]
+
+  @@map("gallery_profiles")
+}
+
+model GallerySamplePhoto {
+  id               String   @id @default(uuid())
+  galleryProfileId String
+  url              String
+  createdAt        DateTime @default(now())
+
+  galleryProfile GalleryProfile @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
+
+  @@map("gallery_sample_photos")
+}
+
+model GalleryArtist {
+  id               String               @id @default(uuid())
+  galleryProfileId String
+  name             String
+  email            String?
+  links            String[]
+  approvalStatus   SellerApprovalStatus @default(PENDING)
+  reviewNote       String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  galleryProfile GalleryProfile @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
+  products       Product[]
+
+  @@index([galleryProfileId])
+  @@map("gallery_artists")
+}
+
+model GalleryAddonPurchase {
+  id                      String   @id @default(uuid())
+  galleryProfileId        String
+  addonKey                String
+  quantity                Int      @default(1)
+  amountCents             Int
+  billingInterval         String?
+  stripeCheckoutSessionId String?  @unique
+  stripeSubscriptionId    String?  @unique
+  status                  String   @default("PENDING")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  galleryProfile GalleryProfile @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
+
+  @@index([galleryProfileId])
+  @@map("gallery_addon_purchases")
+}
+
+model TradeProfile {
+  id                   String               @id @default(uuid())
+  userId               String               @unique
+  firmName             String
+  websiteUrl           String
+  roleTitle            String
+  yearsInPractice      Int
+  city                 String
+  state                String
+  serviceArea          String
+  projectTypes         String[]
+  typicalBudget        String?
+  memberships          String?
+  resaleCertificateUrl String?
+  approvalStatus       SellerApprovalStatus @default(PENDING)
+  foundingDesigner     Boolean              @default(false)
+  tradeProFreeUntil    DateTime?
+  tradeProPaidUntil    DateTime?
+  conciergeName        String?
+  reviewNote           String?
+  stripeCustomerId     String?
+  stripeSubscriptionId String?              @unique
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("trade_profiles")
+}
+
+model ConnectTransfer {
+  id                String   @id @default(uuid())
+  orderId           String
+  sellerProfileId   String
+  amountCents       Int
+  stripeTransferId  String?  @unique
+  status            String
+  createdAt         DateTime @default(now())
+
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, sellerProfileId])
+  @@map("connect_transfers")
 }

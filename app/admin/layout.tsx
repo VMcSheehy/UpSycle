@@ -12,9 +12,12 @@ export const dynamic = "force-dynamic";
 
 const NAV_LINKS = [
   { href: "/admin/sellers", label: "Sellers" },
+  { href: "/admin/galleries", label: "Galleries" },
+  { href: "/admin/trade", label: "Trade" },
   { href: "/admin/users", label: "Users" },
   { href: "/admin/placement", label: "Placement" },
   { href: "/admin/emails", label: "Emails" },
+  { href: "/admin/emails/audience", label: "Letters" },
   { href: "/admin/homepage", label: "Homepage" },
 ];
 

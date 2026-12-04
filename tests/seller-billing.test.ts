@@ -195,6 +195,7 @@ describe("webhook to seller record", () => {
 describe("listing grace period", () => {
   const seller = (status: string, delinquentSince: Date | null) => ({
     approvalStatus: "APPROVED",
+    payoutsEnabled: true,
     subscription: { status, delinquentSince },
   });
 
@@ -202,8 +203,9 @@ describe("listing grace period", () => {
     expect(sellerListingsArePublic(seller("ACTIVE", null), NOW)).toBe(true);
     expect(sellerListingsArePublic(seller("TRIALING", null), NOW)).toBe(true);
     expect(sellerListingsArePublic(seller("COMPED", null), NOW)).toBe(true);
-    expect(sellerListingsArePublic({ approvalStatus: "APPROVED", subscription: null }, NOW)).toBe(false);
-    expect(sellerListingsArePublic({ approvalStatus: "PENDING", subscription: { status: "ACTIVE", delinquentSince: null } }, NOW)).toBe(false);
+    expect(sellerListingsArePublic({ approvalStatus: "APPROVED", payoutsEnabled: true, subscription: null }, NOW)).toBe(false);
+    expect(sellerListingsArePublic({ approvalStatus: "PENDING", payoutsEnabled: true, subscription: { status: "ACTIVE", delinquentSince: null } }, NOW)).toBe(false);
+    expect(sellerListingsArePublic({ approvalStatus: "APPROVED", payoutsEnabled: false, subscription: { status: "ACTIVE", delinquentSince: null } }, NOW)).toBe(false);
   });
 
   it("hides past-due and canceled shops after the grace period", () => {

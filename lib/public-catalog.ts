@@ -15,6 +15,7 @@ export function publicSellerWhere(now = new Date()): Prisma.SellerProfileWhereIn
   const cutoff = new Date(now.getTime() - billingGraceDays() * 24 * 60 * 60 * 1000);
   return {
     approvalStatus: "APPROVED",
+    payoutsEnabled: true,
     subscription: {
       OR: [
         { status: { in: [...GOOD_LISTING_STATUSES] } },
@@ -24,8 +25,12 @@ export function publicSellerWhere(now = new Date()): Prisma.SellerProfileWhereIn
   };
 }
 
+export const visibleGalleryArtistWhere: Prisma.ProductWhereInput = {
+  OR: [{ galleryArtistId: null }, { galleryArtist: { approvalStatus: "APPROVED" } }],
+};
+
 export function publiclyListedProductWhere(now = new Date()): Prisma.ProductWhereInput {
-  return { sellerProfile: publicSellerWhere(now) };
+  return { sellerProfile: publicSellerWhere(now), AND: [visibleGalleryArtistWhere] };
 }
 
 export function isApprovedSellerStatus(status: string | null | undefined): boolean {

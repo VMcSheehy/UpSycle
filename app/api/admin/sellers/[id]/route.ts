@@ -11,17 +11,14 @@ import { Prisma, SellerApprovalStatus } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { requireAdminApiUser } from "@/lib/auth";
+import { isReviewAction, reviewTransition } from "@/lib/application-review";
+import { sendAudienceEmail } from "@/lib/audience-mail";
+import { ensureExpressAccount } from "@/lib/stripe-connect";
 
-type SellerAction = "approve" | "suspend" | "reinstate" | "grant-founding" | "revoke-founding";
+type SellerAction = "approve" | "suspend" | "reinstate" | "reject" | "needs-info" | "grant-founding" | "revoke-founding";
 
 function isSellerAction(value: unknown): value is SellerAction {
-  return (
-    value === "approve" ||
-    value === "suspend" ||
-    value === "reinstate" ||
-    value === "grant-founding" ||
-    value === "revoke-founding"
-  );
+  return value === "grant-founding" || value === "revoke-founding" || isReviewAction(value);
 }
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -30,7 +27,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   const { id } = await context.params;
 
-  let body: { action?: unknown };
+  let body: { action?: unknown; note?: unknown };
   try {
     body = (await request.json()) as { action?: unknown };
   } catch {
@@ -39,7 +36,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
   if (!isSellerAction(body.action)) {
     return NextResponse.json(
-      { error: "action must be one of: approve, suspend, reinstate." },
+      { error: "action must be approve, reject, needs-info, suspend, reinstate, grant-founding, or revoke-founding." },
       { status: 400 },
     );
   }
@@ -54,45 +51,63 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       return NextResponse.json({ id: updated.id, foundingOffer: updated.foundingOffer });
     }
 
-    const sellerProfile = await prisma.sellerProfile.findUniqueOrThrow({ where: { id } });
+    const sellerProfile = await prisma.sellerProfile.findUniqueOrThrow({
+      where: { id },
+      include: { user: { select: { email: true, firstName: true } } },
+    });
     const current = sellerProfile.approvalStatus;
+    if (!isReviewAction(action)) {
+      return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+    }
+    const nextStatus = reviewTransition(current, action);
+    if (!nextStatus) {
+      return NextResponse.json(
+        { error: `Cannot ${action} a seller currently in ${current} status.` },
+        { status: 409 },
+      );
+    }
 
-    // approve: PENDING -> APPROVED
-    // suspend: PENDING or APPROVED -> SUSPENDED (any status is suspendable,
-    //   per the spec, but suspending an already-suspended account is a no-op
-    //   we still reject to avoid masking a stale-UI double-click)
-    // reinstate: SUSPENDED -> APPROVED
-    let nextStatus: SellerApprovalStatus;
-    if (action === "approve") {
-      if (current !== SellerApprovalStatus.PENDING) {
-        return NextResponse.json(
-          { error: `Cannot approve a seller currently in ${current} status.` },
-          { status: 409 },
-        );
-      }
-      nextStatus = SellerApprovalStatus.APPROVED;
-    } else if (action === "suspend") {
-      if (current === SellerApprovalStatus.SUSPENDED) {
-        return NextResponse.json(
-          { error: "This seller is already suspended." },
-          { status: 409 },
-        );
-      }
-      nextStatus = SellerApprovalStatus.SUSPENDED;
-    } else {
-      if (current !== SellerApprovalStatus.SUSPENDED) {
-        return NextResponse.json(
-          { error: `Cannot reinstate a seller currently in ${current} status.` },
-          { status: 409 },
-        );
-      }
-      nextStatus = SellerApprovalStatus.APPROVED;
+    const note = typeof body.note === "string" ? body.note.trim() : "";
+    let stripeConnectAccountId = sellerProfile.stripeConnectAccountId;
+    if (nextStatus === SellerApprovalStatus.APPROVED && action === "approve") {
+      stripeConnectAccountId = await ensureExpressAccount({
+        email: sellerProfile.user.email,
+        existingAccountId: sellerProfile.stripeConnectAccountId,
+      });
     }
 
     const updated = await prisma.sellerProfile.update({
       where: { id },
-      data: { approvalStatus: nextStatus },
+      data: {
+        approvalStatus: nextStatus,
+        reviewNote: note || sellerProfile.reviewNote,
+        stripeConnectAccountId,
+      },
     });
+
+    if (action === "approve") {
+      await sendAudienceEmail({
+        id: "seller-approved",
+        to: sellerProfile.user.email,
+        firstName: sellerProfile.user.firstName ?? "there",
+        shopName: sellerProfile.user.firstName ?? sellerProfile.slug,
+        audience: "artist",
+      });
+    } else if (action === "reject") {
+      await sendAudienceEmail({
+        id: "application-rejected",
+        to: sellerProfile.user.email,
+        firstName: sellerProfile.user.firstName ?? "there",
+        note,
+      });
+    } else if (action === "needs-info") {
+      await sendAudienceEmail({
+        id: "application-needs-info",
+        to: sellerProfile.user.email,
+        firstName: sellerProfile.user.firstName ?? "there",
+        note,
+      });
+    }
 
     return NextResponse.json({ id: updated.id, approvalStatus: updated.approvalStatus });
   } catch (err) {

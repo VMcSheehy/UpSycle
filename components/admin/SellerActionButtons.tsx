@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SellerApprovalStatus } from "@prisma/client";
 
-type SellerAction = "approve" | "suspend" | "reinstate" | "grant-founding" | "revoke-founding";
+type SellerAction = "approve" | "reject" | "needs-info" | "suspend" | "reinstate" | "grant-founding" | "revoke-founding";
 
 const CONFIRM_COPY: Record<SellerAction, string> = {
-  approve: "Approve this seller? They'll be able to list products immediately.",
+  approve: "Approve this seller? They will get an email with a link to build their storefront. The shop stays unpublished until payouts are verified.",
+  reject: "Tell this applicant the roster is not a fit? They will receive an email.",
+  "needs-info": "Ask this applicant for more information? They will receive an email.",
   suspend: "Suspend this seller? Their listings will no longer be purchasable.",
   reinstate: "Reinstate this seller back to Approved status?",
   "grant-founding":
@@ -58,24 +60,27 @@ export default function SellerActionButtons({
   return (
     <div>
       <div className="flex flex-wrap gap-1">
-        {status === "PENDING" && (
-          <button
-            type="button"
-            className="tbl-action"
-            disabled={pending !== null}
-            onClick={() => act("approve")}
-          >
-            {pending === "approve" ? "Approving…" : "Approve"}
-          </button>
+        {(status === "PENDING" || status === "NEEDS_INFO") && (
+          <>
+            <button type="button" className="tbl-action" disabled={pending !== null} onClick={() => act("approve")}>
+              {pending === "approve" ? "Approving…" : "Approve"}
+            </button>
+            <button type="button" className="tbl-action" disabled={pending !== null} onClick={() => act("needs-info")}>
+              {pending === "needs-info" ? "Sending…" : "Needs info"}
+            </button>
+            <button type="button" className="tbl-action del" disabled={pending !== null} onClick={() => act("reject")}>
+              {pending === "reject" ? "Sending…" : "Reject"}
+            </button>
+          </>
         )}
-        {status !== "SUSPENDED" && (
+        {status !== "SUSPENDED" && status !== "PENDING" && status !== "NEEDS_INFO" && status !== "REJECTED" && (
           <button
             type="button"
             className="tbl-action del"
             disabled={pending !== null}
             onClick={() => act("suspend")}
           >
-            {pending === "suspend" ? "Suspending…" : status === "PENDING" ? "Reject" : "Suspend"}
+            {pending === "suspend" ? "Suspending…" : "Suspend"}
           </button>
         )}
         {status === "SUSPENDED" && (
