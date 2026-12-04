@@ -92,3 +92,21 @@ export function galleryPriceCents(
 export function topArtistUpgradeCents(interval: BillingInterval): number {
   return interval === "year" ? annualPriceCents(TOP_ARTIST_UPGRADE_MONTHLY_CENTS) : TOP_ARTIST_UPGRADE_MONTHLY_CENTS;
 }
+
+function wholeDollars(cents: number): string {
+  const amount = cents / 100;
+  const body = Number.isInteger(amount)
+    ? new Intl.NumberFormat("en-US").format(amount)
+    : new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+  return `$${body}`;
+}
+
+/** Primary price line. Enterprise is a starting price plus a per-artist charge, not the Showcase price. */
+export function galleryPlanHeadline(planId: GalleryPlanId, interval: BillingInterval): string {
+  const plan = galleryPlanById(planId);
+  const base = interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
+  const period = interval === "year" ? "/yr" : "/mo";
+  if (plan.extraArtistMonthlyCents <= 0) return `${wholeDollars(base)}${period}`;
+  const extra = interval === "year" ? annualPriceCents(plan.extraArtistMonthlyCents) : plan.extraArtistMonthlyCents;
+  return `from ${wholeDollars(base)}${period} + ${wholeDollars(extra)} per artist past 30`;
+}

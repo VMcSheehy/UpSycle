@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+
+import ArtistListing from "@/components/catalog/ArtistListing";
+import { pagedArtists, readPage } from "@/lib/catalog-lists";
+import { publicSellerWhere } from "@/lib/public-catalog";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Artist of the Week — UpSycle Market" };
+
+export default async function ArtistOfTheWeekPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = readPage((await searchParams).page);
+  const result = await pagedArtists({ tier: "TIER_1", ...publicSellerWhere() }, page);
+  return (
+    <ArtistListing
+      eyebrow="This month"
+      title="Top Artist weeks"
+      intro="Each Top Artist is scheduled for one week on the homepage. This is the full list those weeks are drawn from."
+      {...result}
+      hrefFor={(next) => `/artist-of-the-week?page=${next}`}
+    />
+  );
+}

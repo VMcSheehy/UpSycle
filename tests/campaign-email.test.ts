@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addonCycleConfig, addonEmailDue, addonOfferings, upcomingAddonCycle } from "@/lib/addon-cycle";
+import { addonCycleConfig, addonEmailDue, addonOfferings, formatCycleDate, upcomingAddonCycle } from "@/lib/addon-cycle";
 import { featuredSellersLetter, sampleCampaignPreviews } from "@/lib/campaign-email";
 import {
   cronRequestAuthorized,
@@ -59,11 +59,16 @@ describe("add-on selection window", () => {
 });
 
 describe("campaign letters", () => {
-  const previews = sampleCampaignPreviews("lockup.webp");
+  const sampleNow = new Date("2026-12-04T15:00:00.000Z");
+  const previews = sampleCampaignPreviews("lockup.webp", "https://upsyclemarket.com", sampleNow);
 
   it("uses the brand colors, the postal address, and an unsubscribe link", () => {
     const allowed = new Set(ALLOWED_EMAIL_COLORS.map((color) => color.toLowerCase()));
-    expect(previews[0]?.letter.text).toContain("through Saturday, February 28, 2026");
+    const cycle = upcomingAddonCycle(sampleNow, CYCLE);
+    const cycleEndLabel = formatCycleDate(new Date(cycle.cycleEnd.getTime() - 24 * 60 * 60 * 1000));
+    expect(cycle.cycleStart.getTime()).toBeGreaterThan(sampleNow.getTime());
+    expect(previews[0]?.letter.text).toContain(`through ${cycleEndLabel}`);
+    expect(previews[2]?.letter.text).toContain("Monday, December 7, 2026");
     expect(previews.map((preview) => preview.letter.subject)).toEqual([
       "The selection window is open",
       "A last invitation, before the window closes",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import FilterPanel from "@/components/FilterPanel";
 import ProductCard from "@/components/ProductCard";
 import FeaturedBadge from "@/components/FeaturedBadge";
+import ViewAllLink from "@/components/ViewAllLink";
 import type { CategoryNode } from "@/lib/categories";
 import { browseHref, type BrowseProduct, type BrowseQuery } from "@/lib/browse";
 
@@ -30,6 +31,8 @@ interface BrowseCatalogProps {
   totalCount: number;
   totalPages: number;
   emptyLabel: string;
+  viewAllFeatured?: string;
+  viewAllHighlighted?: string;
 }
 
 function PlacementRow({
@@ -88,6 +91,8 @@ export default function BrowseCatalog({
   totalCount,
   totalPages,
   emptyLabel,
+  viewAllFeatured,
+  viewAllHighlighted,
 }: BrowseCatalogProps) {
   const nothingToShow = totalCount === 0 && featured.length === 0 && highlighted.length === 0;
   const pieceLabel = totalCount === 1 ? "piece" : "pieces";
@@ -148,20 +153,30 @@ export default function BrowseCatalog({
           <div>
             {featured.length > 0 && (
               <div className="mb-16">
-                <div className="eyebrow">Hand-Selected Pieces</div>
-                <h2 className="sec-title mb-8 text-[clamp(1.5rem,2.2vw,2.1rem)]">
-                  Featured <em>in {title}</em>
-                </h2>
+                <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <div className="eyebrow">Hand-Selected Pieces</div>
+                    <h2 className="sec-title mb-0 text-[clamp(1.5rem,2.2vw,2.1rem)]">
+                      Featured <em>in {title}</em>
+                    </h2>
+                  </div>
+                  {viewAllFeatured ? <ViewAllLink href={viewAllFeatured} /> : null}
+                </div>
                 <PlacementRow products={featured} featured />
               </div>
             )}
 
             {highlighted.length > 0 && (
               <div className="mb-16">
-                <div className="eyebrow">Promoted This Week</div>
-                <h2 className="sec-title mb-8 text-[clamp(1.5rem,2.2vw,2.1rem)]">
-                  Highlighted <em>Artists</em>
-                </h2>
+                <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <div className="eyebrow">Promoted This Week</div>
+                    <h2 className="sec-title mb-0 text-[clamp(1.5rem,2.2vw,2.1rem)]">
+                      Highlighted <em>Artists</em>
+                    </h2>
+                  </div>
+                  {viewAllHighlighted ? <ViewAllLink href={viewAllHighlighted} /> : null}
+                </div>
                 <PlacementRow products={highlighted} />
               </div>
             )}

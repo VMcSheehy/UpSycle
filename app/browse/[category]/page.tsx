@@ -64,6 +64,8 @@ export default async function CategoryBrowsePage({ params, searchParams }: Categ
       query={query}
       featured={placements.featured}
       highlighted={placements.highlighted}
+      viewAllFeatured={`/browse/${category.slug}/featured`}
+      viewAllHighlighted={`/browse/${category.slug}/highlighted`}
       products={products}
       totalCount={totalCount}
       totalPages={totalPages}

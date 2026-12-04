@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/ProductCard";
+import ViewAllLink from "@/components/ViewAllLink";
 import ShareLink from "@/components/ShareLink";
 import { sellerDisplayName } from "@/lib/format";
 import { publicStockWhere } from "@/lib/sold-listing";
@@ -72,9 +73,13 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
             {sellerProfile.story}
           </p>
         )}
-        <p className="mt-2 text-[0.85rem] font-light text-[var(--muted2)]">
-          {totalCount} {totalCount === 1 ? "listing" : "listings"}
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <p className="text-[0.85rem] font-light text-[#ECB7A9]">
+            {totalCount} {totalCount === 1 ? "listing" : "listings"}
+            {products.length < totalCount ? ` · showing ${products.length}` : ""}
+          </p>
+          <ViewAllLink href={`/sellers/${slug}/works`} label="View all works" />
+        </div>
 
         <div className="mt-10">
           {products.length === 0 ? (
