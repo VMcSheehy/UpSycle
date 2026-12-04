@@ -62,21 +62,22 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 3999,
     audience: "For established sellers, about $2,000+ a month in sales.",
     popular: false,
-    pickerSummary: "Homepage featured placement, best lottery odds, unlimited listings.",
+    pickerSummary: "1 week on the homepage every month, best lottery odds, unlimited listings.",
     highlights: [
-      "Featured on the homepage",
+      "1 week on the homepage every month",
       "Best weekly spotlight lottery odds",
+      "Sold pieces stay visible for 7 days",
       "Unlimited listings",
-      "Up to 30 products on the shop page",
+      "Up to 30 works on the artist page",
       "Top search ranking",
       "Top Artist badge",
     ],
     comparison: {
       listings: "Unlimited",
       shopProducts: "Up to 30",
-      photos: "Up to 5",
+      photos: "Up to 15",
       lottery: "Best odds",
-      placement: "Homepage",
+      placement: "1 week on the homepage every month",
       search: "Highest",
       badge: "Top Artist",
       newsletter: "Monthly feature",
@@ -95,15 +96,16 @@ export const SELLER_PLANS: SellerPlan[] = [
     highlights: [
       "Featured on category pages",
       "Medium weekly spotlight lottery odds",
+      "Sold pieces stay visible for 7 days",
       "Up to 50 listings",
-      "Up to 20 products on the shop page",
+      "Up to 20 works on the artist page",
       "Featured Artist badge",
       "Basic sales stats",
     ],
     comparison: {
       listings: "Up to 50",
       shopProducts: "Up to 20",
-      photos: "Up to 3",
+      photos: "Up to 10",
       lottery: "Medium odds",
       placement: "Category pages",
       search: "Above Tier 3",
@@ -124,14 +126,15 @@ export const SELLER_PLANS: SellerPlan[] = [
     highlights: [
       "A standard shop page",
       "An entry in the weekly spotlight lottery",
+      "Sold pieces stay visible for 7 days",
       "Up to 15 listings",
-      "Up to 12 products on the shop page",
+      "Up to 12 works on the artist page",
       "Buy paid highlight spots anytime",
     ],
     comparison: {
       listings: "Up to 15",
       shopProducts: "Up to 12",
-      photos: "Up to 2",
+      photos: "Up to 5",
       lottery: "Standard entry",
       placement: "—",
       search: "Standard",
@@ -145,8 +148,8 @@ export const SELLER_PLANS: SellerPlan[] = [
 
 export const COMPARISON_ROWS: { key: keyof PlanComparison; label: string }[] = [
   { key: "listings", label: "Listings" },
-  { key: "shopProducts", label: "Products on shop page" },
-  { key: "photos", label: "Photos per product" },
+  { key: "shopProducts", label: "Works on artist page" },
+  { key: "photos", label: "Photos per listing" },
   { key: "lottery", label: "Weekly spotlight lottery" },
   { key: "placement", label: "Featured placement" },
   { key: "search", label: "Search ranking" },
@@ -286,6 +289,12 @@ export function isFoundingPromoCode(code: string | null | undefined): boolean {
 
 export const SELLER_APPLY_PATH = "/sell/signup";
 
+export function worksOnArtistPage(tier: SellerTierId): number {
+  if (tier === "TIER_1") return 30;
+  if (tier === "TIER_2") return 20;
+  return 12;
+}
+
 export function sellerApplyHref(planId?: SellerTierId, interval?: BillingInterval): string {
   const params = new URLSearchParams();
   if (planId) params.set("plan", planId);
@@ -301,7 +310,6 @@ export interface SellerFaqItem {
 
 /** Seller FAQ copy. Prices and the trial length are filled from this file. */
 export function sellerFaqItems(): SellerFaqItem[] {
-  const fromPrice = formatTierPrice(startingPlan().monthlyPriceCents);
   return [
     {
       question: "Can I change plans later?",
@@ -310,7 +318,7 @@ export function sellerFaqItems(): SellerFaqItem[] {
     },
     {
       question: "Do buyers see what I pay?",
-      answer: `No. Buyers only see your badge and where your work is featured — never your monthly plan price. The homepage shows a short “plans from ${fromPrice}/mo” note for makers, not a full price table.`,
+      answer: `No. Buyers only see your badge and where your work is featured — never your monthly plan price. Plan prices are on the Sell page for artists, not on the homepage.`,
     },
     {
       question: "When am I charged?",

@@ -8,13 +8,14 @@ import { MAX_QUANTITY_PER_LINE } from "@/lib/cart";
 interface AddToCartButtonProps {
   productId: string;
   inventoryCount: number;
+  sold?: boolean;
 }
 
 /** Client island dropped into the (server-rendered) product detail page —
  * see app/products/[id]/page.tsx. Everything else on that page stays a
  * server component fetching straight from Prisma; only the actual "add to
  * cart" interaction needs the browser. */
-export default function AddToCartButton({ productId, inventoryCount }: AddToCartButtonProps) {
+export default function AddToCartButton({ productId, inventoryCount, sold = false }: AddToCartButtonProps) {
   const router = useRouter();
   const { addToCart } = useCart();
   const [quantity, setQuantity] = useState(1);
@@ -23,10 +24,14 @@ export default function AddToCartButton({ productId, inventoryCount }: AddToCart
   const outOfStock = inventoryCount <= 0;
   const maxQuantity = Math.max(1, Math.min(inventoryCount, MAX_QUANTITY_PER_LINE));
 
-  if (outOfStock) {
+  if (sold || outOfStock) {
     return (
-      <button type="button" disabled className="btn-primary disabled:cursor-not-allowed disabled:opacity-40">
-        Out of Stock
+      <button
+        type="button"
+        disabled
+        className="bg-[#C78A6E] px-6 py-3 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[#000000]"
+      >
+        Sold
       </button>
     );
   }

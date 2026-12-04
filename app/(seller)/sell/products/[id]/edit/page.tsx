@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
+import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
 import ProductForm, { type CategoryOption } from "@/components/seller/ProductForm";
 
@@ -77,7 +78,7 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
           Update <em>{product.title}</em>
         </h1>
       </div>
-      <ProductForm categories={categories} product={product} />
+      <ProductForm categories={categories} product={product} maxPhotos={maxListingPhotos(auth.seller.tier)} />
     </div>
   );
 }

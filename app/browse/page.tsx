@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Browse — UpSycle Market",
-  description: "Every handmade and upcycled piece from approved UpSycle artists.",
+  description: "Fine art from approved UpSycle artists.",
 };
 
 interface BrowsePageProps {

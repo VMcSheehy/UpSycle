@@ -9,7 +9,7 @@ const fromPrice = formatTierPrice(startingPlan().monthlyPriceCents);
 
 export const metadata: Metadata = {
   title: "Sell on UpSycle — UpSycle Market",
-  description: `Sell handmade and upcycled work on UpSycle, a curated marketplace for independent artists only. Plans from ${fromPrice}/mo, with a ${TRIAL_DAYS}-day free trial. Created By US, Treasured By You.`,
+  description: `Open a shop on UpSycle, a curated fine-art marketplace. Plans from ${fromPrice}/mo, with a ${TRIAL_DAYS}-day free trial. Artists pay a flat monthly plan and no commission on sales.`,
   alternates: { canonical: "/sell" },
   openGraph: {
     title: "Sell on UpSycle",
@@ -48,14 +48,14 @@ const sharePlaces = [
   "Pinterest",
   "TikTok",
   "Your website",
-  "Craft fairs",
+  "Your studio",
 ];
 
 const highlightSlots: { pageType: PlacementPageType; name: string; detail: string }[] = [
   {
     pageType: "HOME",
     name: "Home",
-    detail: "A highlighted spot on the homepage for one week.",
+    detail: "A paid add-on spot. Separate from the Top Artist's one homepage week each month.",
   },
   {
     pageType: "SUBCATEGORY",

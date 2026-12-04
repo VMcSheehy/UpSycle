@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { formatPriceCents, sellerDisplayName } from "@/lib/format";
+import { soldListingIsPublic } from "@/lib/sold-listing";
 
 export interface ProductCardData {
   id: string;
   title: string;
   priceCents: number;
   inventoryCount: number;
+  soldAt?: Date | string | null;
   photos: { url: string }[];
   sellerProfile: {
     user: { firstName: string | null; lastName: string | null; email: string };
@@ -15,7 +17,8 @@ export interface ProductCardData {
 /** Product grid card — photo (or placeholder), title, price, seller. */
 export default function ProductCard({ product }: { product: ProductCardData }) {
   const photo = product.photos[0];
-  const outOfStock = product.inventoryCount <= 0;
+  const soldAt = product.soldAt ? new Date(product.soldAt) : null;
+  const sold = product.inventoryCount <= 0 && soldListingIsPublic(soldAt);
 
   return (
     <Link
@@ -35,9 +38,9 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
             Photo Coming Soon
           </span>
         )}
-        {outOfStock && (
-          <span className="absolute top-3 left-3 bg-[var(--panel2)] px-2.5 py-1 text-[0.55rem] font-semibold uppercase tracking-[0.13em] text-[var(--muted2)]">
-            Out of Stock
+        {sold && (
+          <span className="absolute top-3 left-3 bg-[#C78A6E] px-2.5 py-1 text-[0.55rem] font-semibold uppercase tracking-[0.13em] text-[#000000]">
+            Sold
           </span>
         )}
       </div>

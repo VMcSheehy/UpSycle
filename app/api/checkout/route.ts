@@ -37,6 +37,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
+import { guestCheckoutDecision, isGuestEmail } from "@/lib/guest-buyer";
 import { getStripeClient } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site-url";
 import { sellerDisplayName } from "@/lib/format";
@@ -54,19 +55,52 @@ interface CheckoutBody {
   shipments?: Array<{ sellerProfileId?: string; rateId?: string; insured?: boolean }>;
   // Present only so a tampered client can be ignored. The fee is computed below.
   buyerServiceFeeCents?: number;
+  guest?: { email?: string; firstName?: string; lastName?: string };
+  newAddress?: {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    postalCode?: string;
+    country?: string;
+  };
 }
 
 export async function POST(request: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Please sign in to check out." }, { status: 401 });
-  }
-
   let body: CheckoutBody;
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  let user = await getCurrentUser();
+  if (!user) {
+    const email = body.guest?.email?.trim().toLowerCase() ?? "";
+    if (!isGuestEmail(email)) {
+      return NextResponse.json({ error: "Enter your email to check out, or sign in." }, { status: 401 });
+    }
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, cognitoSub: true } });
+    const decision = guestCheckoutDecision(existing);
+    if (decision === "sign-in") {
+      return NextResponse.json({ error: "That email already has an account. Please sign in." }, { status: 409 });
+    }
+    if (decision === "reuse" && existing) {
+      user = await prisma.user.findUnique({ where: { id: existing.id } });
+    } else {
+      user = await prisma.user.create({
+        data: {
+          email,
+          cognitoSub: `guest:${crypto.randomUUID()}`,
+          firstName: body.guest?.firstName?.trim() || null,
+          lastName: body.guest?.lastName?.trim() || null,
+          roles: { create: { role: "BUYER" } },
+        },
+      });
+    }
+  }
+  if (!user) {
+    return NextResponse.json({ error: "Please sign in to check out." }, { status: 401 });
   }
 
   const items = Array.isArray(body.items) ? body.items : [];
@@ -140,7 +174,7 @@ export async function POST(request: NextRequest) {
           error:
             product.inventoryCount > 0
               ? `Only ${product.inventoryCount} left of "${product.title}" — please reduce the quantity.`
-              : `"${product.title}" is out of stock.`,
+              : `"${product.title}" is sold.`,
         },
         { status: 409 },
       );
@@ -213,14 +247,31 @@ export async function POST(request: NextRequest) {
   const needsAddress = validatedLines.some((l) => l.fulfillmentMethod === "SHIP");
   let address: { id: string } | null = null;
   if (needsAddress) {
-    if (!shippingAddressId) {
-      return NextResponse.json({ error: "Please select a shipping address." }, { status: 400 });
+    const draft = body.newAddress;
+    const line1 = draft?.line1?.trim() ?? "";
+    const city = draft?.city?.trim() ?? "";
+    const state = draft?.state?.trim() ?? "";
+    const postalCode = draft?.postalCode?.trim() ?? "";
+    if (line1 && city && state && postalCode) {
+      address = await prisma.address.create({
+        data: {
+          userId: user.id,
+          line1,
+          line2: draft?.line2?.trim() || null,
+          city,
+          state,
+          postalCode,
+          country: draft?.country?.trim() || "US",
+          isDefault: true,
+        },
+      });
+    } else if (shippingAddressId) {
+      address = await prisma.address.findFirst({
+        where: { id: shippingAddressId, userId: user.id },
+      });
     }
-    address = await prisma.address.findFirst({
-      where: { id: shippingAddressId, userId: user.id },
-    });
     if (!address) {
-      return NextResponse.json({ error: "That shipping address could not be found." }, { status: 400 });
+      return NextResponse.json({ error: "Enter a shipping address to continue." }, { status: 400 });
     }
   }
 

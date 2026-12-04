@@ -8,7 +8,7 @@
 // clear, specific message instead of a generic 403.
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import { SellerApprovalStatus } from "@prisma/client";
+import { SellerApprovalStatus, type SellerTier } from "@prisma/client";
 
 import { findSessionUserWithSeller } from "@/lib/session-user";
 
@@ -16,6 +16,7 @@ export interface AuthedSeller {
   userId: string;
   email: string;
   sellerProfileId: string;
+  tier: SellerTier;
 }
 
 export type SellerAuthFailure =
@@ -60,6 +61,7 @@ export async function resolveSellerAuth(): Promise<SellerAuthResolution> {
       userId: user.id,
       email: identity.email ?? user.email,
       sellerProfileId: user.sellerProfile.id,
+      tier: user.sellerProfile.tier,
     },
   };
 }

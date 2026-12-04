@@ -68,7 +68,7 @@ describe("upload auth guard", () => {
     getCurrentUserMock.mockResolvedValue({ id: "user-1" } as never);
     resolveSellerAuthMock.mockResolvedValue({
       ok: true,
-      seller: { userId: "user-1", email: "seller@example.com", sellerProfileId: "shop-1" },
+      seller: { userId: "user-1", email: "seller@example.com", sellerProfileId: "shop-1", tier: "TIER_3" },
     });
     const response = await call({
       fileName: "bowl.jpg",
@@ -100,7 +100,7 @@ describe("upload auth guard", () => {
     getCurrentUserMock.mockResolvedValue({ id: "user-1" } as never);
     resolveSellerAuthMock.mockResolvedValue({
       ok: true,
-      seller: { userId: "user-1", email: "seller@example.com", sellerProfileId: "shop-1" },
+      seller: { userId: "user-1", email: "seller@example.com", sellerProfileId: "shop-1", tier: "TIER_3" },
     });
     const response = await call({
       fileName: "notes.pdf",

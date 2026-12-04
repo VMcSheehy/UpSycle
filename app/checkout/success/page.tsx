@@ -24,7 +24,7 @@ async function findOrderForSession(sessionId: string | undefined) {
     if (!paymentIntentId) return null;
     return await prisma.order.findFirst({
       where: { stripePaymentId: paymentIntentId },
-      include: { items: true },
+      include: { items: { include: { product: { select: { title: true } } } } },
     });
   } catch (err) {
     console.error("checkout/success: could not resolve order for session", err);
@@ -47,8 +47,7 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
               Payment <em>received</em>
             </h1>
             <p className="mb-8 text-[0.92rem] font-light leading-relaxed text-[var(--muted2)]">
-              Your order has been placed. Each seller in your order ships their items independently, so you
-              may receive separate packages.
+              Your order has been placed. Each artist ships their own work, so you may receive separate packages.
             </p>
             <div className="mb-8 border border-[var(--border)] bg-[var(--charcoal)] p-6 text-left">
               <div className="mb-4 flex justify-between text-[0.85rem]">
@@ -58,7 +57,9 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
               <div className="divide-y divide-[var(--border)]">
                 {order.items.map((item) => (
                   <div key={item.id} className="flex justify-between py-2 text-[0.85rem]">
-                    <span className="text-[var(--muted2)]">Qty {item.quantity}</span>
+                    <span className="text-[var(--muted2)]">
+                      {item.product?.title ?? "Piece"} · Qty {item.quantity}
+                    </span>
                     <span className="text-[var(--cream)]">
                       {formatPriceCents(item.unitPriceCents * item.quantity + item.shippingCostCents)}
                     </span>

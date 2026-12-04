@@ -66,7 +66,7 @@ export default async function Footer() {
             className="h-auto w-[140px]"
           />
           <p className="mt-3 text-[0.72rem] tracking-[0.06em] text-[var(--rg-core)]">
-            Created By US, Treasured By You
+            A curated fine-art marketplace
           </p>
         </div>
         <div className="flex flex-wrap gap-12">

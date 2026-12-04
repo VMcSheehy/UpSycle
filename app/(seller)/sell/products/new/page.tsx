@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
+import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
 import ProductForm, { type CategoryOption } from "@/components/seller/ProductForm";
 
@@ -62,11 +63,11 @@ export default async function NewProductPage() {
           List a <em>new piece</em>
         </h1>
         <p className="mx-auto max-w-xl text-[0.95rem] font-light leading-loose text-[var(--muted2)]">
-          Every listing needs 2–6 photos of the item and one proof-of-handcrafted photo for
-          verification.
+          Every listing needs at least 5 photos of the piece. The plan sets the maximum:
+          15, 10, or 5.
         </p>
       </div>
-      <ProductForm categories={categories} />
+      <ProductForm categories={categories} maxPhotos={auth.ok ? maxListingPhotos(auth.seller.tier) : undefined} />
     </div>
   );
 }

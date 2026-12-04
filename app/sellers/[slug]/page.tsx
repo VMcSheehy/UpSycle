@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/ProductCard";
 import ShareLink from "@/components/ShareLink";
 import { sellerDisplayName } from "@/lib/format";
+import { publicStockWhere } from "@/lib/sold-listing";
+import { worksOnArtistPage } from "@/lib/tiers";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 
 // Always fetched live from the DB — no build-time prerender.
 export const dynamic = "force-dynamic";
-
-const PAGE_SIZE = 24;
 
 interface SellerPageProps {
   params: Promise<{ slug: string }>;
@@ -33,14 +33,14 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
     notFound();
   }
 
-  const where = { sellerProfileId: sellerProfile.id };
+  const where = { sellerProfileId: sellerProfile.id, ...publicStockWhere() };
 
   const [products, totalCount] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip: 0,
+      take: worksOnArtistPage(sellerProfile.tier),
       include: {
         photos: { orderBy: { position: "asc" }, take: 1 },
         sellerProfile: {
@@ -51,7 +51,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
     prisma.product.count({ where }),
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const totalPages = 1;
   const pageHref = (targetPage: number) => `/sellers/${slug}?page=${targetPage}`;
   const name = sellerDisplayName(sellerProfile);
 
@@ -60,7 +60,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
       <div className="sec-max">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="eyebrow">Seller</div>
+            <div className="eyebrow">Artist</div>
             <h2 className="sec-title mb-0">
               Shop <em>{name}</em>
             </h2>
@@ -79,7 +79,7 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
         <div className="mt-10">
           {products.length === 0 ? (
             <p className="text-[0.9rem] font-light text-[var(--muted2)]">
-              This seller doesn&apos;t have any active listings right now.
+              This artist doesn&apos;t have any active listings right now.
             </p>
           ) : (
             <>

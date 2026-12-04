@@ -19,19 +19,10 @@ export interface CategoryNode {
 // Clothing/Apparel was removed from the marketplace and from the production
 // database. These slugs stay excluded so a leftover row can never reappear
 // in the menu, the footer, or a browse URL.
-const RETIRED_CATEGORY_SLUGS = ["clothing", "clothing-womens", "clothing-mens"] as const;
-
-const retiredSlugList: string[] = [...RETIRED_CATEGORY_SLUGS];
-
-// Display order for the original taxonomy. Anything newer still shows; it
-// just sorts after these, by name. This is not the menu itself — the rows
-// come from the database.
-const PREFERRED_SLUG_ORDER = [
-  "jewelry",
-  "jewelry-necklace",
-  "jewelry-earring",
-  "jewelry-bracelet",
-  "jewelry-other",
+const RETIRED_CATEGORY_SLUGS = [
+  "clothing",
+  "clothing-womens",
+  "clothing-mens",
   "home-goods",
   "home-goods-woodworking",
   "home-goods-glassblowing",
@@ -42,7 +33,14 @@ const PREFERRED_SLUG_ORDER = [
   "furniture-table",
   "furniture-chair",
   "furniture-other",
-];
+] as const;
+
+const retiredSlugList: string[] = [...RETIRED_CATEGORY_SLUGS];
+
+// Display order for the original taxonomy. Anything newer still shows; it
+// just sorts after these, by name. This is not the menu itself — the rows
+// come from the database.
+const PREFERRED_SLUG_ORDER = ["jewelry", "painting", "photography", "glass", "woodworking"];
 
 function byPreferredSlug<T extends { slug: string; name: string }>(a: T, b: T): number {
   const ai = PREFERRED_SLUG_ORDER.indexOf(a.slug);
@@ -57,27 +55,22 @@ export function isRetiredCategorySlug(slug: string): boolean {
   return retiredSlugList.includes(slug);
 }
 
+export function retiredCategorySlugs(): string[] {
+  return retiredSlugList;
+}
+
 /** Top-level categories and their subcategories, from the database. */
+const ART_FORM_SLUGS = ["jewelry", "painting", "photography", "glass", "woodworking"];
+
 export const getCategoryTree = cache(async (): Promise<CategoryNode[]> => {
   const rows = await prisma.category.findMany({
-    where: { parentId: null, slug: { notIn: retiredSlugList } },
-    orderBy: { name: "asc" },
-    include: {
-      children: {
-        where: { slug: { notIn: retiredSlugList } },
-        orderBy: { name: "asc" },
-        select: { name: true, slug: true },
-      },
-    },
+    where: { slug: { in: ART_FORM_SLUGS } },
+    select: { name: true, slug: true },
   });
-
-  return rows
-    .map((row) => ({
-      name: row.name,
-      slug: row.slug,
-      children: [...row.children].sort(byPreferredSlug),
-    }))
-    .sort(byPreferredSlug);
+  return ART_FORM_SLUGS.flatMap((slug) => {
+    const row = rows.find((category) => category.slug === slug);
+    return row ? [{ name: row.name, slug: row.slug }] : [];
+  });
 });
 
 export const getCategoryBySlug = cache(async (slug: string) => {
@@ -100,35 +93,12 @@ export const getCategoryBySlug = cache(async (slug: string) => {
   };
 });
 
+export const ART_FORMS = ["Jewelry", "Painting", "Photography", "Glass", "Woodworking"] as const;
+
 export const CATEGORY_TREE: CategoryNode[] = [
-  {
-    name: "Jewelry",
-    slug: "jewelry",
-    children: [
-      { name: "Necklaces", slug: "jewelry-necklace" },
-      { name: "Earrings", slug: "jewelry-earring" },
-      { name: "Bracelets", slug: "jewelry-bracelet" },
-      { name: "Other", slug: "jewelry-other" },
-    ],
-  },
-  {
-    name: "Home Goods",
-    slug: "home-goods",
-    children: [
-      { name: "Wood Working", slug: "home-goods-woodworking" },
-      { name: "Glass Blowing", slug: "home-goods-glassblowing" },
-      { name: "Pottery", slug: "home-goods-pottery" },
-      { name: "Other", slug: "home-goods-other" },
-    ],
-  },
-  {
-    name: "Furniture",
-    slug: "furniture",
-    children: [
-      { name: "Dressers", slug: "furniture-dresser" },
-      { name: "Tables", slug: "furniture-table" },
-      { name: "Chairs", slug: "furniture-chair" },
-      { name: "Other", slug: "furniture-other" },
-    ],
-  },
+  { name: "Jewelry", slug: "jewelry" },
+  { name: "Painting", slug: "painting" },
+  { name: "Photography", slug: "photography" },
+  { name: "Glass", slug: "glass" },
+  { name: "Woodworking", slug: "woodworking" },
 ];

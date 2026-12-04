@@ -15,6 +15,7 @@ const NAV_LINKS = [
   { href: "/admin/users", label: "Users" },
   { href: "/admin/placement", label: "Placement" },
   { href: "/admin/emails", label: "Emails" },
+  { href: "/admin/homepage", label: "Homepage" },
 ];
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {

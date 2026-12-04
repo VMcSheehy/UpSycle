@@ -54,12 +54,12 @@ export default async function Header() {
         <li className="hidden md:block">
           <CategoryNav categories={categories} />
         </li>
-        <li className="hidden lg:block">
+        <li>
           <form action="/browse" method="GET" className="flex items-center">
             <input
               type="search"
               name="q"
-              placeholder="Search handcrafted pieces..."
+              placeholder="Search the collection"
               className="w-48 border border-[var(--border)] bg-[var(--panel2)] px-3 py-2 text-[0.8rem] text-[var(--cream)] outline-none placeholder:text-[rgba(245,237,224,0.3)] focus:border-[var(--rg-core)]"
             />
           </form>
@@ -72,8 +72,8 @@ export default async function Header() {
           </li>
         ))}
         <li className="hidden xl:block">
-          <Link href="/sell" className={textNavLinkClass}>
-            Sell on UpSycle
+          <Link href="/trade" className={textNavLinkClass}>
+            Trade
           </Link>
         </li>
         <li>
@@ -86,7 +86,7 @@ export default async function Header() {
         </li>
         {user ? (
           <>
-            <li className="hidden md:block">
+            <li>
               <Link href="/account" className={authNavLinkClass}>
                 {user.firstName ?? "Account"}
               </Link>
@@ -98,7 +98,7 @@ export default async function Header() {
             </li>
           </>
         ) : (
-          <li className="hidden md:block">
+          <li>
             <Link href="/login" className={authNavLinkClass}>
               Sign In
             </Link>

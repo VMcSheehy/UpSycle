@@ -4,8 +4,15 @@
 
 import { presetById } from "@/lib/shipping";
 
-export const MIN_PRODUCT_PHOTOS = 2;
-export const MAX_PRODUCT_PHOTOS = 6;
+export const MIN_PRODUCT_PHOTOS = 5;
+/** Highest listing photo cap (Top Artist). Lower tiers use maxListingPhotos. */
+export const MAX_PRODUCT_PHOTOS = 15;
+
+export function maxListingPhotos(tier: "TIER_1" | "TIER_2" | "TIER_3" | null | undefined): number {
+  if (tier === "TIER_1") return 15;
+  if (tier === "TIER_2") return 10;
+  return 5;
+}
 
 export interface ProductInput {
   title: string;
@@ -89,7 +96,7 @@ function isNonNegativeInt(value: unknown): value is number {
  */
 export function validateProductInput(
   input: Partial<ProductInput>,
-  options?: { ownerUserId?: string },
+  options?: { ownerUserId?: string; maxPhotos?: number },
 ): string[] {
   const errors: string[] = [];
 
@@ -150,8 +157,9 @@ export function validateProductInput(
   }
 
   const photoUrls = (input.photoUrls ?? []).filter((u) => u.trim());
-  if (photoUrls.length < MIN_PRODUCT_PHOTOS || photoUrls.length > MAX_PRODUCT_PHOTOS) {
-    errors.push(`Between ${MIN_PRODUCT_PHOTOS} and ${MAX_PRODUCT_PHOTOS} product photos are required.`);
+  const maxPhotos = options?.maxPhotos ?? MAX_PRODUCT_PHOTOS;
+  if (photoUrls.length < MIN_PRODUCT_PHOTOS || photoUrls.length > maxPhotos) {
+    errors.push(`A listing needs ${MIN_PRODUCT_PHOTOS} to ${maxPhotos} photos.`);
   } else if (checkHosts && photoUrls.some((u) => !isAllowedProductPhotoUrl(u, options?.ownerUserId))) {
     errors.push("Product photos must be uploaded to UpSycle.");
   }
