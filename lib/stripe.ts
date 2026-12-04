@@ -1,5 +1,7 @@
 import Stripe from "stripe";
 
+import { demoStripeKeyMode, isDemoMode } from "@/lib/demo-mode";
+
 // One Stripe client per process. The key is read when a route needs it, so
 // the app still builds without a Stripe account. Pass a restricted key
 // (rk_test_ / rk_live_) when you can. Do not log the key.
@@ -8,6 +10,9 @@ let client: Stripe | undefined;
 export function getStripeClient(): Stripe {
   if (!client) {
     const key = process.env.STRIPE_SECRET_KEY;
+    if (isDemoMode() && demoStripeKeyMode(key) === "live") {
+      throw new Error("Demo mode refuses a live Stripe key.");
+    }
     if (!key) {
       throw new Error(
         "STRIPE_SECRET_KEY is not configured. Set it in .env once a Stripe account is provisioned.",

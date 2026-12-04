@@ -69,6 +69,8 @@ export default async function SubcategoryBrowsePage({ params, searchParams }: Su
       query={query}
       featured={placements.featured}
       highlighted={placements.highlighted}
+      viewAllFeatured={`/browse/${subcategory.parent.slug}/${subcategory.slug}/featured`}
+      viewAllHighlighted={`/browse/${subcategory.parent.slug}/${subcategory.slug}/highlighted`}
       products={products}
       totalCount={totalCount}
       totalPages={totalPages}

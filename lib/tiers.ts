@@ -235,7 +235,7 @@ export function startingPlan(): SellerPlan {
 }
 
 export function formatTierPrice(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
 export function sellerPlanLookupKey(id: SellerTierId, interval: BillingInterval): string {

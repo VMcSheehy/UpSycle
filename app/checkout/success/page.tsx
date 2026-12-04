@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { isDemoMode } from "@/lib/demo-mode";
 import { getStripeClient } from "@/lib/stripe";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
@@ -8,7 +9,7 @@ import ClearCartOnMount from "@/components/checkout/ClearCartOnMount";
 export const dynamic = "force-dynamic";
 
 interface SuccessPageProps {
-  searchParams: Promise<{ session_id?: string }>;
+  searchParams: Promise<{ session_id?: string; demo_order?: string }>;
 }
 
 // Order creation happens in the Stripe webhook, which may not have run yet
@@ -33,8 +34,15 @@ async function findOrderForSession(sessionId: string | undefined) {
 }
 
 export default async function CheckoutSuccessPage({ searchParams }: SuccessPageProps) {
-  const { session_id: sessionId } = await searchParams;
-  const order = await findOrderForSession(sessionId);
+  const { session_id: sessionId, demo_order: demoOrderId } = await searchParams;
+  const demoOrder =
+    isDemoMode() && demoOrderId
+      ? await prisma.order.findUnique({
+          where: { id: demoOrderId },
+          include: { items: { include: { product: { select: { title: true } } } } },
+        })
+      : null;
+  const order = demoOrder ?? (await findOrderForSession(sessionId));
 
   return (
     <section className="px-6 py-32 md:px-14">
@@ -44,10 +52,21 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
           <>
             <div className="eyebrow justify-center before:hidden">Thank You</div>
             <h1 className="sec-title">
-              Payment <em>received</em>
+              {demoOrder ? (
+                <>
+                  Order <em>recorded</em>
+                </>
+              ) : (
+                <>
+                  Payment <em>received</em>
+                </>
+              )}
             </h1>
             <p className="mb-8 text-[0.92rem] font-light leading-relaxed text-[var(--muted2)]">
               Your order has been placed. Each artist ships their own work, so you may receive separate packages.
+              {demoOrder
+                ? " This preview did not charge a card. The receipt was written to the server log instead of being emailed."
+                : ""}
             </p>
             <div className="mb-8 border border-[var(--border)] bg-[var(--charcoal)] p-6 text-left">
               <div className="mb-4 flex justify-between text-[0.85rem]">
@@ -61,11 +80,19 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
                       {item.product?.title ?? "Piece"} · Qty {item.quantity}
                     </span>
                     <span className="text-[var(--cream)]">
-                      {formatPriceCents(item.unitPriceCents * item.quantity + item.shippingCostCents)}
+                      {formatPriceCents(item.unitPriceCents * item.quantity)}
                     </span>
                   </div>
                 ))}
               </div>
+              {order.items.some((item) => item.shippingCostCents > 0) ? (
+                <div className="mt-4 flex justify-between text-[0.85rem]">
+                  <span className="text-[var(--muted)]">Shipping</span>
+                  <span className="text-[var(--cream)]">
+                    {formatPriceCents(order.items.reduce((sum, item) => sum + item.shippingCostCents, 0))}
+                  </span>
+                </div>
+              ) : null}
               <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 text-[0.85rem]">
                 <span className="text-[var(--muted)]">{BUYER_FEE_LABEL}</span>
                 <span className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</span>

@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { buildAudienceEmail, prelaunchLine, ALLOWED_EMAIL_HEX } from "@/lib/audience-email";
 import { audienceEmailMaySend } from "@/lib/audience-mail";
-import { galleryPriceCents, suggestedGalleryPlan } from "@/lib/gallery-plans";
+import {
+  galleryCheckoutDecision,
+  galleryPlanHeadline,
+  galleryPriceCents,
+  planFitsArtistCount,
+  suggestedGalleryPlan,
+} from "@/lib/gallery-plans";
+import { validateGalleryApplication } from "@/lib/validation/pathApplications";
 import { GALLERY_ADDONS } from "@/lib/gallery-addons";
 import { connectTransferDecision, connectTransfersBySeller, settleCharge } from "@/lib/platform-settlement";
 import { missingTerms, requiredTerms } from "@/lib/terms";
@@ -24,6 +31,52 @@ describe("gallery annual billing", () => {
     expect(galleryPriceCents("ENTERPRISE", "month", 32)).toBe(29900 + 1600);
     expect(galleryPriceCents("ENTERPRISE", "year", 32)).toBe(299000 + 16000);
     expect(suggestedGalleryPlan(12)).toBe("COLLECTIVE");
+    expect(galleryPlanHeadline("SHOWCASE", "month")).toBe("$299/mo");
+    expect(galleryPlanHeadline("ENTERPRISE", "month")).toBe("from $299/mo + $8 per artist past 30");
+    expect(galleryPlanHeadline("ENTERPRISE", "year")).toBe("from $2,990/yr + $80 per artist past 30");
+    expect(planFitsArtistCount("STUDIO", 5)).toBe(true);
+    expect(planFitsArtistCount("STUDIO", 6)).toBe(false);
+    expect(planFitsArtistCount("COLLECTIVE", 6)).toBe(true);
+    expect(planFitsArtistCount("SHOWCASE", 16)).toBe(true);
+    expect(planFitsArtistCount("SHOWCASE", 15)).toBe(false);
+    expect(planFitsArtistCount("ENTERPRISE", 31)).toBe(true);
+    expect(planFitsArtistCount("ENTERPRISE", 30)).toBe(false);
+    expect(
+      galleryCheckoutDecision({
+        billingStatus: "ACTIVE",
+        stripeSubscriptionId: "sub_gallery",
+        hasCustomer: true,
+        plan: "SHOWCASE",
+        artistCount: 18,
+        openCheckoutSession: false,
+      }).action,
+    ).toBe("portal");
+    expect(
+      galleryCheckoutDecision({
+        billingStatus: "NONE",
+        stripeSubscriptionId: null,
+        hasCustomer: false,
+        plan: "STUDIO",
+        artistCount: 18,
+        openCheckoutSession: false,
+      }),
+    ).toMatchObject({ action: "reject", status: 400 });
+    expect(
+      galleryCheckoutDecision({
+        billingStatus: "NONE",
+        stripeSubscriptionId: null,
+        hasCustomer: true,
+        plan: "SHOWCASE",
+        artistCount: 18,
+        openCheckoutSession: true,
+      }),
+    ).toMatchObject({ action: "reject", status: 409 });
+    const tooMany = validateGalleryApplication({
+      plan: "STUDIO",
+      artistCount: 4,
+      roster: ["Ada", "Bea", "Cam", "Dee", "Eve", "Fay"].map((name) => ({ name })),
+    });
+    expect(tooMany.some((error) => error.includes("roster has 6 artists"))).toBe(true);
   });
 });
 

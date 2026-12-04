@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { isDemoMode } from "@/lib/demo-mode";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -65,7 +66,7 @@ export default function RootLayout({
       lang="en"
       className={`${cormorant.variable} ${montserrat.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className={`min-h-full flex flex-col${isDemoMode() ? " demo-mode" : ""}`}>
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />

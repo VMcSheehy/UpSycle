@@ -1,8 +1,10 @@
 // HTML and text for the two scheduled letters. Neither function sends mail.
 
 import {
+  addonCycleConfig,
   addonOfferings,
   formatCycleDate,
+  upcomingAddonCycle,
   type AddonCycleWindow,
   type AddonEmailKind,
   type AddonOffering,
@@ -160,15 +162,19 @@ export interface CampaignPreview {
   letter: CampaignLetter;
 }
 
-/** Sample letters for the admin preview and the screenshot script. Not a send. */
-export function sampleCampaignPreviews(logoUrl: string, siteUrl = "https://upsyclemarket.com"): CampaignPreview[] {
-  const cycle: AddonCycleWindow = {
-    cycleStart: new Date("2026-02-01T00:00:00.000Z"),
-    cycleEnd: new Date("2026-03-01T00:00:00.000Z"),
-    windowOpens: new Date("2026-01-25T00:00:00.000Z"),
-    windowCloses: new Date("2026-02-01T00:00:00.000Z"),
-    cycleKey: "2026-02-01",
-  };
+function upcomingMonday(now: Date): Date {
+  const day = now.getUTCDay();
+  const delta = day === 1 ? 0 : (8 - day) % 7;
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + delta));
+}
+
+/** Sample letters for the admin preview and the screenshot script. Not a send. Dates follow the next real cycle. */
+export function sampleCampaignPreviews(
+  logoUrl: string,
+  siteUrl = "https://upsyclemarket.com",
+  now = new Date(),
+): CampaignPreview[] {
+  const cycle = upcomingAddonCycle(now, addonCycleConfig({}));
   const shared = {
     cycle,
     offerings: addonOfferings(),
@@ -209,7 +215,7 @@ export function sampleCampaignPreviews(logoUrl: string, siteUrl = "https://upsyc
       file: "featured-weekly",
       label: "Weekly featured artists",
       letter: featuredSellersLetter({
-        weekLabel: "Monday, June 15, 2026",
+        weekLabel: formatCycleDate(upcomingMonday(now)),
         sellers: [lena],
         artistOfTheWeek: ada,
         unsubscribeUrl: shared.unsubscribeUrl,

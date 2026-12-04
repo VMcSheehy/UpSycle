@@ -1,5 +1,6 @@
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 
+import { isDemoMode } from "@/lib/demo-mode";
 import { logError, logInfo } from "@/lib/log";
 import type { OrderEmailKind } from "@/lib/order-email-content";
 import { orderEmailContent } from "@/lib/order-email-content";
@@ -24,6 +25,10 @@ export async function sendHtmlEmail(input: {
   from: string;
   unsubscribeUrl?: string;
 }): Promise<"sent" | "skipped" | "failed"> {
+  if (isDemoMode()) {
+    logInfo("demo-email", { to: input.to, subject: input.subject, text: input.text });
+    return "skipped";
+  }
   const from = input.from.trim();
   if (!from) {
     logInfo("email.skipped", { reason: "from address unset", subject: input.subject });
@@ -68,6 +73,10 @@ export async function sendTextEmail(input: {
   subject: string;
   text: string;
 }): Promise<"sent" | "skipped" | "failed"> {
+  if (isDemoMode()) {
+    logInfo("demo-email", { to: input.to, subject: input.subject, text: input.text });
+    return "skipped";
+  }
   const from = process.env.SES_FROM_EMAIL?.trim();
   if (!from) {
     logInfo("email.skipped", { reason: "SES_FROM_EMAIL unset", subject: input.subject });
@@ -112,8 +121,12 @@ export async function sendOrderEmail(input: {
   carrier?: string | null;
   estimatedDelivery?: string | null;
 }): Promise<"sent" | "skipped" | "failed"> {
-  const from = process.env.SES_FROM_EMAIL?.trim();
   const content = orderEmailContent(input);
+  if (isDemoMode()) {
+    logInfo("demo-email", { to: input.to, subject: content.subject, kind: input.kind, text: content.text });
+    return "skipped";
+  }
+  const from = process.env.SES_FROM_EMAIL?.trim();
   if (!from) {
     logInfo("order-email.skipped", { kind: input.kind, orderId: input.orderId, reason: "SES_FROM_EMAIL unset" });
     return "skipped";

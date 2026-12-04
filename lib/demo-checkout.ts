@@ -1,0 +1,70 @@
+import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
+import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
+import { sendOrderEmail } from "@/lib/order-email";
+import { prisma } from "@/lib/prisma";
+import { parseStoredCartLines } from "@/lib/stored-cart";
+
+/**
+ * Records a paid order without calling Stripe. Used when DEMO_MODE is on and
+ * no usable test key is configured. The receipt email is logged, not sent.
+ */
+export async function fulfillDemoCheckout(pendingId: string): Promise<string | null> {
+  const pending = await prisma.pendingCheckout.findUnique({ where: { id: pendingId } });
+  if (!pending) return null;
+
+  const stripePaymentId = `demo_${pending.id}`;
+  const result = await fulfillPaidCart({
+    paymentStatus: "paid",
+    amountTotal: pending.totalAmountCents,
+    stripePaymentId,
+    pending: {
+      buyerId: pending.buyerId,
+      shippingAddressId: pending.shippingAddressId,
+      totalAmountCents: pending.totalAmountCents,
+      buyerServiceFeeCents: pending.buyerServiceFeeCents,
+      lines: parseStoredCartLines(pending.linesJson),
+      status: pending.status,
+      stripePaymentId: pending.stripePaymentId,
+      refundDueCents: pending.refundDueCents,
+      refundedAmountCents: pending.refundedAmountCents,
+    },
+    store: createPrismaCheckoutStore(pending.id),
+    refund: async () => {},
+    savePending: async (patch) => {
+      await prisma.pendingCheckout.update({ where: { id: pending.id }, data: patch });
+    },
+  });
+
+  if ((result.outcome !== "fulfilled" && result.outcome !== "duplicate") || !result.orderId) {
+    return null;
+  }
+
+  await prisma.order.update({
+    where: { id: result.orderId },
+    data: { cardLast4: "4242" },
+  });
+
+  const order = await prisma.order.findUnique({
+    where: { id: result.orderId },
+    include: {
+      buyer: { select: { email: true } },
+      items: { include: { product: { select: { title: true } } } },
+    },
+  });
+  if (order) {
+    const itemSubtotalCents = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+    const shippingCents = order.items.reduce((sum, item) => sum + item.shippingCostCents, 0);
+    await sendOrderEmail({
+      to: order.buyer.email,
+      kind: "placed",
+      orderId: order.id,
+      buyerServiceFeeCents: order.buyerServiceFeeCents,
+      itemSubtotalCents,
+      shippingCents,
+      totalAmountCents: order.totalAmountCents,
+      pieceNames: order.items.map((item) => item.product?.title ?? "Piece"),
+    });
+  }
+
+  return result.orderId;
+}

@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 
 import { prisma } from "@/lib/prisma";
-import { FOUNDING_GALLERY_FREE_DAYS } from "@/lib/gallery-plans";
+import { FOUNDING_GALLERY_FREE_DAYS, isGalleryPlanId } from "@/lib/gallery-plans";
 
 function subscriptionId(session: Stripe.Checkout.Session): string | null {
   if (!session.subscription) return null;
@@ -32,35 +32,53 @@ export async function recordPathCheckout(session: Stripe.Checkout.Session): Prom
     if (!galleryId) return;
     const gallery = await prisma.galleryProfile.findUnique({ where: { id: galleryId } });
     if (!gallery) return;
-    const trialEndsAt = gallery.foundingClaim ? new Date(Date.now() + FOUNDING_GALLERY_FREE_DAYS * 24 * 60 * 60 * 1000) : null;
-    await prisma.galleryProfile.update({
-      where: { id: galleryId },
-      data: {
-        billingStatus: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
-        trialEndsAt,
-        stripeSubscriptionId: subscriptionId(session),
-        stripeCustomerId: typeof session.customer === "string" ? session.customer : session.customer?.id ?? null,
-      },
-    });
-    if (gallery.sellerProfileId) {
-      const tierPlan = await prisma.tierPlan.findUnique({ where: { tier: "TIER_2" } });
-      if (tierPlan) {
-        await prisma.sellerSubscription.upsert({
-          where: { sellerProfileId: gallery.sellerProfileId },
-          create: {
-            sellerProfileId: gallery.sellerProfileId,
-            tierPlanId: tierPlan.id,
-            status: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
-            stripeSubscriptionId: subscriptionId(session),
-            billingInterval: gallery.billingInterval,
-            trialEnd: trialEndsAt,
-          },
-          update: {
-            status: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
-            billingInterval: gallery.billingInterval,
-            trialEnd: trialEndsAt,
-          },
-        });
+    const incomingSubscriptionId = subscriptionId(session);
+    const live =
+      Boolean(gallery.stripeSubscriptionId) &&
+      gallery.stripeSubscriptionId !== incomingSubscriptionId &&
+      (gallery.billingStatus === "ACTIVE" || gallery.billingStatus === "TRIALING" || gallery.billingStatus === "PAST_DUE");
+    if (!live) {
+      const plan = isGalleryPlanId(session.metadata?.plan) ? session.metadata.plan : gallery.plan;
+      const billingInterval =
+        session.metadata?.billingInterval === "year" || session.metadata?.billingInterval === "month"
+          ? session.metadata.billingInterval
+          : gallery.billingInterval;
+      const trialEndsAt = gallery.foundingClaim ? new Date(Date.now() + FOUNDING_GALLERY_FREE_DAYS * 24 * 60 * 60 * 1000) : null;
+      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id ?? null;
+      await prisma.galleryProfile.update({
+        where: { id: galleryId },
+        data: {
+          plan,
+          billingInterval,
+          billingStatus: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
+          trialEndsAt,
+          stripeSubscriptionId: incomingSubscriptionId,
+          stripeCustomerId: customerId,
+        },
+      });
+      if (customerId) {
+        await prisma.user.update({ where: { id: gallery.userId }, data: { stripeCustomerId: customerId } });
+      }
+      if (gallery.sellerProfileId) {
+        const tierPlan = await prisma.tierPlan.findUnique({ where: { tier: "TIER_2" } });
+        if (tierPlan) {
+          await prisma.sellerSubscription.upsert({
+            where: { sellerProfileId: gallery.sellerProfileId },
+            create: {
+              sellerProfileId: gallery.sellerProfileId,
+              tierPlanId: tierPlan.id,
+              status: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
+              stripeSubscriptionId: incomingSubscriptionId,
+              billingInterval,
+              trialEnd: trialEndsAt,
+            },
+            update: {
+              status: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
+              billingInterval,
+              trialEnd: trialEndsAt,
+            },
+          });
+        }
       }
     }
   }

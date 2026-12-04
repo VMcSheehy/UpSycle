@@ -5,11 +5,8 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
-import { getStripeClient } from "@/lib/stripe";
+import { createBillingPortalUrl } from "@/lib/billing-portal";
 import { getSiteUrl } from "@/lib/site-url";
-
-const PORTAL_METADATA_KEY = "upsycle_portal";
-const PORTAL_METADATA_VALUE = "seller_plans";
 
 export async function POST() {
   const auth = await resolveSellerAuth();
@@ -17,9 +14,12 @@ export async function POST() {
 
   const seller = await prisma.sellerProfile.findUnique({
     where: { id: auth.seller.sellerProfileId },
-    select: { subscription: { select: { stripeCustomerId: true } } },
+    select: {
+      user: { select: { stripeCustomerId: true } },
+      subscription: { select: { stripeCustomerId: true } },
+    },
   });
-  const customerId = seller?.subscription?.stripeCustomerId;
+  const customerId = seller?.user.stripeCustomerId ?? seller?.subscription?.stripeCustomerId;
   if (!customerId) {
     return NextResponse.json({ error: "Start a plan before managing billing." }, { status: 409 });
   }
@@ -33,17 +33,8 @@ export async function POST() {
   }
 
   try {
-    const stripe = getStripeClient();
-    const configurations = await stripe.billingPortal.configurations.list({ limit: 100 });
-    const configuration = configurations.data.find(
-      (item) => item.metadata?.[PORTAL_METADATA_KEY] === PORTAL_METADATA_VALUE && item.active,
-    );
-    const session = await stripe.billingPortal.sessions.create({
-      customer: customerId,
-      return_url: `${siteUrl}/sell/billing`,
-      ...(configuration ? { configuration: configuration.id } : {}),
-    });
-    return NextResponse.json({ url: session.url });
+    const url = await createBillingPortalUrl({ customerId, returnUrl: `${siteUrl}/sell/billing` });
+    return NextResponse.json({ url });
   } catch (err) {
     console.error("Failed to open the billing portal", err);
     return NextResponse.json({ error: "Billing is temporarily unavailable." }, { status: 503 });

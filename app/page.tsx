@@ -12,7 +12,9 @@ import {
   weeksInMonth,
 } from "@/lib/top-artist-rotation";
 import ProductCard from "@/components/ProductCard";
-import FeaturedBadge from "@/components/FeaturedBadge";
+import ViewAllLink from "@/components/ViewAllLink";
+import { productCardInclude } from "@/lib/browse";
+import { PREVIEW_COUNT } from "@/lib/listing-page";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { buyerFeeRangeLabel, buyerFeeScheduleSentence, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
@@ -203,7 +205,51 @@ export default async function Home() {
     ];
   }
   const paidIds = new Set(placement.paid.map((artist) => artist.id));
-  highlightedProducts = highlightedProducts.filter((product) => paidIds.has(product.sellerProfileId)).slice(0, 4);
+  const highlightedPreview = highlightedProducts
+    .filter((product) => paidIds.has(product.sellerProfileId))
+    .slice(0, PREVIEW_COUNT);
+  const topArtistPreview = (rotationProducts.length > 0 ? rotationProducts : featuredProducts).slice(0, PREVIEW_COUNT);
+  const soldCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const [formPreviews, soldPreview, artistPreview, galleryPreviews] = await Promise.all([
+    Promise.all(
+      categoryTree.map(async (category) => ({
+        ...category,
+        products: await prisma.product.findMany({
+          where: {
+            AND: [publiclyListedProductWhere(now), publicStockWhere(now), { category: { slug: category.slug } }],
+          },
+          orderBy: { createdAt: "desc" },
+          take: PREVIEW_COUNT,
+          include: productCardInclude,
+        }),
+      })),
+    ),
+    prisma.product.findMany({
+      where: {
+        AND: [publiclyListedProductWhere(now), { inventoryCount: 0, soldAt: { gt: soldCutoff } }],
+      },
+      orderBy: { soldAt: "desc" },
+      take: PREVIEW_COUNT,
+      include: productCardInclude,
+    }),
+    prisma.sellerProfile.findMany({
+      where: publicSellerWhere(now),
+      orderBy: [{ searchRankWeight: "desc" }, { slug: "asc" }],
+      take: PREVIEW_COUNT,
+      select: {
+        id: true,
+        slug: true,
+        tier: true,
+        user: { select: { firstName: true, lastName: true, email: true } },
+      },
+    }),
+    prisma.galleryProfile.findMany({
+      where: { applicationStatus: "APPROVED" },
+      orderBy: { galleryName: "asc" },
+      include: { artists: { orderBy: { name: "asc" }, take: PREVIEW_COUNT } },
+    }),
+  ]);
+  const artistOfTheWeek = topArtistPreview[0];
 
   return (
     <>
@@ -344,49 +390,137 @@ export default async function Home() {
       </div>
 
       {/* ═══ FEATURED PRODUCTS ═══ */}
-      {featuredProducts.length > 0 && (
-        <section className="bg-[var(--charcoal)] px-6 py-24 md:px-14">
+      {topArtistPreview.length > 0 && (
+        <section className="bg-[#000000] px-6 py-24 md:px-14">
           <div className="sec-max">
             <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <div className="eyebrow">Hand-Selected Pieces</div>
-                <h2 className="sec-title mb-0">
-                  Featured <em>Right Now</em>
+                <p className="text-[0.65rem] uppercase tracking-[0.2em] text-[#C78A6E]">This week</p>
+                <h2 className="sec-title mb-0 text-[#FFEBE4]">
+                  Top <em>Artists</em>
                 </h2>
               </div>
-              <Link
-                href="/browse"
-                className="flex items-center gap-1.5 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-[var(--rg-core)] no-underline transition-colors after:content-['→'] hover:text-[var(--rg-light)]"
-              >
-                View All Listings
-              </Link>
+              <ViewAllLink href="/top-artists" />
             </div>
-            <div className="grid grid-cols-1 gap-px bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-3">
-              {featuredProducts.map((product) =>
-                activePeriod ? (
-                  <FeaturedBadge key={product.id} product={product} />
-                ) : (
-                  <ProductCard key={product.id} product={product} />
-                ),
-              )}
+            <div className="grid grid-cols-1 gap-px bg-[#C78A6E] sm:grid-cols-2 lg:grid-cols-4">
+              {topArtistPreview.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* ═══ HIGHLIGHTED ARTISTS ═══ */}
-      {highlightedProducts.length > 0 && (
-        <section className="bg-[var(--deep)] px-6 py-24 md:px-14">
-          <div className="sec-max">
-            <div className="mb-12">
-              <div className="eyebrow">Promoted This Week</div>
-              <h2 className="sec-title mb-0">
-                Highlighted <em>Artists</em>
-              </h2>
+      {artistOfTheWeek && (
+        <section className="bg-[#000000] px-6 pb-8 md:px-14">
+          <div className="sec-max flex flex-wrap items-end justify-between gap-4 border border-[#C78A6E] p-6">
+            <div>
+              <p className="text-[0.65rem] uppercase tracking-[0.2em] text-[#C78A6E]">Artist of the Week</p>
+              <h2 className="mt-2 font-serif text-3xl text-[#FFEBE4]">{artistOfTheWeek.title}</h2>
             </div>
-            <div className="grid grid-cols-1 gap-px bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-3">
-              {highlightedProducts.map((product) => (
+            <ViewAllLink href="/artist-of-the-week" />
+          </div>
+        </section>
+      )}
+
+      {highlightedPreview.length > 0 && (
+        <section className="bg-[#000000] px-6 py-24 md:px-14">
+          <div className="sec-max">
+            <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[0.65rem] uppercase tracking-[0.2em] text-[#C78A6E]">Promoted this week</p>
+                <h2 className="sec-title mb-0 text-[#FFEBE4]">
+                  Highlighted <em>works</em>
+                </h2>
+              </div>
+              <ViewAllLink href="/highlighted" />
+            </div>
+            <div className="grid grid-cols-1 gap-px bg-[#C78A6E] sm:grid-cols-2 lg:grid-cols-4">
+              {highlightedPreview.map((product) => (
                 <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {formPreviews.map((form) =>
+        form.products.length > 0 ? (
+          <section key={form.slug} className="bg-[#000000] px-6 py-16 md:px-14">
+            <div className="sec-max">
+              <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                <h2 className="font-serif text-4xl text-[#FFEBE4]">{form.name}</h2>
+                <ViewAllLink href={`/browse/${form.slug}`} />
+              </div>
+              <div className="grid grid-cols-1 gap-px bg-[#C78A6E] sm:grid-cols-2 lg:grid-cols-4">
+                {form.products.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null,
+      )}
+
+      {soldPreview.length > 0 && (
+        <section className="bg-[#000000] px-6 py-16 md:px-14">
+          <div className="sec-max">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[0.65rem] uppercase tracking-[0.2em] text-[#C78A6E]">Still on view</p>
+                <h2 className="font-serif text-4xl text-[#FFEBE4]">Recently sold</h2>
+              </div>
+              <ViewAllLink href="/sold" />
+            </div>
+            <div className="grid grid-cols-1 gap-px bg-[#C78A6E] sm:grid-cols-2 lg:grid-cols-4">
+              {soldPreview.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {artistPreview.length > 0 && (
+        <section className="bg-[#000000] px-6 py-16 md:px-14">
+          <div className="sec-max">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <h2 className="font-serif text-4xl text-[#FFEBE4]">Artists</h2>
+              <ViewAllLink href="/artists" />
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              {artistPreview.map((artist) => (
+                <Link key={artist.id} href={`/sellers/${artist.slug}`} className="border border-[#C78A6E] p-5 text-[#FFEBE4] no-underline">
+                  <p className="text-[0.6rem] uppercase tracking-[0.14em] text-[#C78A6E]">
+                    {artist.tier === "TIER_1" ? "Top Artist" : artist.tier === "TIER_2" ? "Featured Artist" : "Artist"}
+                  </p>
+                  <p className="mt-2 font-serif text-2xl">
+                    {[artist.user.firstName, artist.user.lastName].filter(Boolean).join(" ")}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {galleryPreviews.length > 0 && (
+        <section className="bg-[#000000] px-6 py-16 md:px-14">
+          <div className="sec-max">
+            <h2 className="mb-8 font-serif text-4xl text-[#FFEBE4]">Galleries</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              {galleryPreviews.map((gallery) => (
+                <article key={gallery.id} className="border border-[#C78A6E] p-6">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <h3 className="font-serif text-3xl text-[#FFEBE4]">{gallery.galleryName}</h3>
+                    <ViewAllLink href={`/galleries/${gallery.slug}`} label="View all" />
+                  </div>
+                  <ul className="mt-4 space-y-2 text-[#ECB7A9]">
+                    {gallery.artists.map((artist) => (
+                      <li key={artist.id}>{artist.name}</li>
+                    ))}
+                  </ul>
+                </article>
               ))}
             </div>
           </div>

@@ -326,6 +326,23 @@ export function applyBillingEvent(state: BillingState, signal: BillingSignal, no
   }
 
   const snapshot = signal.snapshot;
+  const previousLive = state.record;
+  if (
+    previousLive?.stripeSubscriptionId &&
+    previousLive.stripeSubscriptionId !== snapshot.subscriptionId &&
+    (previousLive.status === "ACTIVE" ||
+      previousLive.status === "TRIALING" ||
+      snapshot.deleted)
+  ) {
+    return {
+      state: { record: previousLive, processedEventIds },
+      duplicate: true,
+      applied: true,
+      tierChanged: false,
+      scheduleFoundingCoupon: false,
+    };
+  }
+
   const sellerProfileId = snapshot.sellerProfileId ?? state.record?.sellerProfileId ?? null;
   if (!sellerProfileId) {
     return { state, ...untouched };
@@ -417,6 +434,22 @@ export function billingBanner(
       tone: "warning",
       message: "Your listings are hidden because the plan is past due or canceled. Manage billing to publish the shop again.",
     };
+  }
+  return null;
+}
+
+const CHECKOUT_BLOCK_STATUSES = new Set(["ACTIVE", "TRIALING", "PAST_DUE"]);
+
+export function subscriptionCheckoutBlock(input: {
+  status: string | null;
+  stripeSubscriptionId: string | null;
+  openCheckoutSession: boolean;
+}): string | null {
+  if (input.stripeSubscriptionId && input.status && CHECKOUT_BLOCK_STATUSES.has(input.status)) {
+    return "You already have a plan. Use Manage billing to change it.";
+  }
+  if (input.openCheckoutSession) {
+    return "A checkout is already open. Finish it or wait for it to expire before starting another.";
   }
   return null;
 }

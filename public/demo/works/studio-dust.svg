@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#FFEBE4"/>
+  <rect x="150" y="90" width="340" height="230" fill="#FFEBE4"/>
+  <circle cx="280" cy="500" r="28" fill="#000000"/>
+  <rect x="430" y="110" width="70" height="150" fill="#D9A188"/>
+  <text x="48" y="600" fill="#000000" font-family="Georgia, serif" font-size="22">UpSycle</text>
+</svg>

@@ -57,9 +57,11 @@ type FulfillmentMethod = "SHIP" | "PICKUP";
 export default function CheckoutClient({
   addresses,
   guest = false,
+  paymentMode = "live",
 }: {
   addresses: AddressOption[];
   guest?: boolean;
+  paymentMode?: "live" | "stripe-test" | "simulated" | "blocked";
 }) {
   const { items, hydrated } = useCart();
   const [lines, setLines] = useState<ResolvedLine[]>([]);
@@ -495,10 +497,22 @@ export default function CheckoutClient({
           onClick={handlePay}
           className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {submitting ? "Redirecting to Payment…" : "Pay with Stripe"}
+          {submitting
+            ? "Placing the order…"
+            : paymentMode === "simulated"
+              ? "Place demo order"
+              : paymentMode === "stripe-test"
+                ? "Pay with test card"
+                : "Pay with Stripe"}
         </button>
         <p className="form-hint" style={{ marginTop: "10px" }}>
-          You&rsquo;ll be redirected to Stripe&rsquo;s secure checkout to complete payment.
+          {paymentMode === "simulated"
+            ? "No card is charged. This preview saves the order and writes the receipt to the server log. A Stripe test key would open test checkout for card 4242 4242 4242 4242."
+            : paymentMode === "stripe-test"
+              ? "Stripe test mode. Use card 4242 4242 4242 4242, any future date, and any CVC. A real card is not charged."
+              : paymentMode === "blocked"
+                ? "This preview refuses a live Stripe key. Remove it before placing an order."
+                : "You’ll be redirected to Stripe’s secure checkout to complete payment."}
         </p>
       </aside>
     </div>
