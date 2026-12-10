@@ -9,6 +9,8 @@ The plans page, the seller application, and seller billing each have a monthly/a
 
 A new seller gets a 14-day trial. The first 50 Founding Artist sellers get 90 days free, then 50% off for 9 months (`founding_artist_50off_9mo`), then the current price. They enter `FOUNDING50` on the billing page, or an admin marks the shop. There is no lifetime price lock. Changing plans in the billing portal moves the seller to the current price, with proration. The portal also updates the card and cancels at the end of the period.
 
+A regular gallery plan, monthly or annual, also starts with a 14-day trial. The first 20 founding galleries receive 3 months free, then 25% off for 9 months. That offer applies to the plan, not to add-ons.
+
 The seller's tier and subscription status are written only when Stripe calls `/api/webhooks/stripe`. The success page does not change the tier.
 
 Past-due, unpaid, and canceled shops stay visible for `BILLING_GRACE_DAYS` (default 7), then their listings are hidden and the dashboard shows a banner.
