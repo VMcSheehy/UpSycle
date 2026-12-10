@@ -7,13 +7,13 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma, SellerApprovalStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
+import { mirrorLegacyDecision } from "@/lib/application-pipeline";
+import { settleSellerReview } from "@/lib/application-outcomes";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApiUser } from "@/lib/auth";
 import { isReviewAction, reviewTransition } from "@/lib/application-review";
-import { sendAudienceEmail } from "@/lib/audience-mail";
-import { ensureExpressAccount } from "@/lib/stripe-connect";
 
 type SellerAction = "approve" | "suspend" | "reinstate" | "reject" | "needs-info" | "grant-founding" | "revoke-founding";
 
@@ -51,63 +51,31 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       return NextResponse.json({ id: updated.id, foundingOffer: updated.foundingOffer });
     }
 
-    const sellerProfile = await prisma.sellerProfile.findUniqueOrThrow({
-      where: { id },
-      include: { user: { select: { email: true, firstName: true } } },
-    });
-    const current = sellerProfile.approvalStatus;
     if (!isReviewAction(action)) {
       return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     }
-    const nextStatus = reviewTransition(current, action);
+    const note = typeof body.note === "string" ? body.note.trim() : "";
+
+    if (action === "approve" || action === "reject" || action === "needs-info") {
+      const settled = await settleSellerReview({ sellerProfileId: id, action, note });
+      if (!settled.ok) return NextResponse.json({ error: settled.error }, { status: settled.status });
+      await mirrorLegacyDecision({ sellerProfileId: id, action, actor: authResult.email, note });
+      return NextResponse.json({ id, approvalStatus: settled.approvalStatus });
+    }
+
+    const sellerProfile = await prisma.sellerProfile.findUniqueOrThrow({ where: { id } });
+    const nextStatus = reviewTransition(sellerProfile.approvalStatus, action);
     if (!nextStatus) {
       return NextResponse.json(
-        { error: `Cannot ${action} a seller currently in ${current} status.` },
+        { error: `Cannot ${action} a seller currently in ${sellerProfile.approvalStatus} status.` },
         { status: 409 },
       );
     }
 
-    const note = typeof body.note === "string" ? body.note.trim() : "";
-    let stripeConnectAccountId = sellerProfile.stripeConnectAccountId;
-    if (nextStatus === SellerApprovalStatus.APPROVED && action === "approve") {
-      stripeConnectAccountId = await ensureExpressAccount({
-        email: sellerProfile.user.email,
-        existingAccountId: sellerProfile.stripeConnectAccountId,
-      });
-    }
-
     const updated = await prisma.sellerProfile.update({
       where: { id },
-      data: {
-        approvalStatus: nextStatus,
-        reviewNote: note || sellerProfile.reviewNote,
-        stripeConnectAccountId,
-      },
+      data: { approvalStatus: nextStatus, reviewNote: note || sellerProfile.reviewNote },
     });
-
-    if (action === "approve") {
-      await sendAudienceEmail({
-        id: "seller-approved",
-        to: sellerProfile.user.email,
-        firstName: sellerProfile.user.firstName ?? "there",
-        shopName: sellerProfile.user.firstName ?? sellerProfile.slug,
-        audience: "artist",
-      });
-    } else if (action === "reject") {
-      await sendAudienceEmail({
-        id: "application-rejected",
-        to: sellerProfile.user.email,
-        firstName: sellerProfile.user.firstName ?? "there",
-        note,
-      });
-    } else if (action === "needs-info") {
-      await sendAudienceEmail({
-        id: "application-needs-info",
-        to: sellerProfile.user.email,
-        firstName: sellerProfile.user.firstName ?? "there",
-        note,
-      });
-    }
 
     return NextResponse.json({ id: updated.id, approvalStatus: updated.approvalStatus });
   } catch (err) {

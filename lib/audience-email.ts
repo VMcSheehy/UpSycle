@@ -194,6 +194,7 @@ export interface AudienceEmailInput {
   foundingArtist?: boolean;
   note?: string;
   prelaunch?: string | null;
+  reachOutUrl?: string;
 }
 
 function origin(input: AudienceEmailInput): string {
@@ -357,16 +358,20 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
     });
   }
 
+  const reachOut = input.reachOutUrl?.trim();
   return renderLetter({
     id: "application-rejected",
     logoUrl: logo(input),
     subject: "An update on your UpSycle Market application",
     preview: "Our decision after review.",
+    button: reachOut ? { label: "Reach out to Victoria", href: reachOut } : undefined,
     paragraphs: [
       `Hi ${first},`,
       "Thank you for the care you put into your application. After review, it is not a fit for the roster we are building right now.",
       input.note?.trim() || "This decision is about the current roster, not the quality of your practice.",
-      "You are welcome to write to support@upsyclemarket.com if you have a question.",
+      reachOut
+        ? "If you would like Victoria to look again, use the link in this letter. One message is enough."
+        : "You are welcome to write to support@upsyclemarket.com if you have a question.",
     ],
     footer: "You are receiving this because you applied at upsyclemarket.com.",
   });
