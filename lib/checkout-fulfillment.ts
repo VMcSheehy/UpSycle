@@ -1,3 +1,4 @@
+import type { Attribution } from "@/lib/attribution";
 import { orderTotalCents, paymentIsPaidAndMatches, type StoredCartLine } from "@/lib/stored-cart";
 import { publicSellerWhere } from "@/lib/public-catalog";
 
@@ -22,6 +23,7 @@ export interface CreateOrderInput {
   buyerServiceFeeCents: number;
   stripePaymentId: string;
   lines: StoredCartLine[];
+  attribution?: Attribution | null;
 }
 
 export interface CheckoutTx {
@@ -54,6 +56,7 @@ export interface CartFulfillmentInput {
     totalAmountCents: number;
     buyerServiceFeeCents?: number;
     lines: StoredCartLine[] | null;
+    attribution?: Attribution | null;
   };
   store: CheckoutStore;
   refund: (amountCents: number) => Promise<void>;
@@ -180,6 +183,7 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
       buyerServiceFeeCents,
       stripePaymentId,
       lines: fulfilled,
+      attribution: pending.attribution ?? null,
     });
     await tx.savePending({
       status: "FULFILLED",

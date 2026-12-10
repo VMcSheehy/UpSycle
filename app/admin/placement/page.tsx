@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getActivePlacementPeriod, getPendingPlacementPeriod, PAID_SLOT_COUNT } from "@/lib/placement";
 import { CATEGORY_TREE } from "@/lib/categories";
 import { formatDate, formatPriceCents, sellerDisplayName } from "@/lib/format";
+import CopySocialLink from "@/components/admin/CopySocialLink";
 import PlacementRemoveButton from "@/components/admin/PlacementRemoveButton";
 import PlacementSlotAssignForm, { type PlacementSellerOption } from "@/components/admin/PlacementSlotAssignForm";
 
@@ -86,6 +87,20 @@ export default async function AdminPlacementPage() {
         Remove lottery winners or paid slots, and manually fill empty paid slots, for the pending (drawn,
         purchase window open) and active (currently live) weekly placement periods.
       </p>
+
+      <h2 className="mb-4 font-serif text-[1.3rem] font-normal text-[var(--cream)]">Category links</h2>
+      <div className="mb-10 grid gap-4 md:grid-cols-2">
+        <div className="border border-[#C78A6E] p-4">
+          <h3 className="mb-3 font-serif text-[1.2rem] text-[#FFEBE4]">Homepage</h3>
+          <CopySocialLink targetType="home" defaultCampaign="home" />
+        </div>
+        {CATEGORY_TREE.map((category) => (
+          <div key={category.slug} className="border border-[#C78A6E] p-4">
+            <h3 className="mb-3 font-serif text-[1.2rem] text-[#FFEBE4]">{category.name}</h3>
+            <CopySocialLink targetType="category" categorySlug={category.slug} defaultCampaign={category.slug} />
+          </div>
+        ))}
+      </div>
 
       <h2 className="mb-4 font-serif text-[1.3rem] font-normal text-[var(--cream)]">
         Pending Period

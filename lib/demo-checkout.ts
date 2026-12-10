@@ -1,3 +1,4 @@
+import { attributionFromUnknown } from "@/lib/attribution";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { sendOrderEmail } from "@/lib/order-email";
@@ -27,6 +28,7 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
       stripePaymentId: pending.stripePaymentId,
       refundDueCents: pending.refundDueCents,
       refundedAmountCents: pending.refundedAmountCents,
+      attribution: attributionFromUnknown(pending.attribution),
     },
     store: createPrismaCheckoutStore(pending.id),
     refund: async () => {},

@@ -1,3 +1,6 @@
+import { Prisma } from "@prisma/client";
+
+import { attributionJson } from "@/lib/attribution";
 import { stockDecrementWhere, type CheckoutStore, type CheckoutTx } from "@/lib/checkout-fulfillment";
 import { prisma } from "@/lib/prisma";
 
@@ -28,6 +31,7 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
             return true;
           },
           createOrder(input) {
+            const attribution = attributionJson(input.attribution ?? null);
             return tx.order.create({
               data: {
                 buyerId: input.buyerId,
@@ -35,6 +39,7 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
                 totalAmountCents: input.totalAmountCents,
                 buyerServiceFeeCents: input.buyerServiceFeeCents,
                 stripePaymentId: input.stripePaymentId,
+                ...(attribution ? { attribution: JSON.parse(JSON.stringify(attribution)) as Prisma.InputJsonValue } : {}),
                 items: {
                   create: input.lines.map((line) => ({
                     productId: line.productId,

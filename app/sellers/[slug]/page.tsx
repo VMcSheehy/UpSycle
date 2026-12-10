@@ -1,10 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/ProductCard";
 import ViewAllLink from "@/components/ViewAllLink";
 import ShareLink from "@/components/ShareLink";
-import { sellerDisplayName } from "@/lib/format";
+import { formatPriceCents, sellerDisplayName } from "@/lib/format";
 import { publicStockWhere } from "@/lib/sold-listing";
 import { worksOnArtistPage } from "@/lib/tiers";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
@@ -15,6 +16,44 @@ export const dynamic = "force-dynamic";
 interface SellerPageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ page?: string }>;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const seller = await prisma.sellerProfile.findUnique({
+    where: { slug },
+    select: {
+      story: true,
+      user: { select: { firstName: true, lastName: true, email: true } },
+      products: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { title: true, priceCents: true, photos: { orderBy: { position: "asc" }, take: 1, select: { url: true } } },
+      },
+    },
+  });
+  if (!seller) return { title: "Artist — UpSycle Market" };
+  const name = sellerDisplayName(seller);
+  const title = `${name} — UpSycle Market`;
+  const piece = seller.products[0];
+  const description = seller.story?.slice(0, 180) || (piece ? `${piece.title} · ${formatPriceCents(piece.priceCents)}` : `Shop ${name} on UpSycle Market`);
+  const image = piece?.photos[0]?.url;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      images: image ? [{ url: image, alt: name }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: image ? [image] : undefined,
+    },
+  };
 }
 
 export default async function SellerStorefrontPage({ params, searchParams }: SellerPageProps) {

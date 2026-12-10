@@ -82,6 +82,8 @@ model User {
   termsAcceptances TermsAcceptance[]
   galleryProfile   GalleryProfile?
   tradeProfile     TradeProfile?
+  // First-touch and last-touch social attribution captured at signup.
+  attribution      Json?
 
   @@map("users")
 }
@@ -388,6 +390,10 @@ model SellerProfile {
   freightRequests ShippingQuoteRequest[]
   connectTransfers ConnectTransfer[]
   galleryShop      GalleryProfile?
+  // First-touch and last-touch social attribution captured with the application.
+  attribution      Json?
+  socialFeedPosts  SocialFeedPost[]
+  socialLinks      SocialLink[]
 
   @@map("seller_profiles")
 }
@@ -538,6 +544,8 @@ model Product {
   orderItems      OrderItem[]
   questions       ProductQuestion[]
   freightRequests ShippingQuoteRequest[]
+  socialFeedPosts SocialFeedPost[]
+  socialLinks     SocialLink[]
 
   @@unique([sellerProfileId, marketingPriority])
   @@map("products")
@@ -649,6 +657,8 @@ model Order {
   items           OrderItem[]
   shipments       Shipment[]
   connectTransfers ConnectTransfer[]
+  // First-touch and last-touch social attribution copied from checkout.
+  attribution      Json?
 
   @@map("orders")
 }
@@ -680,6 +690,8 @@ model PendingCheckout {
   refundDueCents      Int                   @default(0)
   refundedAmountCents Int                   @default(0)
   shipmentsJson       Json?
+  // Copied onto the order when the payment is recorded. The webhook has no browser cookie.
+  attribution         Json?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
@@ -1086,4 +1098,87 @@ model ConnectTransfer {
 
   @@unique([orderId, sellerProfileId])
   @@map("connect_transfers")
+}
+
+// ---------------------------------------------------------------------------
+// Social landing
+// ---------------------------------------------------------------------------
+
+enum SocialPlatform {
+  INSTAGRAM
+  TIKTOK
+  PINTEREST
+  FACEBOOK
+}
+
+enum SocialTargetType {
+  LISTING
+  ARTIST
+  CATEGORY
+  URL
+  HOME
+}
+
+// One tile on /shop-the-feed. A social post points at a listing, an artist
+// shop, a category, the homepage, or another URL.
+model SocialFeedPost {
+  id              String           @id @default(uuid())
+  imageUrl        String
+  platform        SocialPlatform
+  targetType      SocialTargetType
+  productId       String?
+  sellerProfileId String?
+  categorySlug    String?
+  targetUrl       String?
+  sortOrder       Int              @default(0)
+  pinned          Boolean          @default(false)
+  hidden          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sellerProfile SellerProfile? @relation(fields: [sellerProfileId], references: [id], onDelete: SetNull)
+
+  @@index([hidden, pinned, sortOrder, createdAt])
+  @@map("social_feed_posts")
+}
+
+// Short link /l/<code> that redirects to a page with UTM parameters.
+model SocialLink {
+  id              String           @id @default(uuid())
+  code            String           @unique
+  targetType      SocialTargetType
+  productId       String?
+  sellerProfileId String?
+  categorySlug    String?
+  targetPath      String
+  platform        String
+  medium          String           @default("social")
+  campaign        String
+  content         String?
+  createdAt       DateTime         @default(now())
+
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sellerProfile SellerProfile? @relation(fields: [sellerProfileId], references: [id], onDelete: SetNull)
+
+  @@index([targetPath, platform, campaign])
+  @@map("social_links")
+}
+
+// First-party visit row. Written by this app when a landing carries UTM
+// parameters. No third-party pixel is involved.
+model SocialVisit {
+  id        String   @id @default(uuid())
+  visitorId String
+  path      String
+  source    String?
+  medium    String?
+  campaign  String?
+  content   String?
+  referrer  String?
+  createdAt DateTime @default(now())
+
+  @@index([source, campaign])
+  @@index([createdAt])
+  @@map("social_visits")
 }

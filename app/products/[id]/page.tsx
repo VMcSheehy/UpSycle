@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -5,6 +6,7 @@ import AddToCartButton from "@/components/AddToCartButton";
 import FreightQuoteForm from "@/components/product/FreightQuoteForm";
 import ProductGallery from "@/components/ProductGallery";
 import ProductQA from "@/components/ProductQA";
+import SoldFallback, { type SoldWork } from "@/components/product/SoldFallback";
 import ShareLink from "@/components/ShareLink";
 import { getCurrentUser } from "@/lib/current-user";
 import {
@@ -13,8 +15,8 @@ import {
   sellerDisplayName,
   stockLabel,
 } from "@/lib/format";
-import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
-import { soldListingIsPublic } from "@/lib/sold-listing";
+import { listingSubscriptionSelect, sellerListingsArePublic, publicSellerWhere } from "@/lib/public-catalog";
+import { listingAvailability } from "@/lib/sold-listing";
 
 // Always fetched live from the DB — no build-time prerender.
 export const dynamic = "force-dynamic";
@@ -23,10 +25,24 @@ interface ProductPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function ProductDetailPage({ params }: ProductPageProps) {
-  const { id } = await params;
+const relatedSelect = {
+  id: true,
+  title: true,
+  priceCents: true,
+  photos: { orderBy: { position: "asc" as const }, take: 1, select: { url: true } },
+};
 
-  const product = await prisma.product.findUnique({
+function toSoldWork(product: { id: string; title: string; priceCents: number; photos: { url: string }[] }): SoldWork {
+  return {
+    id: product.id,
+    title: product.title,
+    priceCents: product.priceCents,
+    imageUrl: product.photos[0]?.url ?? null,
+  };
+}
+
+async function loadProduct(id: string) {
+  return prisma.product.findUnique({
     where: { id },
     include: {
       category: {
@@ -42,8 +58,6 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               firstName: true,
               lastName: true,
               email: true,
-              // Only city/state — never line1/line2 — this is the buyer-facing
-              // "approximate location," not the seller's full address.
               addresses: { where: { isDefault: true }, take: 1, select: { city: true, state: true } },
             },
           },
@@ -57,21 +71,127 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       },
     },
   });
+}
 
-  const sold = product ? soldListingIsPublic(product.soldAt) : false;
-  if (
-    !product ||
-    !sellerListingsArePublic(product.sellerProfile) ||
-    (product.inventoryCount <= 0 && !sold)
-  ) {
-    notFound();
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const product = await prisma.product.findUnique({
+    where: { id },
+    select: {
+      title: true,
+      priceCents: true,
+      inventoryCount: true,
+      photos: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
+      sellerProfile: {
+        select: { user: { select: { firstName: true, lastName: true, email: true } } },
+      },
+    },
+  });
+  if (!product) return { title: "Work — UpSycle Market" };
+  const artist = sellerDisplayName(product.sellerProfile);
+  const title = `${product.title} — ${artist} — UpSycle Market`;
+  const sold = product.inventoryCount <= 0 ? "Sold · " : "";
+  const description = `${sold}${formatPriceCents(product.priceCents)} · ${artist}`;
+  const image = product.photos[0]?.url;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      images: image ? [{ url: image, alt: product.title }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: image ? [image] : undefined,
+    },
+  };
+}
+
+export default async function ProductDetailPage({ params }: ProductPageProps) {
+  const { id } = await params;
+  const product = await loadProduct(id);
+  if (!product) notFound();
+
+  const artist = sellerDisplayName(product.sellerProfile);
+  const sellerIsPublic = sellerListingsArePublic(product.sellerProfile);
+  const availability = listingAvailability({
+    inventoryCount: product.inventoryCount,
+    sellerIsPublic,
+  });
+
+  const currentUser = await getCurrentUser();
+  const isOwningSeller = currentUser?.id === product.sellerProfile.user.id;
+  const questions = product.questions.map((q) => ({
+    id: q.id,
+    questionText: q.questionText,
+    askerFirstName: q.askedBy.firstName,
+    answerText: q.answerText,
+    answeredAt: q.answeredAt ? q.answeredAt.toISOString() : null,
+  }));
+
+  if (availability === "sold") {
+    const [fromArtist, similarRows] = await Promise.all([
+      prisma.product.findMany({
+        where: { sellerProfileId: product.sellerProfileId, id: { not: product.id }, inventoryCount: { gt: 0 } },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: relatedSelect,
+      }),
+      prisma.product.findMany({
+        where: {
+          categoryId: product.categoryId,
+          id: { not: product.id },
+          inventoryCount: { gt: 0 },
+          sellerProfile: publicSellerWhere(),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: relatedSelect,
+      }),
+    ]);
+    const moreFromArtist =
+      fromArtist.length > 0
+        ? fromArtist
+        : await prisma.product.findMany({
+            where: { sellerProfileId: product.sellerProfileId, id: { not: product.id } },
+            orderBy: { createdAt: "desc" },
+            take: 8,
+            select: relatedSelect,
+          });
+
+    return (
+      <>
+        <SoldFallback
+          title={product.title}
+          artistName={artist}
+          artistHref={`/sellers/${product.sellerProfile.slug}`}
+          priceCents={product.priceCents}
+          imageUrl={product.photos[0]?.url ?? null}
+          description={product.description}
+          badge={product.inventoryCount <= 0 ? "Sold" : "Unavailable"}
+          moreFromArtist={moreFromArtist.map(toSoldWork)}
+          similar={similarRows.map(toSoldWork)}
+        />
+        <section className="bg-[#000000] px-5 pb-16 md:px-14">
+          <div className="mx-auto max-w-xl">
+            <ProductQA
+              productId={product.id}
+              questions={questions}
+              canAsk={currentUser != null && !isOwningSeller}
+              canAnswer={isOwningSeller}
+            />
+          </div>
+        </section>
+      </>
+    );
   }
 
   const stock = stockLabel(product.inventoryCount);
   const location = product.sellerProfile.user.addresses[0];
-
-  const currentUser = await getCurrentUser();
-  const isOwningSeller = currentUser?.id === product.sellerProfile.user.id;
 
   return (
     <section className="px-6 py-28 md:px-14">
@@ -108,16 +228,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         </nav>
 
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
-          {/* ═══ PHOTOS ═══ */}
           <ProductGallery photos={product.photos} title={product.title} />
 
-          {/* ═══ DETAILS ═══ */}
           <div>
             <Link
               href={`/sellers/${product.sellerProfile.slug}`}
               className="mb-2 inline-block text-[0.68rem] font-medium uppercase tracking-[0.12em] text-[var(--rg-core)] no-underline transition-colors hover:text-[var(--rg-light)] hover:underline"
             >
-              {sellerDisplayName(product.sellerProfile)}
+              {artist}
             </Link>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
               <h1 className="font-serif text-[clamp(1.8rem,3vw,2.6rem)] font-normal leading-tight text-[var(--cream)]">
@@ -185,20 +303,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             {product.needsFreightQuote ? (
               <FreightQuoteForm productId={product.id} />
             ) : (
-              <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} sold={sold} />
+              <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} sold={false} />
             )}
           </div>
         </div>
 
         <ProductQA
           productId={product.id}
-          questions={product.questions.map((q) => ({
-            id: q.id,
-            questionText: q.questionText,
-            askerFirstName: q.askedBy.firstName,
-            answerText: q.answerText,
-            answeredAt: q.answeredAt ? q.answeredAt.toISOString() : null,
-          }))}
+          questions={questions}
           canAsk={currentUser != null && !isOwningSeller}
           canAnswer={isOwningSeller}
         />

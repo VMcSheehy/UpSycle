@@ -10,6 +10,7 @@ import { AUTH_WINDOW_MS, SIGNUP_LIMIT, rateLimitResponse } from "@/lib/rate-limi
 import { clientIp, clientUserAgent } from "@/lib/request-meta";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
 import { parseSignupPath, requiredTerms, type SignupPathId } from "@/lib/terms";
+import { attributionForWrite } from "@/lib/attribution-request";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +104,7 @@ export async function POST(request: NextRequest) {
   // 2. Mirror the minimal profile into Postgres: User + BUYER role +
   // shipping address. Done in a transaction so we never end up with a User
   // row missing its role or address.
+  const attribution = await attributionForWrite();
   try {
     await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -111,6 +113,7 @@ export async function POST(request: NextRequest) {
           email,
           firstName,
           lastName,
+          ...(attribution ? { attribution } : {}),
         },
       });
       await tx.user.update({

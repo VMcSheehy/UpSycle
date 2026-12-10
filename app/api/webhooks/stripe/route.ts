@@ -17,6 +17,7 @@ import type Stripe from "stripe";
 import type { PlacementPageType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getStripeClient, getStripeWebhookSecret } from "@/lib/stripe";
+import { attributionFromUnknown } from "@/lib/attribution";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPlacementSlot } from "@/lib/placement-fulfillment";
@@ -188,6 +189,7 @@ async function handleCartCheckout(
         stripePaymentId: pending.stripePaymentId,
         refundDueCents: pending.refundDueCents,
         refundedAmountCents: pending.refundedAmountCents,
+        attribution: attributionFromUnknown(pending.attribution),
       },
       store: createPrismaCheckoutStore(pending.id),
       refund: async (amountCents) => {
