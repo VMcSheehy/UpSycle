@@ -18,7 +18,7 @@ export interface CostRow {
 }
 
 export interface CostComparisonContent {
-  audience: "artist" | "gallery";
+  audience: "artist";
   headline: string;
   subhead: string;
   tableTitle: string | null;
@@ -147,46 +147,6 @@ const SHARED_NOTES: CostNote[] = [
     title: "UpSycle plans",
     segments: [text("Annual price is ten times the monthly price. Buyers pay a separate buyer fee.")],
   },
-  {
-    n: 8,
-    title: "One of a Kind Show, Chicago, December 2026",
-    segments: [
-      text("$2,675 booth, $40 application. "),
-      link("One of a Kind Show, Chicago", "https://www.artfairinsiders.com/profiles/blogs/call-for-artists-holiday-one-of-a-kind"),
-    ],
-  },
-  {
-    n: 9,
-    title: "Art-A-Fair, Laguna Beach",
-    segments: [
-      text("20% commission, booths $1,170 to $2,650, $55 application. "),
-      link("Art-A-Fair, Laguna Beach", "https://www.searchlaguna.com/for-artists/"),
-    ],
-  },
-  {
-    n: 10,
-    title: "La Quinta Art Celebration ENCORE 2026",
-    segments: [
-      text("20% of sales, booth from $400, $50 application. "),
-      link(
-        "La Quinta Art Celebration ENCORE",
-        "https://www.artfairinsiders.com/profiles/blogs/call-for-artists-6th-annual-la-quinta-art-celebration-encore-2026",
-      ),
-    ],
-  },
-  {
-    n: 11,
-    title: "Dealer costs",
-    segments: [
-      text(
-        "Art Basel and UBS Art Market Report 2026, as summarized by Markowicz Fine Art. The report's figure covers dealers' total operations, not only fairs. ",
-      ),
-      link(
-        "Markowicz Fine Art summary",
-        "https://markowiczfineart.com/blog/580-are-art-fairs-worth-it-pros-cons-galleries-artists",
-      ),
-    ],
-  },
 ];
 
 function notesByNumber(numbers: number[]): CostNote[] {
@@ -285,67 +245,6 @@ export const ARTIST_COST_COMPARISON: CostComparisonContent = {
   sourceLead: [FEES_CHANGE, FAIR_METHOD],
   notes: notesByNumber([1, 2, 3, 4, 5, 6, 7]),
 };
-
-export const GALLERY_COST_COMPARISON: CostComparisonContent = {
-  audience: "gallery",
-  headline: "One weekend at a fair can cost more than a year with us.",
-  subhead:
-    "A single booth at a premium indoor fair runs about $2,700. UpSycle gives your whole gallery a year of collector reach, with no commission on your artists' sales.",
-  tableTitle: null,
-  columns: ["Cost to show collectors", "Typical figure", "UpSycle"],
-  rows: [
-    {
-      cells: [
-        [text("One booth at a premium indoor fair", true)],
-        [text("$2,675", true), text(" booth plus a $40 application for one December weekend "), notes(8)],
-        [text("Showcase, $2,990 a year", true), text(", for 16 to 30 artists")],
-      ],
-    },
-    {
-      cells: [
-        [text("A fair commission model", true)],
-        [
-          text("20% of sales", true),
-          text(" at some fairs, for example Art-A-Fair and La Quinta Art Celebration ENCORE "),
-          notes(9, 10),
-        ],
-        [text("0% seller commission", true), text(" on every plan")],
-      ],
-    },
-    {
-      cells: [
-        [text("Fairs across a dealer's budget", true)],
-        [
-          text("Booth and exhibiting costs were "),
-          text("15%", true),
-          text(" of dealers' total spending in 2025, and fairs produced "),
-          text("35%", true),
-          text(" of their sales "),
-          notes(11),
-        ],
-        [
-          text("Studio $790", true),
-          text(", "),
-          text("Collective $1,490", true),
-          text(", "),
-          text("Showcase $2,990", true),
-          text(" a year "),
-          notes(7),
-        ],
-      ],
-    },
-  ],
-  afterTable: [],
-  closing:
-    "Studio suits 2 to 5 artists, Collective 6 to 15, and Showcase 16 to 30. Enterprise starts at $2,990 a year plus $80 per artist past 30.",
-  aside: null,
-  sourceLead: [FEES_CHANGE],
-  notes: notesByNumber([7, 8, 9, 10, 11]),
-};
-
-export function costComparisonFor(audience: "artist" | "gallery"): CostComparisonContent {
-  return audience === "artist" ? ARTIST_COST_COMPARISON : GALLERY_COST_COMPARISON;
-}
 
 function walkSegments(segments: Segment[], visit: (segment: Segment) => void) {
   for (const segment of segments) visit(segment);

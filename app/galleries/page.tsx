@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import ViewAllLink from "@/components/ViewAllLink";
 import GalleryPricing from "@/components/galleries/GalleryPricing";
-import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import { FOUNDING_GALLERY_CAP, TOP_ARTIST_UPGRADE_MONTHLY_CENTS } from "@/lib/gallery-plans";
 import { PREVIEW_COUNT } from "@/lib/listing-page";
 import { prisma } from "@/lib/prisma";
@@ -34,9 +33,6 @@ export default async function GalleriesPage() {
         </p>
         <div id="gallery-plans">
           <GalleryPricing />
-        </div>
-        <div className="mt-16">
-          <AnnualCostComparison audience="gallery" />
         </div>
         <div className="mt-10">
           <Link href="/signup?path=gallery" className="btn-primary">Apply as a gallery</Link>

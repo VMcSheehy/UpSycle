@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 
 import { ART_FORMS } from "@/lib/art-forms";
 import GalleryPlanPicker from "@/components/galleries/GalleryPlanPicker";
-import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import { suggestedGalleryPlan, type GalleryPlanId } from "@/lib/gallery-plans";
 import type { BillingInterval } from "@/lib/tiers";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
@@ -138,7 +137,6 @@ export default function GalleryApplyForm() {
       </label>
       <p className="text-sm text-[var(--muted2)]">Suggested plan for {count || 0} artists: {suggested}.</p>
       <GalleryPlanPicker interval={interval} onChange={setInterval} artistCount={count} selected={plan} onSelect={setPlan} />
-      <AnnualCostComparison audience="gallery" />
       <label className="flex gap-3 text-sm"><input type="checkbox" checked={foundingClaim} onChange={(e) => setFoundingClaim(e.target.checked)} /> Claim a Founding Gallery place, if one of the first 20 remains.</label>
       <label className="flex gap-3 text-sm"><input type="checkbox" checked={consignmentConfirmed} onChange={(e) => setConsignmentConfirmed(e.target.checked)} /> I hold a consignment agreement with each artist.</label>
       <label className="flex gap-3 text-sm">

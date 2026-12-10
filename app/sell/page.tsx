@@ -152,7 +152,7 @@ export default function SellPage() {
 
       <section className="px-6 pb-16 md:px-14">
         <div className="sec-max">
-          <AnnualCostComparison audience="artist" />
+          <AnnualCostComparison />
         </div>
       </section>
 

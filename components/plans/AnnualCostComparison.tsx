@@ -1,5 +1,5 @@
 import {
-  costComparisonFor,
+  ARTIST_COST_COMPARISON,
   type CostComparisonContent,
   type Segment,
 } from "@/lib/cost-comparison";
@@ -49,9 +49,9 @@ function cellIsEmpty(segments: Segment[]): boolean {
   return segments.length === 0;
 }
 
-export default function AnnualCostComparison({ audience }: { audience: "artist" | "gallery" }) {
-  const content = costComparisonFor(audience);
-  return <CostComparisonView content={content} />;
+/** Shown only on the independent-artist plans page and application. */
+export default function AnnualCostComparison() {
+  return <CostComparisonView content={ARTIST_COST_COMPARISON} />;
 }
 
 export function CostComparisonView({ content }: { content: CostComparisonContent }) {

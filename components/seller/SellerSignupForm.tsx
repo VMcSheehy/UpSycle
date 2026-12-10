@@ -570,7 +570,7 @@ export default function SellerSignupForm({
           ))}
         </div>
         <div className="mt-8">
-          <AnnualCostComparison audience="artist" />
+          <AnnualCostComparison />
         </div>
       </div>
 

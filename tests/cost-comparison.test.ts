@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -5,13 +7,11 @@ import { describe, expect, it } from "vitest";
 import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import {
   ARTIST_COST_COMPARISON,
-  GALLERY_COST_COMPARISON,
   citedNoteNumbers,
   comparisonLinks,
   visibleComparisonText,
   type CostComparisonContent,
 } from "@/lib/cost-comparison";
-import { galleryPriceCents } from "@/lib/gallery-plans";
 import { formatTierPrice, planAnnualPriceCents } from "@/lib/tiers";
 
 const BANNED = /\b(crafts?|handmade|upcycled)\b/i;
@@ -27,7 +27,7 @@ function expectCopy(content: CostComparisonContent) {
     expect(item.label).not.toMatch(BANNED);
   }
   expect(citedNoteNumbers(content)).toEqual(content.notes.map((note) => note.n));
-  const html = renderToStaticMarkup(createElement(AnnualCostComparison, { audience: content.audience }));
+  const html = renderToStaticMarkup(createElement(AnnualCostComparison));
   expect(html).toContain(content.headline.replace(/'/g, "&#x27;"));
   expect(html).not.toMatch(/>https?:\/\//);
   expect(html.replace(/href="[^"]*"/g, "")).not.toMatch(BANNED);
@@ -49,23 +49,46 @@ describe("annual cost comparison", () => {
     expect(labels).toContain("Smithsonian juried show");
     expect(labels).toContain("VendorsMap booth cost guide");
     expect(citedNoteNumbers(ARTIST_COST_COMPARISON)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(ARTIST_COST_COMPARISON.audience).toBe("artist");
   });
 
-  it("keeps the approved gallery comparison and the fair figures", () => {
-    expectCopy(GALLERY_COST_COMPARISON);
-    const text = visibleComparisonText(GALLERY_COST_COMPARISON);
-    expect(text).toContain("One weekend at a fair can cost more than a year with us.");
-    expect(text).toContain("$2,675");
-    expect(text).toContain("0% seller commission");
-    expect(text).toContain("$790");
-    expect(text).toContain("$1,490");
-    expect(text).toContain("$2,990");
-    expect(text).toContain("$80 per artist past 30");
-    expect(galleryPriceCents("STUDIO", "year", 4)).toBe(79000);
-    expect(galleryPriceCents("COLLECTIVE", "year", 10)).toBe(149000);
-    expect(galleryPriceCents("SHOWCASE", "year", 20)).toBe(299000);
-    expect(galleryPriceCents("ENTERPRISE", "year", 31) - galleryPriceCents("ENTERPRISE", "year", 30)).toBe(8000);
-    expect(citedNoteNumbers(GALLERY_COST_COMPARISON)).toEqual([7, 8, 9, 10, 11]);
-    expect(comparisonLinks(GALLERY_COST_COMPARISON).map((item) => item.label)).toContain("One of a Kind Show, Chicago");
+  it("shows the comparison only on the independent-artist plans page and application", () => {
+    const allowed = new Set([
+      "app/sell/page.tsx",
+      "components/seller/SellerSignupForm.tsx",
+      "components/plans/AnnualCostComparison.tsx",
+      "lib/cost-comparison.ts",
+    ]);
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir)) {
+        if (entry === "node_modules" || entry === ".next") continue;
+        const full = path.join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!/\.(tsx|ts)$/.test(entry) || full.endsWith("tests/cost-comparison.test.ts")) continue;
+        const source = readFileSync(full, "utf8");
+        if (!source.includes("AnnualCostComparison") && !source.includes("What artists already spend each year")) continue;
+        const relative = path.relative(process.cwd(), full);
+        if (!allowed.has(relative)) offenders.push(relative);
+      }
+    };
+    walk(process.cwd());
+    expect(offenders).toEqual([]);
+
+    const join = readFileSync("app/join/page.tsx", "utf8");
+    expect(join).toContain('plans: "/sell"');
+    expect(join).toContain('plans: "/galleries"');
+    expect(join).toContain('plans: "/trade"');
+    expect(join).toContain("plans: null");
+    expect(join).not.toContain("AnnualCostComparison");
+    expect(readFileSync("app/galleries/page.tsx", "utf8")).not.toContain("AnnualCostComparison");
+    expect(readFileSync("components/galleries/GalleryApplyForm.tsx", "utf8")).not.toContain("AnnualCostComparison");
+    expect(readFileSync("app/trade/page.tsx", "utf8")).not.toContain("AnnualCostComparison");
+    expect(readFileSync("components/auth/SignupForm.tsx", "utf8")).not.toContain("AnnualCostComparison");
+    expect(readFileSync("components/galleries/GalleryPlanPicker.tsx", "utf8")).toContain("galleryPlanCard");
+    expect(readFileSync("components/sell/PlanPricing.tsx", "utf8")).toContain("artistPlanCard");
   });
 });
