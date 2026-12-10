@@ -97,7 +97,7 @@ export default async function Footer() {
           © 2026 UpSycle Market. All rights reserved.
         </span>
         <span className="text-[0.62rem] text-[rgba(245,237,224,0.26)] tracking-[0.05em]">
-          Handmade · Upcycled · Sustainable
+          Jewelry · Painting · Photography · Glass · Woodworking
         </span>
       </div>
     </footer>

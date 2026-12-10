@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: CategoryBrowseProps): Promise
   if (!category) return { title: "Category not found — UpSycle Market" };
   return {
     title: `${category.name} — UpSycle Market`,
-    description: `Shop handmade and upcycled ${category.name} from approved UpSycle artists.`,
+    description: `Shop original ${category.name} from UpSycle artists.`,
   };
 }
 

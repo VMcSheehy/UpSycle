@@ -388,6 +388,7 @@ model SellerProfile {
   freightRequests ShippingQuoteRequest[]
   connectTransfers ConnectTransfer[]
   galleryShop      GalleryProfile?
+  marketplaceApplication MarketplaceApplication?
 
   @@map("seller_profiles")
 }
@@ -990,6 +991,7 @@ model GalleryProfile {
   artists       GalleryArtist[]
   addonPurchases GalleryAddonPurchase[]
   samplePhotos  GallerySamplePhoto[]
+  marketplaceApplication MarketplaceApplication?
 
   @@map("gallery_profiles")
 }
@@ -1086,4 +1088,93 @@ model ConnectTransfer {
 
   @@unique([orderId, sellerProfileId])
   @@map("connect_transfers")
+}
+
+// ---------------------------------------------------------------------------
+// Application queue
+// Artist and gallery applications move SUBMITTED -> VETTING, then to one of
+// AUTO_APPROVED, NEEDS_REVIEW, or AUTO_DECLINED. An applicant who was not
+// accepted may appeal once. The owner then records APPROVED or DECLINED.
+// SellerProfile.approvalStatus and GalleryProfile.applicationStatus stay the
+// storefront gate. This table is the review the owner and Vivian share.
+// ---------------------------------------------------------------------------
+
+enum ApplicationKind {
+  ARTIST
+  GALLERY
+}
+
+enum ApplicationPipelineStatus {
+  SUBMITTED
+  VETTING
+  AUTO_APPROVED
+  NEEDS_REVIEW
+  AUTO_DECLINED
+  APPEALED
+  APPROVED
+  DECLINED
+}
+
+enum VettingVerdict {
+  PASS
+  REVIEW
+  FAIL
+}
+
+enum VettingConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model MarketplaceApplication {
+  id               String                    @id @default(uuid())
+  kind             ApplicationKind
+  sellerProfileId  String?                   @unique
+  galleryProfileId String?                   @unique
+  status           ApplicationPipelineStatus @default(SUBMITTED)
+  appealToken      String                    @unique
+
+  applicantName String
+  email         String
+  discipline    String?
+  websiteUrl    String?
+  instagramUrl  String?
+  portfolioUrl  String?
+
+  verdict     VettingVerdict?
+  confidence  VettingConfidence?
+  summary     String?           @db.Text
+  findings    Json?
+  rulesFailed String[]          @default([])
+  checkedAt   DateTime?
+  checkedBy   String?
+
+  appealMessage String?   @db.Text
+  appealLinks   String[]  @default([])
+  appealedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sellerProfile  SellerProfile?          @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  galleryProfile GalleryProfile?         @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
+  events         ApplicationAuditEvent[]
+
+  @@index([status, createdAt])
+  @@map("marketplace_applications")
+}
+
+model ApplicationAuditEvent {
+  id            String   @id @default(uuid())
+  applicationId String
+  action        String
+  actor         String
+  note          String?  @db.Text
+  createdAt     DateTime @default(now())
+
+  application MarketplaceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@map("application_audit_events")
 }
