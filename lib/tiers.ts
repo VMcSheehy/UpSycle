@@ -321,6 +321,11 @@ export function sellerFaqItems(): SellerFaqItem[] {
       answer: `No. Buyers only see your badge and where your work is featured — never your monthly plan price. Plan prices are on the Sell page for artists, not on the homepage.`,
     },
     {
+      question: "Selling to the trade",
+      answer:
+        "Approved interior designers and trade members buy at your trade price: the list price minus the discount you set on each piece, from 10% to 25%, default 15%. On trade orders only, UpSycle keeps 10% of the trade price, taken from your payout. Regular sales have 0% commission. You can turn trade pricing off for a piece. The buyer pays shipping. A $2,000 piece at 15% off has a trade price of $1,700. UpSycle keeps $170. You receive $1,530. You acknowledge this before your first listing goes live.",
+    },
+    {
       question: "When am I charged?",
       answer: `After the ${TRIAL_DAYS}-day trial, then monthly or annually, whichever you chose. ${ANNUAL_PRICING.summary} You can switch later, and the change is prorated.`,
     },

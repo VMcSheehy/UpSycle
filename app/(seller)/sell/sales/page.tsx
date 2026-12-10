@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { FulfillmentMethod, ShippingStatus } from "@prisma/client";
 
 import SalesTabs, { type SaleItemView } from "@/components/seller/SalesTabs";
+import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 import { formatPriceCents } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { getSellerSessionState } from "@/lib/require-seller";
@@ -22,6 +23,7 @@ interface OrderItemWithProduct {
   unitPriceCents: number;
   listUnitPriceCents: number;
   commissionCents: number;
+  tradeDiscountPercent: number;
   shippingCostCents: number;
   order: { tradeOrder: boolean; conciergeFeeCents: number };
   refundedAmountCents: number;
@@ -43,6 +45,7 @@ function toSaleItemView(item: OrderItemWithProduct): SaleItemView {
     unitPriceCents: item.unitPriceCents,
     listUnitPriceCents: item.listUnitPriceCents,
     commissionCents: item.commissionCents,
+    tradeDiscountPercent: item.tradeDiscountPercent,
     tradeOrder: item.order.tradeOrder,
     conciergeFeeCents: item.order.conciergeFeeCents,
     shippingCostCents: item.shippingCostCents,
@@ -81,6 +84,10 @@ export default async function SellerSalesPage() {
   }
 
   const sellerProfileId = state.sellerProfile.id;
+  const disclosure = await prisma.sellerProfile.findUnique({
+    where: { id: sellerProfileId },
+    select: { tradeDisclosureAcknowledgedAt: true },
+  });
 
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -136,6 +143,8 @@ export default async function SellerSalesPage() {
           Track incoming orders, mark items shipped or delivered, and cancel a line that has not shipped yet. A cancel refunds that line.
         </p>
       </div>
+
+      <TradeDisclosurePanel acknowledged={Boolean(disclosure?.tradeDisclosureAcknowledgedAt)} />
 
       <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="border border-[var(--border)] bg-[var(--charcoal)] p-6">

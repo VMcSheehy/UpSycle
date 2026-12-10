@@ -27,6 +27,7 @@ import { checkoutEventShouldFulfill } from "@/lib/stripe-events";
 import { attachOrderShipments } from "@/lib/order-shipments";
 import { cardLast4FromPaymentMethod } from "@/lib/invoice";
 import { sendOrderEmail } from "@/lib/order-email";
+import { notifySellersOfTradeOrder } from "@/lib/seller-trade-email";
 import { logError } from "@/lib/log";
 import { getSiteUrl } from "@/lib/site-url";
 import {
@@ -219,6 +220,7 @@ async function handleCartCheckout(
     await recordReceipt(stripe, session, stripePaymentId, result.orderId);
     await sendConnectTransfersForOrder(result.orderId);
     await notifyOrderPlaced(result.orderId, result.refundedCents);
+    await notifySellersOfTradeOrder(result.orderId);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });
   } catch (err) {
     console.error("Failed to record order after Stripe payment confirmation:", err, {

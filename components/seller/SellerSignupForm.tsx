@@ -82,6 +82,7 @@ export default function SellerSignupForm({
   const [primaryArtForm, setPrimaryArtForm] = useState("");
   const [exhibitions, setExhibitions] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [tradeDisclosureAcknowledged, setTradeDisclosureAcknowledged] = useState(false);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [socialMediaUrls, setSocialMediaUrls] = useState<string[]>([""]);
   const [expectedMonthlySales, setExpectedMonthlySales] = useState("");
@@ -197,6 +198,7 @@ export default function SellerSignupForm({
       primaryArtForm,
       exhibitions: exhibitions.trim() || undefined,
       acceptedTerms,
+      tradeDisclosureAcknowledged,
       tier,
       billingInterval,
       referralEmail: referralEmail.trim() || undefined,
@@ -663,6 +665,28 @@ export default function SellerSignupForm({
         </div>
       </div>
 
+      <div className="mb-6 border border-[#C78A6E] bg-[#000000] p-4 text-[#FFEBE4]">
+        <h2 className="font-serif text-2xl text-[#FFFFFF]">Selling to the trade</h2>
+        <p className="mt-3 text-sm font-light leading-relaxed text-[#ECB7A9]">
+          Approved interior designers and trade members buy at your trade price: the list price minus the
+          discount you set on each piece (10–25%, default 15%). UpSycle keeps 10% of the trade price on
+          trade orders only, taken from your payout. Regular sales have 0% commission. You can turn trade
+          pricing off for a piece. The buyer pays shipping.{" "}
+          <Link href="/sell#selling-to-the-trade" className="text-[#D9A188] underline">
+            Full explanation
+          </Link>
+        </p>
+        <label className="mt-4 flex items-start gap-3 text-sm leading-relaxed">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={tradeDisclosureAcknowledged}
+            onChange={(event) => setTradeDisclosureAcknowledged(event.target.checked)}
+          />
+          <span>I understand that trade members buy at my trade discount and UpSycle keeps 10% of the trade price on trade orders</span>
+        </label>
+      </div>
+
       <label className="mb-6 flex items-start gap-3 text-sm font-light leading-relaxed text-[var(--muted2)]">
         <input
           type="checkbox"
@@ -677,7 +701,7 @@ export default function SellerSignupForm({
         </span>
       </label>
 
-      <button type="submit" className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={submitting || !acceptedTerms}>
+      <button type="submit" className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={submitting || !acceptedTerms || !tradeDisclosureAcknowledged}>
         {submitting ? "Submitting Application…" : "Submit Application"}
       </button>
     </form>

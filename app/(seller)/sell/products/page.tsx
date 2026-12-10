@@ -7,6 +7,7 @@ import { formatPriceCents, stockLabel } from "@/lib/format";
 import InventoryAdjuster from "@/components/seller/InventoryAdjuster";
 import PriorityControl from "@/components/seller/PriorityControl";
 import BillingBanner from "@/components/seller/BillingBanner";
+import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 import { findSellerBillingRecord } from "@/lib/stripe-subscription-sync";
 
 export const metadata: Metadata = {
@@ -46,6 +47,10 @@ export default async function SellerProductsPage() {
   }
 
   const billing = await findSellerBillingRecord({ sellerProfileId: auth.seller.sellerProfileId });
+  const disclosure = await prisma.sellerProfile.findUnique({
+    where: { id: auth.seller.sellerProfileId },
+    select: { tradeDisclosureAcknowledgedAt: true },
+  });
   const products = await prisma.product.findMany({
     where: { sellerProfileId: auth.seller.sellerProfileId },
     orderBy: { marketingPriority: "asc" },
@@ -82,6 +87,8 @@ export default async function SellerProductsPage() {
           </Link>
         </div>
       </div>
+
+      <TradeDisclosurePanel acknowledged={Boolean(disclosure?.tradeDisclosureAcknowledgedAt)} />
 
       <BillingBanner record={billing} />
 

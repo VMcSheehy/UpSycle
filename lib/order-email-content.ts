@@ -1,7 +1,38 @@
 import type { OrderMoneyBreakdown } from "@/lib/trade-pricing";
 import { tradeReceiptSentences } from "@/lib/trade-pricing";
+import { TRADE_COMMISSION_PERCENT } from "@/lib/trade-program";
 
 export type OrderEmailKind = "placed" | "shipped" | "delivered" | "cancelled" | "exception";
+
+export function sellerTradeOrderEmail(input: {
+  orderId: string;
+  lines: Array<{
+    title: string;
+    listPriceCents: number;
+    tradeDiscountPercent: number;
+    tradeDiscountCents: number;
+    tradePriceCents: number;
+    commissionCents: number;
+    sellerNetCents: number;
+    shippingCents: number;
+  }>;
+}): { subject: string; text: string } {
+  const blocks = input.lines.map((line) =>
+    [
+      line.title,
+      `List price ${money(line.listPriceCents)}.`,
+      `Trade discount (${line.tradeDiscountPercent}%) ${money(line.tradeDiscountCents)}.`,
+      `Trade price ${money(line.tradePriceCents)}.`,
+      `UpSycle trade commission (${TRADE_COMMISSION_PERCENT}%) ${money(line.commissionCents)}.`,
+      `Shipping ${money(line.shippingCents)}. The buyer pays shipping.`,
+      `You receive ${money(line.sellerNetCents)}.`,
+    ].join(" "),
+  );
+  return {
+    subject: `Trade order ${input.orderId.slice(0, 8)} on UpSycle Market`,
+    text: `A trade member bought your work. Order ${input.orderId}. ${blocks.join(" ")}`,
+  };
+}
 
 function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;

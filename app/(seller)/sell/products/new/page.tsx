@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
 import ProductForm, { type CategoryOption } from "@/components/seller/ProductForm";
+import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 
 export const metadata: Metadata = {
   title: "Add a Product — UpSycle Market",
@@ -54,6 +55,10 @@ export default async function NewProductPage() {
     name: c.name,
     parentName: c.parent?.name ?? "Other",
   }));
+  const disclosure = await prisma.sellerProfile.findUnique({
+    where: { id: auth.seller.sellerProfileId },
+    select: { tradeDisclosureAcknowledgedAt: true },
+  });
 
   return (
     <div>
@@ -67,6 +72,7 @@ export default async function NewProductPage() {
           15, 10, or 5.
         </p>
       </div>
+      <TradeDisclosurePanel acknowledged={Boolean(disclosure?.tradeDisclosureAcknowledgedAt)} />
       <ProductForm categories={categories} maxPhotos={auth.ok ? maxListingPhotos(auth.seller.tier) : undefined} />
     </div>
   );

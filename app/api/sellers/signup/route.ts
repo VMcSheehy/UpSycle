@@ -145,6 +145,7 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
           shipFromPostalCode: input.address.postalCode.trim(),
           shipFromCountry: input.address.country.trim() || "US",
           approvalStatus: "PENDING",
+          tradeDisclosureAcknowledgedAt: new Date(),
           samplePhotos: {
             create: samplePhotoUrls.map((url) => ({ url })),
           },
@@ -254,6 +255,7 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
           shipFromPostalCode: input.address.postalCode.trim(),
           shipFromCountry: input.address.country.trim() || "US",
           approvalStatus: "PENDING",
+          tradeDisclosureAcknowledgedAt: new Date(),
           samplePhotos: {
             create: samplePhotoUrls.map((url) => ({ url })),
           },

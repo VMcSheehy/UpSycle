@@ -44,6 +44,7 @@ export interface SellerSignupInput {
   primaryArtForm?: string;
   exhibitions?: string;
   acceptedTerms?: boolean;
+  tradeDisclosureAcknowledged?: boolean;
 }
 
 export function isValidEmail(value: string): boolean {
@@ -128,6 +129,10 @@ export function validateSellerSignup(
 
   if (input.acceptedTerms !== true) {
     errors.push("Please accept the Terms & Conditions, Privacy Policy, and Seller Agreement.");
+  }
+
+  if (input.tradeDisclosureAcknowledged !== true) {
+    errors.push("Please acknowledge selling to the trade before you apply.");
   }
 
   if (

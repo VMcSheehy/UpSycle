@@ -1,6 +1,7 @@
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { sendOrderEmail } from "@/lib/order-email";
+import { notifySellersOfTradeOrder } from "@/lib/seller-trade-email";
 import { prisma } from "@/lib/prisma";
 import { parseStoredCartLines } from "@/lib/stored-cart";
 import { breakdownFromLines } from "@/lib/trade-pricing";
@@ -58,6 +59,7 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
   if (order) {
     const itemSubtotalCents = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
     const shippingCents = order.items.reduce((sum, item) => sum + item.shippingCostCents, 0);
+    await notifySellersOfTradeOrder(order.id);
     await sendOrderEmail({
       to: order.buyer.email,
       kind: "placed",

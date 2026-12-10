@@ -55,6 +55,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
           socialMediaUrls: [gallery.instagramUrl],
           approvalStatus: "APPROVED",
           payoutsEnabled: false,
+          tradeDisclosureAcknowledgedAt: gallery.tradeDisclosureAcknowledgedAt,
           stripeConnectAccountId,
           shipFromLine1: gallery.line1,
           shipFromLine2: gallery.line2,

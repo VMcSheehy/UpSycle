@@ -217,6 +217,7 @@ export async function POST(request: NextRequest) {
       unitPriceCents: priced.unitPriceCents,
       listUnitPriceCents: priced.listUnitPriceCents,
       commissionCents: priced.commissionCents,
+      tradeDiscountPercent: tradeOrder && product.tradeDiscountEnabled ? product.tradeDiscountPercent : 0,
       shippingCostCents: 0,
       sellerProfileId: product.sellerProfileId,
       title: product.title,

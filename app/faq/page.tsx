@@ -144,6 +144,17 @@ export default function FaqPage() {
                 </p>
               </div>
               <div>
+                <h2 className={questionClass}>Selling to the trade</h2>
+                <p className={answerClass}>
+                  Approved interior designers and trade members buy at the trade price you set on each piece,
+                  10–25% off the list price, default 15%. You can turn that discount off for a piece. On trade
+                  orders only, UpSycle keeps {TRADE_COMMISSION_PERCENT}% of the trade price from your payout.
+                  Regular artist and gallery sales have 0% commission. The buyer pays shipping. A $2,000 piece
+                  at 15% off is a $1,700 trade price. UpSycle keeps $170. You receive $1,530. You confirm this
+                  before your first listing goes live.
+                </p>
+              </div>
+              <div>
                 <h2 className={questionClass}>When is a shop approved?</h2>
                 <p className={answerClass}>
                   The terms say sellers are approved based on authenticity and quality. Your

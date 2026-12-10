@@ -330,6 +330,9 @@ model SellerProfile {
   // rows default to an empty list when the applicant does not supply one.
   supplierList         String[]             @default([])
   approvalStatus       SellerApprovalStatus @default(PENDING)
+  // Set when the seller acknowledges that trade members buy at their discount
+  // and UpSycle keeps 10% of the trade price. A listing cannot go live before this.
+  tradeDisclosureAcknowledgedAt DateTime?
   // Plan the applicant asked for. Not the billed tier. Checkout and webhooks
   // never read this to decide what to charge.
   requestedTier        SellerTier?
@@ -718,6 +721,8 @@ model OrderItem {
   listUnitPriceCents Int // list price per unit at purchase
   // UpSycle keeps this from the seller payout on trade orders. Zero otherwise.
   commissionCents   Int @default(0)
+  // Percent the seller offered on this line. Zero when trade pricing was off.
+  tradeDiscountPercent Int @default(0)
   shippingCostCents Int // 0 when fulfillmentMethod is PICKUP
 
   fulfillmentMethod FulfillmentMethod @default(SHIP)
@@ -988,6 +993,7 @@ model GalleryProfile {
   billingInterval String @default("month")
   foundingClaim Boolean @default(false)
   applicationStatus SellerApprovalStatus @default(PENDING)
+  tradeDisclosureAcknowledgedAt DateTime?
   billingStatus GalleryBillingStatus @default(NONE)
   trialEndsAt   DateTime?
   story         String?

@@ -8,11 +8,11 @@ import { uploadViaPresignedPost } from "@/lib/browser-upload";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/format";
 import { PACKAGE_PRESETS } from "@/lib/shipping";
 import {
-  TRADE_COMMISSION_PERCENT,
   TRADE_DISCOUNT_DEFAULT_PERCENT,
   TRADE_DISCOUNT_MAX_PERCENT,
   TRADE_DISCOUNT_MIN_PERCENT,
 } from "@/lib/trade-program";
+import TradeListingDisclosure from "@/components/seller/TradeListingDisclosure";
 import {
   MAX_PRODUCT_PHOTOS,
   MIN_PRODUCT_PHOTOS,
@@ -418,11 +418,11 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
             value={tradeDiscountPercent}
             onChange={(event) => setTradeDiscountPercent(event.target.value)}
           />
-          <p className="mt-2 text-[0.72rem] font-light text-[#ECB7A9]">
-            Approved trade accounts see {TRADE_DISCOUNT_MIN_PERCENT}–{TRADE_DISCOUNT_MAX_PERCENT}% off.
-            The default is {TRADE_DISCOUNT_DEFAULT_PERCENT}%. Turn this off to charge the list price.
-            On a trade order, UpSycle keeps {TRADE_COMMISSION_PERCENT}% of the trade price from your payout.
-          </p>
+          <TradeListingDisclosure
+            priceDollars={priceDollars}
+            discountPercent={tradeDiscountPercent}
+            enabled={tradeDiscountEnabled}
+          />
         </div>
         <p className="mt-2 text-[0.72rem] font-light text-[var(--muted2)]">
           Buyers pay this flat rate only when live carrier rates are unavailable.
@@ -643,7 +643,7 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
           Proof of Handcrafted <span className="text-[var(--rg-core)]">*</span>
         </h2>
         <p className="mb-4 text-[0.78rem] font-light text-[var(--muted2)]">
-          A photo proving this item was handmade/upcycled by you — e.g. mid-process,
+          A photo of you making this piece — for example, mid-process,
           in your workspace. Not shown to buyers; used for listing verification.
         </p>
         <div className="relative aspect-video w-full max-w-sm overflow-hidden border border-dashed border-[var(--border)] bg-[var(--panel2)] transition-colors hover:border-[var(--rg-core)]">

@@ -407,6 +407,7 @@ async function seedTradeSamples(buyerId: string, tradeProfileId: string) {
     unitPriceCents: priced.unitPriceCents,
     listUnitPriceCents: priced.listUnitPriceCents,
     commissionCents: priced.commissionCents,
+    tradeDiscountPercent: 15,
     shippingCostCents: shipping,
   };
   await prisma.order.create({

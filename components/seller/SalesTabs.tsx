@@ -16,6 +16,7 @@ export interface SaleItemView {
   unitPriceCents: number;
   listUnitPriceCents: number;
   commissionCents: number;
+  tradeDiscountPercent: number;
   tradeOrder: boolean;
   conciergeFeeCents: number;
   shippingCostCents: number;
@@ -292,11 +293,14 @@ export default function SalesTabs({
                     <>
                       <div>List price {formatPriceCents(item.listUnitPriceCents * item.quantity)}</div>
                       <div>
-                        Trade discount{" "}
+                        Trade discount ({item.tradeDiscountPercent}%){" "}
                         {formatPriceCents((item.listUnitPriceCents - item.unitPriceCents) * item.quantity)}
                       </div>
                       <div className="text-[#FFEBE4]">
                         Trade price {formatPriceCents(item.unitPriceCents * item.quantity)}
+                      </div>
+                      <div>
+                        UpSycle trade commission ({TRADE_COMMISSION_PERCENT}%) {formatPriceCents(item.commissionCents)}
                       </div>
                       {item.conciergeFeeCents > 0 ? (
                         <div>
