@@ -5,6 +5,8 @@ import ShippingStatusBadge from "@/components/ShippingStatusBadge";
 import { requireCurrentUser } from "@/lib/current-user";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatDate, formatPriceCents, sellerDisplayName } from "@/lib/format";
+import { personName } from "@/lib/messages/access";
+import { ensureOrderThreads } from "@/lib/messages/threads";
 import { prisma } from "@/lib/prisma";
 
 // Always reflects the buyer's live order/session state — no build-time prerender.
@@ -42,6 +44,12 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   if (!order || order.buyerId !== user.id) {
     notFound();
   }
+
+  await ensureOrderThreads(order.id);
+  const threads = await prisma.messageThread.findMany({
+    where: { orderId: order.id, buyerId: user.id },
+    select: { id: true, counterparty: { select: { firstName: true, lastName: true } } },
+  });
 
   const shipments = new Map<string, typeof order.items>();
   for (const item of order.items) {
@@ -96,6 +104,16 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           </a>
         </div>
       </div>
+
+      {threads.length > 0 ? (
+        <div className="mb-8 flex flex-col gap-2">
+          {threads.map((thread) => (
+            <Link key={thread.id} href={`/inbox/${thread.id}`} className="text-[0.78rem] uppercase tracking-[0.12em] text-[var(--rg-light)] no-underline">
+              Message {personName(thread.counterparty)} about this order
+            </Link>
+          ))}
+        </div>
+      ) : null}
 
       {shipments.size > 0 ? (
         <div className="mb-8 flex flex-col gap-4">

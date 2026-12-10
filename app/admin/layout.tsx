@@ -17,6 +17,7 @@ const NAV_LINKS = [
   { href: "/admin/users", label: "Users" },
   { href: "/admin/placement", label: "Placement" },
   { href: "/admin/emails", label: "Emails" },
+  { href: "/admin/messages", label: "Messages" },
   { href: "/admin/emails/audience", label: "Letters" },
   { href: "/admin/homepage", label: "Homepage" },
 ];

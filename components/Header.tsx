@@ -100,6 +100,11 @@ export default async function Header() {
         {user ? (
           <>
             <li>
+              <Link href="/inbox" className={authNavLinkClass}>
+                Inbox
+              </Link>
+            </li>
+            <li>
               <Link href="/account" className={authNavLinkClass}>
                 {user.firstName ?? "Account"}
               </Link>

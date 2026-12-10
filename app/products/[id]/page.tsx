@@ -6,6 +6,9 @@ import FreightQuoteForm from "@/components/product/FreightQuoteForm";
 import ProductGallery from "@/components/ProductGallery";
 import ProductQA from "@/components/ProductQA";
 import ShareLink from "@/components/ShareLink";
+import { MessageComposer } from "@/components/messages/MessageComposer";
+import { MessageTranscript } from "@/components/messages/MessageTranscript";
+import { TradeLabel } from "@/components/messages/TradeLabel";
 import { getCurrentUser } from "@/lib/current-user";
 import {
   formatPriceCents,
@@ -15,6 +18,9 @@ import {
 } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import { soldListingIsPublic } from "@/lib/sold-listing";
+import { personName } from "@/lib/messages/access";
+import { listingScopeKey, routeListingThread } from "@/lib/messages/keys";
+import { participantMessageSelect } from "@/lib/messages/threads";
 
 // Always fetched live from the DB — no build-time prerender.
 export const dynamic = "force-dynamic";
@@ -49,6 +55,11 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           },
         },
       },
+      galleryArtist: {
+        select: {
+          galleryProfile: { select: { id: true, userId: true, galleryName: true } },
+        },
+      },
       questions: {
         orderBy: { createdAt: "desc" },
         include: {
@@ -71,7 +82,25 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   const location = product.sellerProfile.user.addresses[0];
 
   const currentUser = await getCurrentUser();
+  const route = routeListingThread({
+    sellerUserId: product.sellerProfile.user.id,
+    galleryUserId: product.galleryArtist?.galleryProfile.userId ?? null,
+    galleryProfileId: product.galleryArtist?.galleryProfile.id ?? null,
+  });
   const isOwningSeller = currentUser?.id === product.sellerProfile.user.id;
+  const isCounterparty = currentUser?.id === route.counterpartyUserId;
+  const canCompose = Boolean(currentUser) && !isCounterparty && !isOwningSeller;
+  const listingThread =
+    currentUser && !isCounterparty
+      ? await prisma.messageThread.findUnique({
+          where: { scopeKey: listingScopeKey(product.id, currentUser.id) },
+          include: {
+            buyer: { select: { id: true, firstName: true, lastName: true } },
+            counterparty: { select: { id: true, firstName: true, lastName: true } },
+            messages: { orderBy: { createdAt: "asc" }, select: participantMessageSelect },
+          },
+        })
+      : null;
 
   return (
     <section className="px-6 py-28 md:px-14">
@@ -190,6 +219,47 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           </div>
         </div>
 
+        <section id="ask-the-artist" className="mt-16 border-t border-[var(--border)] pt-10">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <h2 className="font-serif text-[1.4rem] text-[var(--cream)]">
+              {route.routedToGallery ? "Ask the gallery" : "Ask the artist"}
+            </h2>
+            {listingThread?.tradeMember ? <TradeLabel /> : null}
+          </div>
+          <p className="mb-6 max-w-2xl text-[0.9rem] font-light leading-relaxed text-[var(--muted2)]">
+            {route.routedToGallery
+              ? `Notes about this work go to ${product.galleryArtist?.galleryProfile.galleryName ?? "the gallery"}.`
+              : `A private note to ${sellerDisplayName(product.sellerProfile)}.`}{" "}
+            Until the work is acquired, contact details stay on UpSycle.
+          </p>
+          {listingThread ? (
+            <MessageTranscript
+              messages={listingThread.messages}
+              viewerId={currentUser?.id ?? null}
+              names={{
+                [listingThread.buyer.id]: personName(listingThread.buyer),
+                [listingThread.counterparty.id]: personName(listingThread.counterparty),
+              }}
+            />
+          ) : null}
+          {currentUser && canCompose ? (
+            <MessageComposer
+              endpoint="/api/messages/threads"
+              extra={{ productId: product.id }}
+              label={route.routedToGallery ? "Note to the gallery" : "Note to the artist"}
+              placeholder="Ask about the work, the scale, or a commission."
+            />
+          ) : currentUser && (isCounterparty || isOwningSeller) ? (
+            <p className="text-[0.88rem] font-light text-[var(--muted2)]">
+              Notes about this work arrive in your <Link className="text-[var(--rg-light)]" href="/inbox">inbox</Link>.
+            </p>
+          ) : (
+            <a href={`/login?redirectTo=${encodeURIComponent(`/products/${product.id}`)}`} className="text-[0.78rem] uppercase tracking-[0.14em] text-[var(--rg-light)]">
+              Sign in to ask
+            </a>
+          )}
+        </section>
+
         <ProductQA
           productId={product.id}
           questions={product.questions.map((q) => ({
@@ -199,7 +269,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             answerText: q.answerText,
             answeredAt: q.answeredAt ? q.answeredAt.toISOString() : null,
           }))}
-          canAsk={currentUser != null && !isOwningSeller}
+          canAsk={currentUser != null && !isOwningSeller && !isCounterparty}
           canAnswer={isOwningSeller}
         />
       </div>
