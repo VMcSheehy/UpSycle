@@ -8,6 +8,7 @@ import {
   TRADE_DISCOUNT_MAX_PERCENT,
   TRADE_DISCOUNT_MIN_PERCENT,
   TRADE_PRO_ANNUAL_CENTS,
+  TRADE_PRO_PAYMENT_TERMS,
   TRADE_PRO_SPEND_WAIVER_CENTS,
 } from "@/lib/trade-program";
 
@@ -30,7 +31,7 @@ export default function TradePage() {
         <div className="border border-[#C78A6E] bg-[#000000] p-8">
           <h2 className="font-serif text-3xl text-[#FFEBE4]">Trade Pro</h2>
           <p className="mt-3 text-[0.95rem] font-light leading-relaxed text-[#ECB7A9]">
-            {formatTierPrice(TRADE_PRO_ANNUAL_CENTS)} a year adds priority proposals, memo, and net-30 terms for approved firms.
+            {formatTierPrice(TRADE_PRO_ANNUAL_CENTS)} a year adds priority proposals and {TRADE_PRO_PAYMENT_TERMS}.
             It is waived once your firm has spent {formatTierPrice(TRADE_PRO_SPEND_WAIVER_CENTS)}.
             Founding designers receive Trade Pro free for the first {FOUNDING_TRADE_PRO_MONTHS} months.
           </p>

@@ -64,7 +64,8 @@ describe("gallery plan cards", () => {
       expect(card.bullets.join(" ")).toContain("$12");
       expect(card.intro + card.bullets.join(" ")).not.toMatch(BANNED);
       if (plan.id === "SHOWCASE" || plan.id === "ENTERPRISE") {
-        expect(card.bullets).toContain(GALLERY_FEATURE_LINE);
+        expect(card.bullets.some((line) => line.startsWith(GALLERY_FEATURE_LINE))).toBe(true);
+        expect(card.bullets.join(" ")).toContain("monthly gallery feature");
       } else {
         expect(card.bullets).not.toContain(GALLERY_FEATURE_LINE);
       }

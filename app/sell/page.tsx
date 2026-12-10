@@ -56,17 +56,17 @@ const highlightSlots: { pageType: PlacementPageType; name: string; detail: strin
   {
     pageType: "HOME",
     name: "Home",
-    detail: "Extra. Top Artist already includes one homepage week each month.",
+    detail: "Extra. Masterwork already includes one homepage week each month.",
   },
   {
     pageType: "SUBCATEGORY",
     name: "Subcategory",
-    detail: "Extra. Featured Artist already includes one subcategory week each month.",
+    detail: "Extra. Exhibition already includes one subcategory week each month.",
   },
   {
     pageType: "CATEGORY",
     name: "Category",
-    detail: "Extra. Artist already includes one category week each month.",
+    detail: "Extra. Atelier already includes one category week each month.",
   },
 ];
 

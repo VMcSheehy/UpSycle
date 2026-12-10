@@ -28,12 +28,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const note = typeof body.note === "string" ? body.note.trim() : "";
   await prisma.galleryArtist.update({ where: { id }, data: { approvalStatus: next, reviewNote: note || artist.reviewNote } });
   await sendAudienceEmail({
-    id: body.action === "approve" ? "seller-approved" : body.action === "reject" ? "application-rejected" : "application-needs-info",
+    id: body.action === "approve" ? "gallery-artist-approved" : body.action === "reject" ? "application-rejected" : "application-needs-info",
     to: artist.email || artist.galleryProfile.user.email,
     firstName: artist.name,
     shopName: artist.name,
     galleryName: artist.galleryProfile.galleryName,
-    audience: "gallery",
+    audience: "artist",
     note: `${artist.name} at ${artist.galleryProfile.galleryName}. ${note}`.trim(),
   });
   return NextResponse.json({ id, approvalStatus: next });

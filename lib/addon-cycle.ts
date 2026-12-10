@@ -110,6 +110,20 @@ export function addonEmailDue(
   return null;
 }
 
+/** Window open and close, shown in Pacific Time. */
+export function formatPacificDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+}
+
 export function formatCycleDate(date: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
@@ -129,27 +143,27 @@ export function addonOfferings(): AddonOffering[] {
     {
       name: "Home highlight",
       priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.HOME)} a week, or ${formatTierPrice(PAID_SLOT_CYCLE_PRICE_CENTS.HOME)} for 4 weeks`,
-      detail: `One week, or every week of the cycle. Save ${homeSave} against four separate weeks. Top Artist already includes one homepage week each month. Paid spots are extra.`,
+      detail: `One week, or every week of the cycle. Save ${homeSave} against four separate weeks. Masterwork already includes one homepage week each month. Paid spots are extra.`,
     },
     {
       name: "Subcategory highlight",
       priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.SUBCATEGORY)} a week, or ${formatTierPrice(PAID_SLOT_CYCLE_PRICE_CENTS.SUBCATEGORY)} for 4 weeks`,
-      detail: `One week, or every week of the cycle. Save ${subSave}. Featured Artist already includes one subcategory week each month.`,
+      detail: `One week, or every week of the cycle. Save ${subSave}. Exhibition already includes one subcategory week each month.`,
     },
     {
       name: "Category highlight",
       priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.CATEGORY)} a week, or ${formatTierPrice(PAID_SLOT_CYCLE_PRICE_CENTS.CATEGORY)} for 4 weeks`,
-      detail: `One week, or every week of the cycle. Save ${categorySave}. Artist already includes one category week each month.`,
+      detail: `One week, or every week of the cycle. Save ${categorySave}. Atelier already includes one category week each month.`,
     },
     {
       name: "Included highlight",
       priceLabel: "Included with your plan",
-      detail: "One highlight week each month. Top Artist: homepage. Featured Artist: a subcategory. Artist: a category. Claim it from your dashboard. It does not roll over.",
+      detail: "One highlight week each month. Masterwork: homepage. Exhibition: a subcategory. Atelier: a category. Claim it from your dashboard. It does not roll over.",
     },
     {
       name: "Weekly spotlight",
       priceLabel: "Included with your plan",
-      detail: "The weekly lottery still enters your shop. Odds follow your plan.",
+      detail: "Our curators' weekly spotlight selection continues, guided by your plan.",
     },
   ];
 }

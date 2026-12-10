@@ -29,7 +29,7 @@ export default async function GalleriesPage() {
         <p className="mb-10 max-w-2xl text-[0.95rem] font-light leading-loose text-[var(--muted2)]">
           Your gallery pays one plan. Every artist you represent is reviewed individually, and sales are paid to the gallery.
           Every plan starts with a {TRIAL_DAYS}-day free trial, monthly or annual. The first {FOUNDING_GALLERY_CAP} galleries receive 3 months free, then 25% off for 9 months. That offer applies to the plan, not to add-ons.
-          Any artist can move to Top Artist visibility for {formatTierPrice(TOP_ARTIST_UPGRADE_MONTHLY_CENTS)} a month.
+          Any artist can move to Masterwork visibility for {formatTierPrice(TOP_ARTIST_UPGRADE_MONTHLY_CENTS)} a month.
         </p>
         <div id="gallery-plans">
           <GalleryPricing />

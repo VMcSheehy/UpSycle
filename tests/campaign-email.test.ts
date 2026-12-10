@@ -73,11 +73,10 @@ describe("campaign letters", () => {
     expect(cycle.cycleStart.getTime()).toBeGreaterThan(sampleNow.getTime());
     expect(previews[0]?.letter.text).toContain(`through ${cycleEndLabel}`);
     expect(previews[2]?.letter.text).toContain("Monday, December 7, 2026");
-    expect(previews.map((preview) => preview.letter.subject)).toEqual([
-      "The selection window is open",
-      "A last invitation, before the window closes",
-      "This week on UpSycle",
-    ]);
+    expect(previews[0]?.letter.subject).toBe("The selection window is open");
+    expect(previews[1]?.letter.subject).toMatch(/^A last invitation: the selection window closes /);
+    expect(previews[1]?.letter.text).toContain("Pacific Time");
+    expect(previews[2]?.letter.subject).toBe("This week on UpSycle");
     expect(previews[0]?.letter.text).toContain("$34.99");
     expect(previews[0]?.letter.text).toContain("$9.99");
     expect(previews[0]?.letter.text).toContain("does not roll over");

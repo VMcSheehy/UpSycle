@@ -59,10 +59,10 @@ export default async function AdminHomepagePage() {
     <div>
       <h1 className="mb-6 font-serif text-3xl text-[#FFEBE4]">Homepage</h1>
       <p className="mb-8 max-w-xl text-sm text-[#ECB7A9]">
-        Every plan includes one highlight week this month, and it does not roll over. Top Artist
+        Every plan includes one highlight week this month, and it does not roll over. Masterwork
         weeks are the homepage list below: one week each, up to {TOP_ARTIST_HOME_SLOTS} a week. A
         claimed week replaces that artist&apos;s automatic week, so they are not listed twice.
-        Featured Artist weeks are subcategory highlights. Artist weeks are category highlights. Paid
+        Exhibition weeks are subcategory highlights. Atelier weeks are category highlights. Paid
         weekly and four-week spots are extra. The homepage shows {PAID_HOME_ADDON_SLOTS} of those
         paid spots, and never the same artist as the included list. An override replaces the
         automatic list for that week.
@@ -79,7 +79,7 @@ export default async function AdminHomepagePage() {
               <div className="mb-2 text-[#C78A6E]">Week {index + 1}{custom.length ? " · override" : ""}</div>
               <div>
                 {shown.map((id) => `${names.get(id) ?? id}${claimedIds.has(id) ? " (claimed)" : ""}`).join(", ") ||
-                  "No Top Artists this week"}
+                  "No Masterwork artists this week"}
               </div>
               <form action="/api/admin/homepage" method="post" className="mt-3 flex flex-wrap gap-2">
                 <input type="hidden" name="kind" value="TOP_ARTIST_WEEK" />
@@ -114,7 +114,7 @@ export default async function AdminHomepagePage() {
       <div className="mb-10 border border-[#C78A6E] p-4 text-sm text-[#FFEBE4]">
         <div className="mb-3 text-[#C78A6E]">Included weeks and paid extras this month</div>
         {bookings.length === 0 ? (
-          <p>No reserved weeks yet. Top Artist homepage weeks above are the automatic included weeks.</p>
+          <p>No reserved weeks yet. Masterwork homepage weeks above are the automatic included weeks.</p>
         ) : (
           <ul className="space-y-2">
             {bookings.map((booking) => (
