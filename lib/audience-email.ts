@@ -80,9 +80,9 @@ function dollars(cents: number): string {
 function artistPlanSentences(): string[] {
   const [top, featured, artist] = SELLER_PLANS;
   return [
-    `Top Artist, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, the Top Artist badge, and first consideration for Artist of the Week and our newsletter.`,
-    `Featured Artist, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, placement on category pages, the Featured Artist badge and basic sales stats.`,
-    `Artist, ${dollars(artist.monthlyPriceCents)} a month: a standard shop page with up to 15 listings, and the option to buy highlight spots.`,
+    `Top Artist, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, the Top Artist badge, one homepage week every month, and first consideration for Artist of the Week and our newsletter.`,
+    `Featured Artist, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, one subcategory highlight week every month, the Featured Artist badge and basic sales stats.`,
+    `Artist, ${dollars(artist.monthlyPriceCents)} a month: a standard shop page with up to 15 listings, and one category highlight week every month.`,
     `Every plan begins with a ${TRIAL_DAYS}-day free trial, and you can change plans at any time. At launch there is no UpSycle commission on your sales. Buyers pay shipping and a buyer service fee on top of your price. Your payout is the full price of the work. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.`,
   ];
 }

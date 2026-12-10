@@ -16,4 +16,4 @@ export const SELLER_TIER_OPTIONS: {
 }));
 
 export const SELLER_TIER_VISIBILITY_COPY =
-  "Higher tiers get more visibility in search and featured placements.";
+  "Every plan includes one highlight week a month. Top Artist is on the homepage, Featured Artist on a subcategory, and Artist on a category. Paid weekly and four-week spots are extra. Higher tiers also rank higher in search.";

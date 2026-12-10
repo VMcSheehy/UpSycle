@@ -5,8 +5,10 @@
 // Annual prices are 10x the monthly price (two months included).
 // Gallery plans and Trade Pro are not in this catalog.
 //
-// Add-on checkout is not in this release. Lookup keys are shaped so a later
-// add-on can bill a different price for each tier.
+// Highlight prices are in lib/placement-terms.ts. A later tier-priced add-on
+// can still use upsycle_addon_<name>_t1, _t2, and _t3.
+
+import { placementSlotPriceCents } from "@/lib/placement-terms";
 
 export const TRIAL_DAYS = 7;
 
@@ -62,9 +64,10 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 3999,
     audience: "For established sellers, about $2,000+ a month in sales.",
     popular: false,
-    pickerSummary: "1 week on the homepage every month, best lottery odds, unlimited listings.",
+    pickerSummary: "1 homepage week every month, best lottery odds, unlimited listings.",
     highlights: [
-      "1 week on the homepage every month",
+      "1 homepage week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "Best weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Unlimited listings",
@@ -77,12 +80,12 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 30",
       photos: "Up to 15",
       lottery: "Best odds",
-      placement: "1 week on the homepage every month",
+      placement: "1 homepage week every month",
       search: "Highest",
       badge: "Top Artist",
       newsletter: "Monthly feature",
       analytics: "Full sales & traffic",
-      paidHighlights: "Optional",
+      paidHighlights: "Extra",
     },
   },
   {
@@ -92,9 +95,10 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 2499,
     audience: "For growing sellers ready to be discovered on category pages.",
     popular: true,
-    pickerSummary: "Most popular. Category featured spots and up to 50 listings.",
+    pickerSummary: "Most popular. One subcategory week every month and up to 50 listings.",
     highlights: [
-      "Featured on category pages",
+      "1 subcategory week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "Medium weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Up to 50 listings",
@@ -107,12 +111,12 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 20",
       photos: "Up to 10",
       lottery: "Medium odds",
-      placement: "Category pages",
+      placement: "1 subcategory week every month",
       search: "Above Tier 3",
       badge: "Featured Artist",
       newsletter: "Rotation",
       analytics: "Basic stats",
-      paidHighlights: "Optional",
+      paidHighlights: "Extra",
     },
   },
   {
@@ -122,26 +126,27 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 1499,
     audience: "For new or small sellers, about $0 to $500 a month.",
     popular: false,
-    pickerSummary: "A standard shop, a lottery entry, and the option to buy highlight spots.",
+    pickerSummary: "A standard shop, one category week every month, and a lottery entry.",
     highlights: [
+      "1 category week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "A standard shop page",
       "An entry in the weekly spotlight lottery",
       "Sold pieces stay visible for 7 days",
       "Up to 15 listings",
       "Up to 12 works on the artist page",
-      "Buy paid highlight spots anytime",
     ],
     comparison: {
       listings: "Up to 15",
       shopProducts: "Up to 12",
       photos: "Up to 5",
       lottery: "Standard entry",
-      placement: "—",
+      placement: "1 category week every month",
       search: "Standard",
       badge: "—",
       newsletter: "—",
       analytics: "—",
-      paidHighlights: "Available",
+      paidHighlights: "Extra",
     },
   },
 ];
@@ -311,6 +316,10 @@ export interface SellerFaqItem {
 /** Seller FAQ copy. Prices and the trial length are filled from this file. */
 export function sellerFaqItems(): SellerFaqItem[] {
   return [
+    {
+      question: "What highlight week is included?",
+      answer: `Every plan includes one highlight week each month, and it does not roll over. Top Artist includes a homepage week. Featured Artist includes a subcategory week. Artist includes a category week. Reserve it from your marketing page. Paid spots are extra: one week is ${formatTierPrice(placementSlotPriceCents("HOME"))} on the homepage, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY"))} on a subcategory, and ${formatTierPrice(placementSlotPriceCents("CATEGORY"))} on a category. All 4 weeks of a cycle are ${formatTierPrice(placementSlotPriceCents("HOME", "CYCLE"))}, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY", "CYCLE"))}, and ${formatTierPrice(placementSlotPriceCents("CATEGORY", "CYCLE"))}.`,
+    },
     {
       question: "Can I change plans later?",
       answer:

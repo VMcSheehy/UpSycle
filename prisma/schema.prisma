@@ -384,6 +384,7 @@ model SellerProfile {
   tierChanges    SellerTierChange[]
   lotteryWins   LotteryWinner[]
   slotPurchases FeaturedSlotPurchase[]
+  placementBookings PlacementBooking[]
   shipments     Shipment[]
   freightRequests ShippingQuoteRequest[]
   connectTransfers ConnectTransfer[]
@@ -462,6 +463,7 @@ model Category {
   products       Product[]
   lotteryWinners LotteryWinner[]
   slotPurchases  FeaturedSlotPurchase[]
+  placementBookings PlacementBooking[]
 
   @@map("categories")
 }
@@ -848,6 +850,14 @@ enum PlacementPeriodStatus {
   ARCHIVED // superseded by a newer ACTIVE period
 }
 
+// WEEK is one placement week. CYCLE is every week of the 28-day cycle.
+// INCLUDED is the one highlight week that comes with the seller's plan.
+enum PlacementTerm {
+  WEEK
+  CYCLE
+  INCLUDED
+}
+
 model PlacementPeriod {
   id       String                @id @default(uuid())
   startsAt DateTime // Sunday 00:00 this period goes/went live
@@ -885,10 +895,37 @@ model LotteryWinner {
   @@map("lottery_winners")
 }
 
-// One paid (or random-filled) slot for one page/category in one period.
-// `slotNumber` is a dense 1..SLOT_COUNT draw position within
+// One paid purchase or included-week claim. A CYCLE row covers four
+// consecutive weeks starting at startsAt. An INCLUDED row is the single
+// week that comes with the plan for monthKey, and it does not roll over.
+model PlacementBooking {
+  id              String            @id @default(uuid())
+  sellerProfileId String
+  pageType        PlacementPageType
+  categoryId      String?
+  term            PlacementTerm
+  startsAt        DateTime
+  weekCount       Int
+  priceCents      Int
+  stripePaymentId String?           @unique
+  monthKey        String?
+  weekIndex       Int?
+  createdAt       DateTime          @default(now())
+
+  sellerProfile SellerProfile          @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  category      Category?              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  slots         FeaturedSlotPurchase[]
+
+  @@index([sellerProfileId, monthKey])
+  @@index([pageType, categoryId, startsAt])
+  @@map("placement_bookings")
+}
+
+// One paid (or random-filled, or included) slot for one page/category in one
+// period. `slotNumber` is a dense 1..SLOT_COUNT draw position within
 // (period, pageType, categoryId) — see lib/placement.ts for the slot-count
-// constant and purchase/fill logic.
+// constant and purchase/fill logic. A four-week purchase keeps the price on
+// the first week and writes the later weeks at $0, linked by bookingId.
 model FeaturedSlotPurchase {
   id                String            @id @default(uuid())
   periodId          String
@@ -900,14 +937,18 @@ model FeaturedSlotPurchase {
   isRandomFill      Boolean           @default(false) // true = system auto-filled an unsold slot at Sunday finalize, not a real purchase
   featuredProductId String? // cascade-assigned product when isRandomFill and the seller holds other placements this period; null = use their #1 marketingPriority product
   stripePaymentId   String?           @unique // null when isRandomFill; unique so a retried webhook cannot insert two slots for one charge
+  term              PlacementTerm     @default(WEEK)
+  bookingId         String?
   purchasedAt       DateTime          @default(now())
 
-  period        PlacementPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  sellerProfile SellerProfile   @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
-  category      Category?       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  period        PlacementPeriod   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  sellerProfile SellerProfile     @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  category      Category?         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  booking       PlacementBooking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@unique([periodId, pageType, categoryId, slotNumber])
   @@index([periodId, pageType, categoryId])
+  @@index([bookingId])
   @@map("featured_slot_purchases")
 }
 

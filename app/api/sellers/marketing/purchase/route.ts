@@ -13,30 +13,32 @@ import type { PlacementPageType } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
-import { PAID_SLOT_COUNT, placementSlotPriceCents } from "@/lib/placement";
+import { placementSlotPriceCents } from "@/lib/placement";
+import { loadCapacityHolds } from "@/lib/placement-booking";
+import { addonCycleConfig } from "@/lib/addon-cycle";
+import {
+  bookingCoversWeek,
+  fourWeekWindow,
+  isPaidPlacementTerm,
+  placementLookupKey,
+  reserveDecision,
+  weekKey,
+  type PaidPlacementTerm,
+} from "@/lib/placement-terms";
+import { PAID_SLOT_COUNT } from "@/lib/placement";
 import { getStripeClient } from "@/lib/stripe";
 import { randomIntegrationSuffix } from "@/lib/seller-billing";
 import { getSiteUrl } from "@/lib/site-url";
-import { formatDate } from "@/lib/format";
+import { monthKeyFromDate } from "@/lib/top-artist-rotation";
 
 interface PurchaseBody {
   periodId?: string;
   pageType?: string;
   categoryId?: string | null;
+  term?: string;
 }
 
 const VALID_PAGE_TYPES: PlacementPageType[] = ["HOME", "CATEGORY", "SUBCATEGORY"];
-
-function pageTypeName(pageType: PlacementPageType): string {
-  switch (pageType) {
-    case "HOME":
-      return "Home Page";
-    case "CATEGORY":
-      return "Category Page";
-    case "SUBCATEGORY":
-      return "Sub-Category Page";
-  }
-}
 
 export async function POST(request: NextRequest) {
   const auth = await resolveSellerAuth();
@@ -55,9 +57,13 @@ export async function POST(request: NextRequest) {
   const { periodId } = body;
   const pageType = body.pageType as PlacementPageType | undefined;
   const categoryId = body.categoryId ?? null;
+  const term = body.term as PaidPlacementTerm | undefined;
 
   if (!periodId || !pageType || !VALID_PAGE_TYPES.includes(pageType)) {
     return NextResponse.json({ error: "Missing or invalid periodId/pageType." }, { status: 400 });
+  }
+  if (!isPaidPlacementTerm(term)) {
+    return NextResponse.json({ error: "Choose a one-week or four-week spot." }, { status: 400 });
   }
   if ((pageType === "CATEGORY" || pageType === "SUBCATEGORY") && !categoryId) {
     return NextResponse.json({ error: "categoryId is required for that page type." }, { status: 400 });
@@ -102,15 +108,35 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Already featured here this week (free win or prior purchase) — one
-  // placement per (period, pageType, categoryId) per seller.
-  const [existingWin, existingPurchase] = await Promise.all([
+  const weeklyKey = weekKey(period.startsAt);
+  const cycleWindow = fourWeekWindow(period.startsAt, addonCycleConfig());
+  const weekStarts = term === "WEEK" ? [weeklyKey] : cycleWindow.weekStarts;
+  if (term === "CYCLE" && !cycleWindow.open) {
+    return NextResponse.json(
+      { error: cycleWindow.reason ?? "Four-week spots are not open for this week." },
+      { status: 409 },
+    );
+  }
+
+  // One placement per page for each covered week. The webhook checks again.
+  const [existingWin, existingPurchase, holds, includedHome] = await Promise.all([
     prisma.lotteryWinner.findFirst({
       where: { periodId, pageType, categoryId, sellerProfileId },
     }),
     prisma.featuredSlotPurchase.findFirst({
       where: { periodId, pageType, categoryId, sellerProfileId },
     }),
+    loadCapacityHolds(pageType, categoryId, weekStarts),
+    pageType === "HOME"
+      ? prisma.placementBooking.findFirst({
+          where: {
+            sellerProfileId,
+            term: "INCLUDED",
+            pageType: "HOME",
+            monthKey: monthKeyFromDate(period.startsAt),
+          },
+        })
+      : Promise.resolve(null),
   ]);
   if (existingWin || existingPurchase) {
     return NextResponse.json(
@@ -118,38 +144,56 @@ export async function POST(request: NextRequest) {
       { status: 409 },
     );
   }
-
-  // Lowest unclaimed slot number 1..PAID_SLOT_COUNT. This is only a
-  // best-effort pick to show the seller a slot number / confirm availability
-  // before sending them to Stripe — see app/api/webhooks/stripe/route.ts for
-  // why the final slot number is re-resolved at payment-confirmation time
-  // rather than trusted from here (two sellers could race for the same
-  // number between session creation and webhook delivery).
-  const takenSlots = await prisma.featuredSlotPurchase.findMany({
-    where: { periodId, pageType, categoryId },
-    select: { slotNumber: true },
-  });
-  const takenSet = new Set(takenSlots.map((s) => s.slotNumber));
-  let slotNumber: number | null = null;
-  for (let n = 1; n <= PAID_SLOT_COUNT; n++) {
-    if (!takenSet.has(n)) {
-      slotNumber = n;
-      break;
-    }
+  if (
+    includedHome &&
+    includedHome.startsAt &&
+    bookingCoversWeek(includedHome.startsAt, includedHome.weekCount, period.startsAt)
+  ) {
+    return NextResponse.json(
+      { error: "Your included homepage week is already that week. Buy a paid spot on a different week." },
+      { status: 409 },
+    );
   }
-  if (slotNumber === null) {
-    return NextResponse.json({ error: "All slots are sold for this period." }, { status: 409 });
+  const decision = reserveDecision({
+    capacity: PAID_SLOT_COUNT,
+    holds,
+    sellerId: sellerProfileId,
+    weekStarts,
+  });
+  if (decision === "already") {
+    return NextResponse.json({ error: "You're already featured here for one of those weeks." }, { status: 409 });
+  }
+  if (decision === "full") {
+    return NextResponse.json({ error: "Those weeks do not have an open spot." }, { status: 409 });
   }
 
   const stripe = getStripeClient();
-  const priceCents = placementSlotPriceCents(pageType);
+  const priceCents = placementSlotPriceCents(pageType, term);
+  const lookupKey = placementLookupKey(pageType, term);
+  let priceId: string;
+  try {
+    const prices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
+    const price = prices.data[0];
+    if (!price || price.unit_amount !== priceCents) {
+      throw new Error(`No Stripe price for ${lookupKey} at ${priceCents} cents.`);
+    }
+    priceId = price.id;
+  } catch (err) {
+    console.error("Placement price lookup failed", err);
+    return NextResponse.json(
+      { error: "That placement price is not available yet. Ask us to run the Stripe setup script in test mode." },
+      { status: 503 },
+    );
+  }
+
   const metadata = {
     kind: "placement_slot",
     periodId,
     pageType,
     categoryId: categoryId ?? "",
-    slotNumber: String(slotNumber),
     sellerProfileId,
+    term,
+    lookupKey,
   };
 
   let siteUrl: string;
@@ -168,18 +212,7 @@ export async function POST(request: NextRequest) {
       mode: "payment",
       integration_identifier: `upsycle_placement_${randomIntegrationSuffix()}`,
       customer_email: email,
-      line_items: [
-        {
-          price_data: {
-            currency: "usd",
-            unit_amount: priceCents,
-            product_data: {
-              name: `${pageTypeName(pageType)} Featured Slot — Week of ${formatDate(period.startsAt)}`,
-            },
-          },
-          quantity: 1,
-        },
-      ],
+      line_items: [{ price: priceId, quantity: 1 }],
       metadata,
       payment_intent_data: { metadata },
       success_url: `${siteUrl}/sell/marketing`,

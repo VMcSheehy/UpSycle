@@ -2,7 +2,7 @@
 // placement system (Prompts/product_layout.md). Single source of truth so the
 // Lambda draw job, the seller purchase flow, the admin override UI, and the
 // three page templates can't drift from each other on slot counts/pricing.
-import type { PlacementPageType, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { publicSellerWhere, sellerListingsArePublic } from "@/lib/public-catalog";
 
@@ -15,18 +15,16 @@ export const LOTTERY_WINNER_COUNT = 10;
 // at Sunday finalize (product_layout.md).
 export const PAID_SLOT_COUNT = 20;
 
-// Prompts/product_layout.md's p# pricing (the single paid tier chosen for V1
-// — Promotional_Mechanics.md's separate higher-priced "Banner Slot" tier is
-// deliberately deferred to the backlog, not built here).
-export const PAID_SLOT_PRICE_CENTS: Record<PlacementPageType, number> = {
-  HOME: 999,
-  SUBCATEGORY: 799,
-  CATEGORY: 599,
-};
-
-export function placementSlotPriceCents(pageType: PlacementPageType): number {
-  return PAID_SLOT_PRICE_CENTS[pageType];
-}
+// Weekly and four-week prices, savings, and Stripe lookup keys live in
+// lib/placement-terms.ts so tests can read them without opening Prisma.
+export {
+  CYCLE_WEEK_COUNT,
+  PAID_SLOT_CYCLE_PRICE_CENTS,
+  PAID_SLOT_PRICE_CENTS,
+  placementCycleSavingsCents,
+  placementLookupKey,
+  placementSlotPriceCents,
+} from "@/lib/placement-terms";
 
 /** The single period currently live on the site, if the draw/finalize jobs have ever run. */
 export async function getActivePlacementPeriod() {
