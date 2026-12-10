@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
+import { PACKAGE_PRESETS, type ParcelCarrier } from "@/lib/shipping";
 import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
-import ProductForm, { type CategoryOption } from "@/components/seller/ProductForm";
+import ProductForm, { type CategoryOption, type ShippingDefaults } from "@/components/seller/ProductForm";
 
 export const metadata: Metadata = {
   title: "Add a Product — UpSycle Market",
@@ -55,6 +56,53 @@ export default async function NewProductPage() {
     parentName: c.parent?.name ?? "Other",
   }));
 
+  const [profile, presets] = await Promise.all([
+    prisma.sellerShippingProfile.findUnique({ where: { sellerProfileId: auth.seller.sellerProfileId } }),
+    prisma.sellerPackagePreset.findMany({
+      where: { sellerProfileId: auth.seller.sellerProfileId },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  const savedPresets = presets.map((preset) => ({
+    id: preset.id,
+    name: preset.name,
+    lengthIn: preset.lengthTenths / 10,
+    widthIn: preset.widthTenths / 10,
+    heightIn: preset.heightTenths / 10,
+    weightOz: preset.weightTenths / 10,
+  }));
+  const builtin = PACKAGE_PRESETS.find((preset) => preset.id === profile?.defaultPresetId);
+  const savedDefault = savedPresets.find((preset) => preset.id === profile?.defaultPresetId);
+  const shippingDefaults: ShippingDefaults | undefined = profile
+    ? {
+        handlingDays: profile.handlingDays,
+        carriers: profile.carriers.filter((carrier): carrier is ParcelCarrier => carrier !== "DHL"),
+        serviceLevel: profile.serviceLevel === "EXPEDITED" ? "expedited" : "ground",
+        insuranceRequired: profile.insuranceRequired,
+        signatureRequired: profile.signatureRequired,
+        packagePreset: profile.defaultPresetId,
+        parcelLengthIn: builtin?.parcel.lengthIn ?? savedDefault?.lengthIn ?? null,
+        parcelWidthIn: builtin?.parcel.widthIn ?? savedDefault?.widthIn ?? null,
+        parcelHeightIn: builtin?.parcel.heightIn ?? savedDefault?.heightIn ?? null,
+        parcelWeightOz: builtin?.parcel.weightOz ?? savedDefault?.weightOz ?? null,
+        savedPresets,
+      }
+    : savedPresets.length > 0
+      ? {
+          handlingDays: 3,
+          carriers: ["USPS", "UPS", "FEDEX"],
+          serviceLevel: "ground",
+          insuranceRequired: false,
+          signatureRequired: false,
+          packagePreset: null,
+          parcelLengthIn: null,
+          parcelWidthIn: null,
+          parcelHeightIn: null,
+          parcelWeightOz: null,
+          savedPresets,
+        }
+      : undefined;
+
   return (
     <div>
       <div className="mb-10 text-center">
@@ -67,7 +115,11 @@ export default async function NewProductPage() {
           15, 10, or 5.
         </p>
       </div>
-      <ProductForm categories={categories} maxPhotos={auth.ok ? maxListingPhotos(auth.seller.tier) : undefined} />
+      <ProductForm
+        categories={categories}
+        maxPhotos={auth.ok ? maxListingPhotos(auth.seller.tier) : undefined}
+        shippingDefaults={shippingDefaults}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { logError, logWarning } from "@/lib/log";
 import { aggregateOrderStatus } from "@/lib/order-status";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
+import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
 import { carrierFromProvider, decideTrackingUpdate, estimatedDeliveryLabel, verifyTrackingSignature } from "@/lib/tracking";
 import { trackingWebhookSecret } from "@/lib/tracking-provider";
 
@@ -173,6 +174,10 @@ export async function POST(request: NextRequest) {
     }
     for (const notice of outcome.emails) {
       await sendOrderEmail(notice);
+    }
+    const deliveredOrders = [...new Set(outcome.emails.filter((notice) => notice.kind === "delivered").map((notice) => notice.orderId))];
+    for (const orderId of deliveredOrders) {
+      await sendConnectTransfersForOrder(orderId);
     }
     return NextResponse.json({ received: true });
   } catch (err) {

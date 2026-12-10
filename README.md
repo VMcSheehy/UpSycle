@@ -92,17 +92,19 @@ Admins can also open `/admin/emails`.
 
 The buyer pays shipping and any shipping insurance to UpSycle. That money stays with UpSycle. UpSycle buys the EasyPost label, and the seller prints it without paying postage. A seller payout is the item price only. `SHIPPING_MARKUP` defaults to 0 and is kept by the platform. EasyPost is the default carrier account, behind the same provider used for tracking, so Shippo can be added later without rewriting checkout.
 
-On each listing the seller picks a package preset (jewelry, photograph, framed art, glass, woodworking) or types length, width, height, and weight. They can change the numbers after picking a preset. A flat shipping rate stays on the listing for when live rates are off. "Oversized / needs freight quote" removes the item from checkout and shows a request form. That request is saved and emailed to the seller.
+On each listing the seller picks a package preset or a saved package, or types length, width, height, and weight. They choose allowed carriers (USPS, UPS, or FedEx), ground or expedited service, whether insurance is required, whether a signature is required, and handling time in business days. The buyer always pays the carrier rate. There is no flat rate and no seller-paid shipping. A shop can save a default shipping profile that pre-fills new listings.
+
+White-glove delivery skips live rates. The buyer requests a quote, the seller or an admin enters the amount, and the buyer pays it before the work ships. Parcel labels are bought through UpSycle. A white-glove shipment needs a carrier and tracking number before it can be marked shipped. Payouts release only after the carrier confirms delivery.
 
 The seller saves a ship-from address once under shop settings. Buyers do not see the street.
 
-At checkout, after the address is chosen, the app asks EasyPost for rates, one shipment per seller. The cheapest rate is selected. Ground and express are labeled. Shipping insurance is offered at EasyPost's published cost ($0.50 per $100, minimum $0.50) and is on by default when the seller's items in that shipment are at least `INSURANCE_THRESHOLD_CENTS` (default $500).
+At checkout, after the address is chosen, the app asks EasyPost for rates, one shipment per piece, limited to the listing's carriers and service level. The buyer sees the exact rate for each piece. Shipping insurance uses EasyPost's published cost ($0.50 per $100, minimum $0.50). When the seller requires insurance, the declared value is the price and the buyer cannot turn it off.
 
 `SHIPPING_MARKUP` is `0`, a percent such as `10%`, or a flat amount in cents such as `150` for $1.50. It is added to the rate the buyer sees. Each shipment stores the label cost, the buyer charge, and the margin.
 
 On the seller's sales page, **Buy & print label** purchases the rate the buyer chose and opens the PDF. The tracking number is saved and the buyer gets the shipped email.
 
-A test EasyPost key (`EZTEST...` or the test key from the EasyPost dashboard) uses the same API. No key means calculated rates are hidden and checkout charges the listing's flat rate. The tracking webhook is unchanged: `https://<your-site>/api/webhooks/tracking` with `EASYPOST_WEBHOOK_SECRET`.
+A test EasyPost key (`EZTEST...` or the test key from the EasyPost dashboard) uses the same API. No key means checkout cannot price a parcel, because the buyer must see a real carrier rate. The tracking webhook is unchanged: `https://<your-site>/api/webhooks/tracking` with `EASYPOST_WEBHOOK_SECRET`.
 
 Set these in `.env` and on the running app. Do not commit them.
 

@@ -1,3 +1,4 @@
+import { attachOrderShipments } from "@/lib/order-shipments";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { sendOrderEmail } from "@/lib/order-email";
@@ -43,6 +44,7 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
     where: { id: result.orderId },
     data: { cardLast4: "4242" },
   });
+  await attachOrderShipments(result.orderId, pending.shipmentsJson);
 
   const order = await prisma.order.findUnique({
     where: { id: result.orderId },

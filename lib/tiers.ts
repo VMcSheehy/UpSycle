@@ -324,5 +324,20 @@ export function sellerFaqItems(): SellerFaqItem[] {
       question: "When am I charged?",
       answer: `After the ${TRIAL_DAYS}-day trial, then monthly or annually, whichever you chose. ${ANNUAL_PRICING.summary} You can switch later, and the change is prorated.`,
     },
+    {
+      question: "Who pays for shipping?",
+      answer:
+        "The buyer always pays shipping. Checkout shows a real carrier rate for the package on the listing. There is no seller-paid or free-shipping option. If you want shipping to feel included, raise the price of the work.",
+    },
+    {
+      question: "What do I set on each listing?",
+      answer:
+        "Package size and weight, or a saved package preset, the carriers you allow (USPS, UPS, or FedEx), ground or expedited service, whether insurance is required, whether a signature is required, and handling time in business days. Insurance, when required, uses the price of the work as the declared value. Shop settings can store a default profile that pre-fills a new listing.",
+    },
+    {
+      question: "How do labels and white-glove delivery work?",
+      answer:
+        "UpSycle buys the label through EasyPost so the order has tracking. You cannot ship a parcel on your own. For a large or fragile work, mark white-glove delivery. That listing skips live rates. The buyer requests a quote, you or an admin enter the amount, and the buyer pays it before the work ships. An outside shipper still needs a carrier and tracking number before the order can be marked shipped. Your payout is released only after the carrier confirms delivery.",
+    },
   ];
 }

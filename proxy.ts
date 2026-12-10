@@ -21,6 +21,7 @@ const PROTECTED_PREFIXES = [
   "/admin",
   "/sell/products",
   "/sell/sales",
+  "/sell/quotes",
   "/cart",
   "/checkout",
 ];

@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
 import ShipFromForm from "@/components/seller/ShipFromForm";
+import ShippingProfileForm, { type ShippingProfileValue } from "@/components/seller/ShippingProfileForm";
+import type { ParcelCarrier } from "@/lib/shipping";
 import ShopStoryEditor from "@/components/seller/ShopStoryEditor";
 import BillingBanner, { currentPlanSummary } from "@/components/seller/BillingBanner";
 import { findSellerBillingRecord } from "@/lib/stripe-subscription-sync";
@@ -42,7 +44,7 @@ export default async function SellerProfilePage() {
     );
   }
 
-  const [sellerProfile, billing] = await Promise.all([
+  const [sellerProfile, billing, presets] = await Promise.all([
     prisma.sellerProfile.findUniqueOrThrow({
       where: { id: auth.seller.sellerProfileId },
       select: {
@@ -54,10 +56,32 @@ export default async function SellerProfilePage() {
         shipFromCity: true,
         shipFromState: true,
         shipFromPostalCode: true,
+        shippingProfile: true,
       },
     }),
     findSellerBillingRecord({ sellerProfileId: auth.seller.sellerProfileId }),
+    prisma.sellerPackagePreset.findMany({
+      where: { sellerProfileId: auth.seller.sellerProfileId },
+      orderBy: { name: "asc" },
+    }),
   ]);
+  const profile = sellerProfile.shippingProfile;
+  const shippingDefaults: ShippingProfileValue = {
+    handlingDays: profile?.handlingDays ?? 3,
+    carriers: (profile?.carriers ?? ["USPS", "UPS", "FEDEX"]).filter((carrier): carrier is ParcelCarrier => carrier !== "DHL"),
+    serviceLevel: profile?.serviceLevel === "EXPEDITED" ? "expedited" : "ground",
+    insuranceRequired: profile?.insuranceRequired ?? false,
+    signatureRequired: profile?.signatureRequired ?? false,
+    defaultPresetId: profile?.defaultPresetId ?? null,
+    presets: presets.map((preset) => ({
+      id: preset.id,
+      name: preset.name,
+      lengthIn: preset.lengthTenths / 10,
+      widthIn: preset.widthTenths / 10,
+      heightIn: preset.heightTenths / 10,
+      weightOz: preset.weightTenths / 10,
+    })),
+  };
 
   return (
     <div>
@@ -80,6 +104,10 @@ export default async function SellerProfilePage() {
 
       <div className="mt-8">
         <ShipFromForm initial={sellerProfile} />
+      </div>
+
+      <div className="mt-8">
+        <ShippingProfileForm initial={shippingDefaults} />
       </div>
 
       <div className="mt-8">

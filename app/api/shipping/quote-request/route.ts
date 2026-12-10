@@ -1,11 +1,14 @@
-// A buyer asks the seller for a freight quote. The request is stored even
-// when email is not configured.
+// A buyer asks for a white-glove delivery quote. The request is stored on the
+// listing even when email is not configured. The seller or an admin enters
+// the amount, and the buyer pays it at checkout before the work ships.
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 
+import { getCurrentUser } from "@/lib/current-user";
 import { sendTextEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
+import { isQuoteOnlyShipping } from "@/lib/shipping";
 
 interface QuoteRequestBody {
   productId?: string;
@@ -25,8 +28,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const buyerName = body.buyerName?.trim() ?? "";
-  const buyerEmail = body.buyerEmail?.trim() ?? "";
+  const user = await getCurrentUser();
+  const buyerName = body.buyerName?.trim() || [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+  const buyerEmail = (body.buyerEmail?.trim() || user?.email || "").toLowerCase();
   const postalCode = body.postalCode?.trim() ?? "";
   const message = body.message?.trim() || null;
   if (!buyerName || !EMAIL_RE.test(buyerEmail) || !/^\d{5}(-\d{4})?$/.test(postalCode)) {
@@ -37,11 +41,11 @@ export async function POST(request: NextRequest) {
     where: { id: body.productId },
     include: { sellerProfile: { include: { user: { select: { email: true } } } } },
   });
-  if (!product || !product.needsFreightQuote) {
-    return NextResponse.json({ error: "That listing does not take freight quotes." }, { status: 404 });
+  if (!product || !isQuoteOnlyShipping(product)) {
+    return NextResponse.json({ error: "That listing does not take delivery quotes." }, { status: 404 });
   }
 
-  await prisma.shippingQuoteRequest.create({
+  const quote = await prisma.shippingQuoteRequest.create({
     data: {
       productId: product.id,
       sellerProfileId: product.sellerProfileId,
@@ -49,14 +53,16 @@ export async function POST(request: NextRequest) {
       buyerEmail,
       postalCode,
       message,
+      buyerId: user?.id ?? null,
+      status: "REQUESTED",
     },
   });
 
   await sendTextEmail({
     to: product.sellerProfile.user.email,
-    subject: `Shipping quote requested for ${product.title}`,
-    text: `${buyerName} (${buyerEmail}) asked for a freight quote on "${product.title}" to ZIP ${postalCode}.${message ? ` Message: ${message}` : ""}`,
+    subject: `White-glove delivery quote requested for ${product.title}`,
+    text: `${buyerName} (${buyerEmail}) asked for a white-glove delivery quote on "${product.title}" to ZIP ${postalCode}.${message ? ` Message: ${message}` : ""} Enter the amount in your shop so the buyer can pay it before the work ships.`,
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, id: quote.id });
 }

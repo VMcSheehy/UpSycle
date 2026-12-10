@@ -47,7 +47,7 @@ export default function FaqPage() {
                 <p className={answerClass}>
                   Browse the market, open a listing, and add it to your cart. Checkout asks you to
                   sign in. You pay the price on the listing, a buyer service fee on that item
-                  subtotal, and the seller&apos;s shipping. The terms say prices are in US dollars, and
+                  subtotal, and the carrier shipping rate. The terms say prices are in US dollars, and
                   sales tax is added when it is required. Payments are processed by Stripe. The terms
                   list Visa, Mastercard, American Express, and Discover.
                 </p>
@@ -69,12 +69,17 @@ export default function FaqPage() {
             </div>
             <div className="flex flex-col gap-7">
               <div>
-                <h2 className={questionClass}>Who sets the shipping rate?</h2>
+                <h2 className={questionClass}>Who pays for shipping?</h2>
                 <p className={answerClass}>
-                  Sellers set their own shipping rates. The rate is shown on each listing and again
-                  at checkout. The buyer is responsible for shipping charges. Any delivery date is
-                  an estimate. If a delivery is delayed, the shipping policy says we will tell you
-                  and give a revised date.
+                  The buyer pays shipping. Each listing shows handling time and an estimated carrier
+                  rate. Checkout shows the exact rate for that piece. The seller chooses the package,
+                  the allowed carriers, and ground or expedited service. There is no seller-paid or
+                  free-shipping price. A large or fragile work can be marked white-glove: you request
+                  a quote, the seller or UpSycle enters the amount, and you pay it before the work
+                  ships. UpSycle buys parcel labels so every parcel has tracking. A white-glove
+                  shipment uses an outside carrier and still needs a tracking number. Any delivery
+                  date is an estimate. If a delivery is delayed, the shipping policy says we will
+                  tell you and give a revised date.
                 </p>
               </div>
               <div>

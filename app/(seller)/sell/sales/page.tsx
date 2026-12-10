@@ -28,7 +28,7 @@ interface OrderItemWithProduct {
   trackingUrl: string | null;
   shipment: { mode: string; easypostShipmentId: string | null; easypostRateId: string | null; labelUrl: string | null } | null;
   createdAt: Date;
-  product: { title: string; photos: { url: string }[] };
+  product: { title: string; whiteGlove: boolean; photos: { url: string }[] };
 }
 
 function toSaleItemView(item: OrderItemWithProduct): SaleItemView {
@@ -53,6 +53,7 @@ function toSaleItemView(item: OrderItemWithProduct): SaleItemView {
         !item.shipment.labelUrl,
     ),
     labelUrl: item.shipment?.labelUrl ?? null,
+    whiteGlove: item.shipment?.mode === "white_glove" || item.product.whiteGlove,
     orderedAt: item.createdAt.toISOString(),
   };
 }
@@ -83,6 +84,7 @@ export default async function SellerSalesPage() {
     product: {
       select: {
         title: true,
+        whiteGlove: true,
         photos: { orderBy: { position: "asc" as const }, take: 1, select: { url: true } },
       },
     },
@@ -122,7 +124,11 @@ export default async function SellerSalesPage() {
           Your <em>Sales</em>
         </h1>
         <p className="max-w-xl text-[0.95rem] font-light leading-loose text-[var(--muted2)]">
-          Track incoming orders, mark items shipped or delivered, and cancel a line that has not shipped yet. A cancel refunds that line.
+          Track incoming orders and buy the UpSycle label for each parcel. White-glove quotes are on the{" "}
+          <a href="/sell/quotes" className="underline">
+            delivery quotes
+          </a>{" "}
+          page. A cancel refunds that line.
         </p>
       </div>
 

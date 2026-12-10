@@ -11,6 +11,9 @@ import {
   SellerApprovalStatus,
   SellerSubscriptionStatus,
   SellerTier,
+  ShippingCarrier,
+  ShippingQuoteStatus,
+  ShippingServiceLevel,
   SignupPath,
   TierChangeReason,
 } from "@prisma/client";
@@ -464,6 +467,31 @@ async function main() {
     });
   }
 
+  const priyaId = sellerIds.get("priya-nair");
+  if (priyaId) {
+    const ringBox = await prisma.sellerPackagePreset.create({
+      data: {
+        sellerProfileId: priyaId,
+        name: "Ring box",
+        lengthTenths: 40,
+        widthTenths: 40,
+        heightTenths: 20,
+        weightTenths: 40,
+      },
+    });
+    await prisma.sellerShippingProfile.create({
+      data: {
+        sellerProfileId: priyaId,
+        handlingDays: 2,
+        carriers: [ShippingCarrier.USPS, ShippingCarrier.UPS],
+        serviceLevel: ShippingServiceLevel.GROUND,
+        insuranceRequired: false,
+        signatureRequired: false,
+        defaultPresetId: ringBox.id,
+      },
+    });
+  }
+
   const productsBySeller = new Map<string, { id: string; inventory: number }[]>();
   for (const listing of listings) {
     const artist = ARTISTS[listing.artistIndex];
@@ -485,7 +513,29 @@ async function main() {
         createdAt: listing.sold ? new Date(now.getTime() - 20 * 24 * 60 * 60 * 1000) : now,
         marketingPriority: nextPriority,
         proofOfHandcraftedUrl: "/demo/proof.svg",
-        packagePreset: listing.form,
+        packagePreset: listing.title === "River Hoops" ? "jewelry-medium" : listing.form,
+        ...(listing.title === "River Hoops"
+          ? {
+              parcelLengthTenths: 80,
+              parcelWidthTenths: 60,
+              parcelHeightTenths: 30,
+              parcelWeightTenths: 120,
+              allowedCarriers: [ShippingCarrier.USPS, ShippingCarrier.UPS],
+              serviceLevel: ShippingServiceLevel.GROUND,
+              insuranceRequired: true,
+              signatureRequired: false,
+              handlingDays: 3,
+              whiteGlove: false,
+            }
+          : {}),
+        ...(listing.title === "Red Mesa"
+          ? {
+              whiteGlove: true,
+              needsFreightQuote: true,
+              handlingDays: 10,
+              serviceLevel: ShippingServiceLevel.GROUND,
+            }
+          : {}),
         photos: { create: [{ url: `/demo/works/${slugify(listing.title)}.svg`, position: 0 }] },
       },
     });
@@ -572,7 +622,7 @@ async function main() {
   }
 
   const collector = DEMO_PERSONAS.collector;
-  await prisma.user.create({
+  const collectorUser = await prisma.user.create({
     data: {
       cognitoSub: collector.cognitoSub,
       email: collector.email,
@@ -592,6 +642,25 @@ async function main() {
       },
     },
   });
+
+  const redMesa = await prisma.product.findFirst({ where: { title: "Red Mesa" } });
+  if (redMesa) {
+    await prisma.shippingQuoteRequest.create({
+      data: {
+        productId: redMesa.id,
+        sellerProfileId: redMesa.sellerProfileId,
+        buyerName: `${collector.firstName} ${collector.lastName}`,
+        buyerEmail: collector.email,
+        buyerId: collectorUser.id,
+        postalCode: "92028",
+        message: "Please quote white-glove delivery for this painting.",
+        status: ShippingQuoteStatus.QUOTED,
+        quotedAmountCents: 18_000,
+        quotedAt: now,
+        sellerNote: "Crated delivery to Fallbrook.",
+      },
+    });
+  }
 
   const gallery = DEMO_PERSONAS.gallery;
   await prisma.user.create({
