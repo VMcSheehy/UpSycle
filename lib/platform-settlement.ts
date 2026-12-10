@@ -2,15 +2,21 @@
 //
 // The buyer pays UpSycle. UpSycle buys the EasyPost label (and any shipping
 // insurance) and the seller prints that prepaid label. Seller plans are a
-// flat monthly subscription. None of them deduct a percent of a sale, so the
-// seller's payout is the full item price. Shipping, insurance, freight, the
-// shipping markup, and the buyer service fee stay with the platform. They
-// are never transferred to a seller's Stripe Connect account.
+// flat monthly subscription. Regular artist and gallery sales deduct nothing,
+// so the seller's payout is the full item price. A trade order is different:
+// UpSycle keeps TRADE_COMMISSION_PERCENT of the trade price by transferring
+// that much less. The commission is not an application_fee_amount. Checkout
+// is one platform charge, then a separate Connect transfer per seller, and
+// application_fee_amount does not apply to that pattern.
+//
+// Shipping, insurance, freight, the shipping markup, the buyer service fee,
+// and any concierge fee stay with the platform. They are never transferred
+// to a seller's Stripe Connect account.
 //
 // Checkout still charges the platform account. After the charge succeeds, a
-// Connect transfer in Stripe test mode sends connectTransferCents — the full
-// item price — to each seller. Card processing fees are not deducted from
-// that transfer. UpSycle pays them out of the buyer service fee it keeps.
+// Connect transfer in Stripe test mode sends connectTransferCents — the
+// seller's net — to each seller. Card processing fees are not deducted from
+// that transfer.
 
 /** Current seller plans deduct nothing from a sale. */
 export const PLAN_SALE_DEDUCTION_CENTS = 0;
@@ -20,6 +26,8 @@ export interface SettlementLine {
   quantity: number;
   /** Shipping plus insurance allocated to this line. Stays with UpSycle. */
   platformHeldCents: number;
+  /** Trade commission already computed for this line. Stays with UpSycle. */
+  commissionCents?: number;
 }
 
 export interface ChargeSettlement {
@@ -33,7 +41,7 @@ export interface ChargeSettlement {
 }
 
 export function connectTransfersBySeller(
-  lines: Array<{ sellerProfileId: string; unitPriceCents: number; quantity: number }>,
+  lines: Array<{ sellerProfileId: string; unitPriceCents: number; quantity: number; commissionCents?: number }>,
 ): Array<{ sellerProfileId: string; amountCents: number }> {
   const grouped = new Map<string, Array<{ unitPriceCents: number; quantity: number }>>();
   for (const line of lines) {
@@ -67,26 +75,34 @@ export function connectTransferDecision(input: {
 }
 
 export function sellerPayoutCents(
-  lines: Array<{ unitPriceCents: number; quantity: number }>,
+  lines: Array<{ unitPriceCents: number; quantity: number; commissionCents?: number }>,
   planDeductionCents = PLAN_SALE_DEDUCTION_CENTS,
 ): number {
-  const items = lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+  const items = lines.reduce(
+    (sum, line) => sum + line.unitPriceCents * line.quantity - Math.max(0, line.commissionCents ?? 0),
+    0,
+  );
   return Math.max(0, items - Math.max(0, planDeductionCents));
 }
 
 export function settleCharge(input: {
   lines: SettlementLine[];
-  /** Buyer service fee. Stays with UpSycle. Zero until that charge exists. */
+  /** Buyer service fee. Stays with UpSycle. Zero on a trade order. */
   buyerServiceFeeCents?: number;
+  /** Concierge project fee. Paid by the buyer and kept by UpSycle. */
+  conciergeFeeCents?: number;
   planDeductionCents?: number;
 }): ChargeSettlement {
   const itemCents = input.lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+  const commissionCents = input.lines.reduce((sum, line) => sum + Math.max(0, line.commissionCents ?? 0), 0);
   const sellerPayout = sellerPayoutCents(input.lines, input.planDeductionCents);
   const platformShippingAndInsuranceCents = input.lines.reduce(
     (sum, line) => sum + Math.max(0, line.platformHeldCents),
     0,
   );
-  const platformFeeCents = Math.max(0, input.buyerServiceFeeCents ?? 0);
+  const buyerFeeCents = Math.max(0, input.buyerServiceFeeCents ?? 0);
+  const conciergeFeeCents = Math.max(0, input.conciergeFeeCents ?? 0);
+  const platformFeeCents = buyerFeeCents + conciergeFeeCents + commissionCents;
   const platformTotalCents = platformShippingAndInsuranceCents + platformFeeCents;
   return {
     sellerPayoutCents: sellerPayout,
@@ -94,7 +110,7 @@ export function settleCharge(input: {
     platformShippingAndInsuranceCents,
     platformFeeCents,
     platformTotalCents,
-    buyerTotalCents: itemCents + platformTotalCents,
+    buyerTotalCents: itemCents + platformShippingAndInsuranceCents + buyerFeeCents + conciergeFeeCents,
   };
 }
 

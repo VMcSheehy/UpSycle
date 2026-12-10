@@ -23,6 +23,8 @@ import {
   type ParcelInput,
 } from "@/lib/shipping";
 import { getTrackingProvider } from "@/lib/tracking-provider";
+import { tradeCheckoutExempt } from "@/lib/trade-program";
+import { priceTradeLine } from "@/lib/trade-pricing";
 
 interface RatesBody {
   items?: Array<{ productId?: string; quantity?: number; fulfillmentMethod?: string }>;
@@ -74,11 +76,28 @@ export async function POST(request: NextRequest) {
     groups.set(product.sellerProfileId, group);
   }
 
+  const tradeProfile = await prisma.tradeProfile.findUnique({
+    where: { userId: user.id },
+    select: { approvalStatus: true },
+  });
+  const tradeOrder = tradeCheckoutExempt(tradeProfile);
+
   const sellers = [];
   for (const [sellerProfileId, group] of groups) {
     const first = byId.get(group[0]!.productId)!;
     const sellerName = sellerDisplayName(first.sellerProfile);
-    const merchandiseCents = group.reduce((sum, item) => sum + (byId.get(item.productId)?.priceCents ?? 0) * item.quantity, 0);
+    const merchandiseCents = group.reduce((sum, item) => {
+      const product = byId.get(item.productId);
+      if (!product) return sum;
+      const priced = priceTradeLine({
+        listUnitPriceCents: product.priceCents,
+        quantity: item.quantity,
+        tradeOrder,
+        tradeDiscountEnabled: product.tradeDiscountEnabled,
+        tradeDiscountPercent: product.tradeDiscountPercent,
+      });
+      return sum + priced.tradeTotalCents;
+    }, 0);
     const flatCents = group.reduce((sum, item) => sum + (byId.get(item.productId)?.shippingCostCents ?? 0), 0);
     if (group.some((item) => byId.get(item.productId)?.needsFreightQuote)) {
       sellers.push({ sellerProfileId, sellerName, mode: "freight" as const, merchandiseCents, flatCents });

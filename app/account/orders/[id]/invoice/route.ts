@@ -69,6 +69,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     shippingCents,
     insuranceCents,
     buyerServiceFeeCents: order.buyerServiceFeeCents,
+    conciergeFeeCents: order.conciergeFeeCents,
     taxCents: order.taxCents,
     cardLast4: order.cardLast4,
     totalCents: order.totalAmountCents,

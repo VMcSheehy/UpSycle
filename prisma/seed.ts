@@ -1319,6 +1319,8 @@ async function seedBuyerOrders(products: Awaited<ReturnType<typeof seedProducts>
             sellerProfileId: p.sellerProfileId,
             quantity: 1,
             unitPriceCents: p.priceCents,
+            listUnitPriceCents: p.priceCents,
+            commissionCents: 0,
             shippingCostCents: p.shippingCostCents,
             shippingStatus: itemStatuses[idx],
           })),

@@ -3,6 +3,8 @@
 // authoritative check), same pattern as lib/validation/sellerSignup.ts.
 
 import { presetById } from "@/lib/shipping";
+import { TRADE_DISCOUNT_DEFAULT_PERCENT, TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
+import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
 
 export const MIN_PRODUCT_PHOTOS = 5;
 /** Highest listing photo cap (Top Artist). Lower tiers use maxListingPhotos. */
@@ -18,6 +20,8 @@ export interface ProductInput {
   title: string;
   description: string;
   priceCents: number;
+  tradeDiscountEnabled?: boolean;
+  tradeDiscountPercent?: number;
   shippingCostCents: number;
   offersLocalPickup?: boolean;
   dimensions?: string;
@@ -110,6 +114,21 @@ export function validateProductInput(
 
   if (!isNonNegativeInt(input.priceCents) || input.priceCents <= 0) {
     errors.push("Price must be a positive amount.");
+  }
+
+  if (input.tradeDiscountEnabled !== undefined && typeof input.tradeDiscountEnabled !== "boolean") {
+    errors.push("Trade pricing must be on or off.");
+  }
+  const tradePercent = input.tradeDiscountPercent ?? TRADE_DISCOUNT_DEFAULT_PERCENT;
+  if (input.tradeDiscountPercent !== undefined && !isValidTradeDiscountPercent(input.tradeDiscountPercent)) {
+    errors.push(
+      `Trade discount must be a whole number from ${TRADE_DISCOUNT_MIN_PERCENT} to ${TRADE_DISCOUNT_MAX_PERCENT}.`,
+    );
+  }
+  if (input.tradeDiscountPercent === undefined && !isValidTradeDiscountPercent(tradePercent)) {
+    errors.push(
+      `Trade discount must be a whole number from ${TRADE_DISCOUNT_MIN_PERCENT} to ${TRADE_DISCOUNT_MAX_PERCENT}.`,
+    );
   }
 
   if (!isNonNegativeInt(input.shippingCostCents)) {

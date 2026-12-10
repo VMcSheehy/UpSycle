@@ -20,7 +20,10 @@ interface OrderItemWithProduct {
   id: string;
   quantity: number;
   unitPriceCents: number;
+  listUnitPriceCents: number;
+  commissionCents: number;
   shippingCostCents: number;
+  order: { tradeOrder: boolean; conciergeFeeCents: number };
   refundedAmountCents: number;
   shippingStatus: ShippingStatus;
   fulfillmentMethod: FulfillmentMethod;
@@ -38,6 +41,10 @@ function toSaleItemView(item: OrderItemWithProduct): SaleItemView {
     thumbnailUrl: item.product.photos[0]?.url ?? null,
     quantity: item.quantity,
     unitPriceCents: item.unitPriceCents,
+    listUnitPriceCents: item.listUnitPriceCents,
+    commissionCents: item.commissionCents,
+    tradeOrder: item.order.tradeOrder,
+    conciergeFeeCents: item.order.conciergeFeeCents,
     shippingCostCents: item.shippingCostCents,
     refundedAmountCents: item.refundedAmountCents,
     shippingStatus: item.shippingStatus,
@@ -79,6 +86,7 @@ export default async function SellerSalesPage() {
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
   const productInclude = {
+    order: { select: { tradeOrder: true, conciergeFeeCents: true } },
     shipment: true,
     product: {
       select: {
@@ -104,12 +112,15 @@ export default async function SellerSalesPage() {
     // item was never actually "sold" even though the row exists this month.
     prisma.orderItem.findMany({
       where: { sellerProfileId, createdAt: { gte: startOfMonth }, shippingStatus: { not: "CANCELLED" } },
-      select: { unitPriceCents: true, quantity: true },
+      select: { unitPriceCents: true, quantity: true, commissionCents: true },
     }),
   ]);
 
   const soldCountThisMonth = monthItems.reduce((sum, i) => sum + i.quantity, 0);
-  const revenueCentsThisMonth = monthItems.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
+  const revenueCentsThisMonth = monthItems.reduce(
+    (sum, i) => sum + i.unitPriceCents * i.quantity - i.commissionCents,
+    0,
+  );
 
   const pendingItems = pending.map(toSaleItemView);
   const historyItems = history.map(toSaleItemView);
@@ -143,7 +154,7 @@ export default async function SellerSalesPage() {
           <div className="grad-text font-serif text-[2rem] font-semibold">
             {formatPriceCents(revenueCentsThisMonth)}
           </div>
-          <div className="text-[0.78rem] font-light text-[var(--muted2)]">unit price × quantity</div>
+          <div className="text-[0.78rem] font-light text-[var(--muted2)]">your net after commission</div>
         </div>
       </div>
 

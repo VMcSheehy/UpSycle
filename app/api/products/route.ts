@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
 import { inchesToTenths, ouncesToGrams } from "@/lib/shipping";
+import { TRADE_DISCOUNT_DEFAULT_PERCENT } from "@/lib/trade-program";
 import { maxListingPhotos, type ProductInput, validateProductInput } from "@/lib/validation/product";
 
 export async function POST(request: NextRequest) {
@@ -83,6 +84,8 @@ export async function POST(request: NextRequest) {
           title: input.title.trim(),
           description: input.description.trim(),
           priceCents: input.priceCents,
+          tradeDiscountEnabled: input.tradeDiscountEnabled ?? true,
+          tradeDiscountPercent: input.tradeDiscountPercent ?? TRADE_DISCOUNT_DEFAULT_PERCENT,
           shippingCostCents: input.shippingCostCents,
           offersLocalPickup: input.offersLocalPickup ?? false,
           needsFreightQuote: input.needsFreightQuote ?? false,

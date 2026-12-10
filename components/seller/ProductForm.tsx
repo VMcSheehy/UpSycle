@@ -8,6 +8,12 @@ import { uploadViaPresignedPost } from "@/lib/browser-upload";
 import { centsToDollarsInput, dollarsToCents } from "@/lib/format";
 import { PACKAGE_PRESETS } from "@/lib/shipping";
 import {
+  TRADE_COMMISSION_PERCENT,
+  TRADE_DISCOUNT_DEFAULT_PERCENT,
+  TRADE_DISCOUNT_MAX_PERCENT,
+  TRADE_DISCOUNT_MIN_PERCENT,
+} from "@/lib/trade-program";
+import {
   MAX_PRODUCT_PHOTOS,
   MIN_PRODUCT_PHOTOS,
   type ProductInput,
@@ -25,6 +31,8 @@ export interface ExistingProduct {
   title: string;
   description: string;
   priceCents: number;
+  tradeDiscountEnabled?: boolean;
+  tradeDiscountPercent?: number;
   shippingCostCents: number;
   offersLocalPickup: boolean;
   dimensions: string | null;
@@ -98,6 +106,10 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
   const [description, setDescription] = useState(product?.description ?? "");
   const [priceDollars, setPriceDollars] = useState(
     product ? centsToDollarsInput(product.priceCents) : "",
+  );
+  const [tradeDiscountEnabled, setTradeDiscountEnabled] = useState(product?.tradeDiscountEnabled ?? true);
+  const [tradeDiscountPercent, setTradeDiscountPercent] = useState(
+    String(product?.tradeDiscountPercent ?? TRADE_DISCOUNT_DEFAULT_PERCENT),
   );
   const [shippingDollars, setShippingDollars] = useState(
     product ? centsToDollarsInput(product.shippingCostCents) : "",
@@ -222,6 +234,8 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
       title: title.trim(),
       description: description.trim(),
       priceCents: dollarsToCents(priceDollars || "0"),
+      tradeDiscountEnabled,
+      tradeDiscountPercent: Number.parseInt(tradeDiscountPercent || "0", 10),
       shippingCostCents: dollarsToCents(shippingDollars || "0"),
       offersLocalPickup,
       needsFreightQuote,
@@ -380,6 +394,35 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
               placeholder="8.00"
             />
           </div>
+        </div>
+        <div className="mt-6 border border-[#C78A6E] bg-[#000000] p-4">
+          <label className="flex items-center gap-3 text-[0.85rem] text-[#FFEBE4]">
+            <input
+              type="checkbox"
+              checked={tradeDiscountEnabled}
+              onChange={(event) => setTradeDiscountEnabled(event.target.checked)}
+            />
+            Offer trade pricing on this listing
+          </label>
+          <label className="mt-4 block text-[0.65rem] font-medium tracking-[0.13em] uppercase text-[#D9A188]" htmlFor="tradeDiscountPercent">
+            Trade discount (%)
+          </label>
+          <input
+            id="tradeDiscountPercent"
+            type="number"
+            min={TRADE_DISCOUNT_MIN_PERCENT}
+            max={TRADE_DISCOUNT_MAX_PERCENT}
+            step={1}
+            disabled={!tradeDiscountEnabled}
+            className={`${inputClass} mt-2 max-w-[8rem] disabled:opacity-40`}
+            value={tradeDiscountPercent}
+            onChange={(event) => setTradeDiscountPercent(event.target.value)}
+          />
+          <p className="mt-2 text-[0.72rem] font-light text-[#ECB7A9]">
+            Approved trade accounts see {TRADE_DISCOUNT_MIN_PERCENT}–{TRADE_DISCOUNT_MAX_PERCENT}% off.
+            The default is {TRADE_DISCOUNT_DEFAULT_PERCENT}%. Turn this off to charge the list price.
+            On a trade order, UpSycle keeps {TRADE_COMMISSION_PERCENT}% of the trade price from your payout.
+          </p>
         </div>
         <p className="mt-2 text-[0.72rem] font-light text-[var(--muted2)]">
           Buyers pay this flat rate only when live carrier rates are unavailable.

@@ -15,6 +15,8 @@ import { prisma } from "@/lib/prisma";
 import { reorderProductPriority } from "@/lib/product-priority";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
 import { inchesToTenths, ouncesToGrams, presetById } from "@/lib/shipping";
+import { TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
+import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
 import {
   MIN_PRODUCT_PHOTOS,
   maxListingPhotos,
@@ -60,6 +62,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (body.description !== undefined && !body.description.trim()) errors.push("Description cannot be blank.");
   if (body.priceCents !== undefined && (!Number.isInteger(body.priceCents) || body.priceCents <= 0)) {
     errors.push("Price must be a positive amount.");
+  }
+  if (body.tradeDiscountEnabled !== undefined && typeof body.tradeDiscountEnabled !== "boolean") {
+    errors.push("Trade pricing must be on or off.");
+  }
+  if (body.tradeDiscountPercent !== undefined && !isValidTradeDiscountPercent(body.tradeDiscountPercent)) {
+    errors.push(
+      `Trade discount must be a whole number from ${TRADE_DISCOUNT_MIN_PERCENT} to ${TRADE_DISCOUNT_MAX_PERCENT}.`,
+    );
   }
   if (
     body.shippingCostCents !== undefined &&
@@ -151,6 +161,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           ...(body.title !== undefined && { title: body.title.trim() }),
           ...(body.description !== undefined && { description: body.description.trim() }),
           ...(body.priceCents !== undefined && { priceCents: body.priceCents }),
+          ...(body.tradeDiscountEnabled !== undefined && { tradeDiscountEnabled: body.tradeDiscountEnabled }),
+          ...(body.tradeDiscountPercent !== undefined && { tradeDiscountPercent: body.tradeDiscountPercent }),
           ...(body.shippingCostCents !== undefined && { shippingCostCents: body.shippingCostCents }),
           ...(body.offersLocalPickup !== undefined && { offersLocalPickup: body.offersLocalPickup }),
           ...(body.needsFreightQuote !== undefined && { needsFreightQuote: body.needsFreightQuote }),

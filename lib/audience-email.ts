@@ -11,7 +11,9 @@ import {
   galleryPriceCents,
 } from "@/lib/gallery-plans";
 import {
+  CONCIERGE_FEE_PERCENT,
   FOUNDING_TRADE_PRO_MONTHS,
+  TRADE_COMMISSION_PERCENT,
   TRADE_DISCOUNT_DEFAULT_PERCENT,
   TRADE_DISCOUNT_MAX_PERCENT,
   TRADE_DISCOUNT_MIN_PERCENT,
@@ -83,7 +85,7 @@ function artistPlanSentences(): string[] {
     `Top Artist, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, the Top Artist badge, and first consideration for Artist of the Week and our newsletter.`,
     `Featured Artist, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, placement on category pages, the Featured Artist badge and basic sales stats.`,
     `Artist, ${dollars(artist.monthlyPriceCents)} a month: a standard shop page with up to 15 listings, and the option to buy highlight spots.`,
-    `Every plan begins with a ${TRIAL_DAYS}-day free trial, and you can change plans at any time. At launch there is no UpSycle commission on your sales. Buyers pay shipping and a buyer service fee on top of your price. Your payout is the full price of the work. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.`,
+    `Every plan begins with a ${TRIAL_DAYS}-day free trial, and you can change plans at any time. Regular sales have no UpSycle commission. Buyers pay shipping and a buyer service fee on top of your price. Your payout is the full price of the work. On a trade order, UpSycle keeps ${TRADE_COMMISSION_PERCENT}% of the trade price from your payout. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.`,
   ];
 }
 
@@ -97,7 +99,7 @@ function galleryPlanSentences(): string[] {
       }
       return `${plan.name}, ${plan.summary}: ${monthly} a month, or ${annual} a year.`;
     }),
-    "Every gallery artist receives Featured Artist visibility. You can upgrade any artist to Top Artist for $12 a month. UpSycle takes no commission from the gallery on sales. Your payout is the full price of the work. Buyers pay shipping and a buyer service fee on top of the price. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.",
+    `Every gallery artist receives Featured Artist visibility. You can upgrade any artist to Top Artist for $12 a month. Regular sales have no commission. Your payout is the full price of the work. On a trade order, UpSycle keeps ${TRADE_COMMISSION_PERCENT}% of the trade price from the gallery payout. Buyers pay shipping and a buyer service fee on top of the price. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.`,
     `Our first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for the next ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. Annual billing is 10 times the monthly price, which includes two months. The founding offer applies to the plan, not to add-ons.`,
   ];
 }
@@ -268,9 +270,9 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       paragraphs: [
         `Hi ${first},`,
         "Welcome to UpSycle Market. We are a curated marketplace for original work by independent fine artists, in jewelry, painting, photography, glass and woodworking, built so designers can source art without chasing the artist, the framer, the shipper and the installer separately.",
-        "Original, juried work. Every artist is reviewed by hand. No mass-produced goods and no prints on demand. One trusted source. One account, one invoice and a named art concierge for your projects. Made for specifying. Exact sizes, mediums and lead times, so a piece fits the wall you are designing for.",
-        `Free to join. There is no fee to hold a trade account. Trade pricing. Artists opt in to trade pricing, typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off, set by each artist between ${TRADE_DISCOUNT_MIN_PERCENT}% and ${TRADE_DISCOUNT_MAX_PERCENT}%. Trade prices are visible when you are signed in. No buyer service fee on trade orders. Trade Pro, ${pro} a year, adds priority proposals, memo and net-30 terms for approved firms. It is waived once your firm has spent ${waiver}. Founding designers receive Trade Pro free for the first ${FOUNDING_TRADE_PRO_MONTHS} months. Shipping is always paid by the buyer. White-glove delivery and installation are quoted at cost and shown before you commit.`,
-        "Trade verification. Upload your resale certificate and share your firm website or portfolio. We aim to review within 1 business day. Approval. Your trade prices unlock when you sign in. Meet your concierge. A named art advisor responds to your project brief with curated proposals from our artists. Source with ease. Hold pieces while your client decides, keep project boards, and receive one invoice.",
+        "Original, juried work. Every artist is reviewed by hand. No mass-produced goods and no prints on demand. One trusted source and a named art concierge for your projects. Made for specifying. Exact sizes, mediums and lead times, so a piece fits the wall you are designing for.",
+        `Free to join. There is no fee to hold a trade account. Trade pricing. Each artist sets a trade discount per listing, typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off, between ${TRADE_DISCOUNT_MIN_PERCENT}% and ${TRADE_DISCOUNT_MAX_PERCENT}%, and can turn it off. Trade prices are visible when you are signed in and approved. No buyer service fee on trade orders. UpSycle keeps ${TRADE_COMMISSION_PERCENT}% of the trade price from the seller payout. Hospitality and commercial concierge projects add ${CONCIERGE_FEE_PERCENT}% for project services, paid by you. Trade Pro, ${pro} a year, adds priority proposals and memo for approved firms. It is waived once your firm has spent ${waiver}. Founding designers receive Trade Pro free for the first ${FOUNDING_TRADE_PRO_MONTHS} months. Shipping is always paid by the buyer. Payment is by card through Stripe Checkout, up front. Net terms are not offered. Payment terms are still under research.`,
+        "Trade verification. Upload your resale certificate and share your firm website or portfolio. We aim to review within 1 business day. Approval. Your trade prices unlock when you sign in. Meet your concierge. A named art advisor responds to your project brief with curated proposals from our artists.",
         ...launchParagraphs,
       ],
       footer: `You are receiving this because you applied at upsyclemarket.com and accepted our Terms & Conditions and Trade Terms (version ${version}) and Privacy Policy. support@upsyclemarket.com`,

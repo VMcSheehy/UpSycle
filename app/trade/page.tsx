@@ -3,7 +3,9 @@ import Link from "next/link";
 
 import { formatTierPrice } from "@/lib/tiers";
 import {
+  CONCIERGE_FEE_PERCENT,
   FOUNDING_TRADE_PRO_MONTHS,
+  TRADE_COMMISSION_PERCENT,
   TRADE_DISCOUNT_DEFAULT_PERCENT,
   TRADE_DISCOUNT_MAX_PERCENT,
   TRADE_DISCOUNT_MIN_PERCENT,
@@ -23,16 +25,30 @@ export default function TradePage() {
         <p className="text-[0.65rem] uppercase tracking-[0.2em] text-[#C78A6E]">UpSycle Trade</p>
         <h1 className="sec-title">For interior designers</h1>
         <p className="mb-8 text-[0.95rem] font-light leading-loose text-[#ECB7A9]">
-          A trade account is free. Artists set trade pricing, typically {TRADE_DISCOUNT_DEFAULT_PERCENT}% off,
-          between {TRADE_DISCOUNT_MIN_PERCENT}% and {TRADE_DISCOUNT_MAX_PERCENT}%. Trade orders carry no buyer service fee.
-          Shipping is paid by the buyer.
+          A trade account is free. Each artist or gallery sets a trade discount per listing, from{" "}
+          {TRADE_DISCOUNT_MIN_PERCENT}% to {TRADE_DISCOUNT_MAX_PERCENT}%, and the default is{" "}
+          {TRADE_DISCOUNT_DEFAULT_PERCENT}%. It can be turned off on a listing. Signed-in, approved trade
+          accounts see the trade price. Trade orders carry no buyer service fee. UpSycle keeps{" "}
+          {TRADE_COMMISSION_PERCENT}% of the trade price from the seller&apos;s payout. Regular artist and
+          gallery sales stay at 0% commission. You always pay shipping.
         </p>
         <div className="border border-[#C78A6E] bg-[#000000] p-8">
+          <h2 className="font-serif text-3xl text-[#FFEBE4]">Concierge projects</h2>
+          <p className="mt-3 text-[0.95rem] font-light leading-relaxed text-[#ECB7A9]">
+            For hospitality and commercial work, an admin can open a concierge project on your approved
+            account. Attach a cart or checkout to an open project and the order adds concierge project
+            services at {CONCIERGE_FEE_PERCENT}% of the trade price, before shipping. You pay that fee, and
+            UpSycle keeps all of it.
+          </p>
+        </div>
+        <div className="mt-6 border border-[#C78A6E] bg-[#000000] p-8">
           <h2 className="font-serif text-3xl text-[#FFEBE4]">Trade Pro</h2>
           <p className="mt-3 text-[0.95rem] font-light leading-relaxed text-[#ECB7A9]">
-            {formatTierPrice(TRADE_PRO_ANNUAL_CENTS)} a year adds priority proposals, memo, and net-30 terms for approved firms.
+            {formatTierPrice(TRADE_PRO_ANNUAL_CENTS)} a year adds priority proposals and memo for approved firms.
             It is waived once your firm has spent {formatTierPrice(TRADE_PRO_SPEND_WAIVER_CENTS)}.
             Founding designers receive Trade Pro free for the first {FOUNDING_TRADE_PRO_MONTHS} months.
+            Payment is by card or Stripe Checkout, before the order is placed. Net terms and invoicing are
+            not offered. Payment terms are still under research.
           </p>
         </div>
         <div className="mt-10">

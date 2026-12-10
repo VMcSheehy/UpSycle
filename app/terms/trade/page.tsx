@@ -17,7 +17,8 @@ export default function TradeTermsPage() {
         <p>
           Interior designers who join UpSycle Trade accept these trade terms together with the Terms
           &amp; Conditions and the Privacy Policy. Trade orders carry no buyer service fee once the
-          account is verified. Counsel will replace this text before launch.
+          account is verified. The buyer pays by card through Stripe Checkout before the order is
+          placed. Net terms are not offered. Counsel will replace this text before launch.
         </p>
       </section>
     </LegalPageLayout>

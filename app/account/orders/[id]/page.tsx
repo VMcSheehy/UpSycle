@@ -6,6 +6,8 @@ import { requireCurrentUser } from "@/lib/current-user";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatDate, formatPriceCents, sellerDisplayName } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { breakdownFromLines } from "@/lib/trade-pricing";
+import { TradeOrderBreakdown } from "@/components/trade/TradeOrderBreakdown";
 
 // Always reflects the buyer's live order/session state — no build-time prerender.
 export const dynamic = "force-dynamic";
@@ -42,6 +44,15 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
   if (!order || order.buyerId !== user.id) {
     notFound();
   }
+
+  const tradeBreakdown = order.tradeOrder
+    ? breakdownFromLines({
+        tradeOrder: true,
+        conciergeFeeCents: order.conciergeFeeCents,
+        buyerServiceFeeCents: order.buyerServiceFeeCents,
+        lines: order.items,
+      })
+    : null;
 
   const shipments = new Map<string, typeof order.items>();
   for (const item of order.items) {
@@ -203,16 +214,30 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         })}
       </div>
 
-      <dl className="mt-6 space-y-2 border border-[var(--border)] bg-[var(--charcoal)] p-6 text-[0.85rem]">
-        <div className="flex justify-between">
-          <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
-          <dd className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</dd>
+      {tradeBreakdown ? (
+        <div className="mt-6 border border-[#C78A6E] bg-[#000000] p-6">
+          <TradeOrderBreakdown
+            listPriceCents={tradeBreakdown.listPriceCents}
+            tradeDiscountCents={tradeBreakdown.tradeDiscountCents}
+            tradePriceCents={tradeBreakdown.tradePriceCents}
+            conciergeFeeCents={tradeBreakdown.conciergeFeeCents}
+            shippingCents={tradeBreakdown.shippingCents}
+            sellerNetCents={tradeBreakdown.sellerNetCents}
+            totalCents={order.totalAmountCents}
+          />
         </div>
-        <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">
-          <dt className="text-[var(--cream)]">Total</dt>
-          <dd className="grad-text">{formatPriceCents(order.totalAmountCents)}</dd>
-        </div>
-      </dl>
+      ) : (
+        <dl className="mt-6 space-y-2 border border-[var(--border)] bg-[var(--charcoal)] p-6 text-[0.85rem]">
+          <div className="flex justify-between">
+            <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
+            <dd className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</dd>
+          </div>
+          <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">
+            <dt className="text-[var(--cream)]">Total</dt>
+            <dd className="grad-text">{formatPriceCents(order.totalAmountCents)}</dd>
+          </div>
+        </dl>
+      )}
     </section>
   );
 }

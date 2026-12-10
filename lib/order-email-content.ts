@@ -1,3 +1,6 @@
+import type { OrderMoneyBreakdown } from "@/lib/trade-pricing";
+import { tradeReceiptSentences } from "@/lib/trade-pricing";
+
 export type OrderEmailKind = "placed" | "shipped" | "delivered" | "cancelled" | "exception";
 
 function money(cents: number): string {
@@ -21,6 +24,7 @@ export function orderEmailContent(input: {
   pieceNames?: string[];
   carrier?: string | null;
   estimatedDelivery?: string | null;
+  tradeBreakdown?: OrderMoneyBreakdown | null;
 }): { subject: string; text: string } {
   const shortId = input.orderId.slice(0, 8);
   const item = input.productTitle ? ` (${input.productTitle})` : "";
@@ -33,8 +37,9 @@ export function orderEmailContent(input: {
 
   switch (input.kind) {
     case "placed": {
-      const receipt =
-        input.buyerServiceFeeCents != null
+      const receipt = input.tradeBreakdown
+        ? ` ${tradeReceiptSentences(input.tradeBreakdown)} Total ${money(input.totalAmountCents ?? 0)}.`
+        : input.buyerServiceFeeCents != null
           ? ` Item subtotal ${money(input.itemSubtotalCents ?? 0)}. Buyer service fee ${money(input.buyerServiceFeeCents)}. Shipping and insurance ${money(input.shippingCents ?? 0)}. Total ${money(input.totalAmountCents ?? 0)}.`
           : "";
       return {

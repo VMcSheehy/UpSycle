@@ -498,7 +498,11 @@ model Product {
 
   title             String
   description       String
-  priceCents        Int // price of item, stored as integer cents
+  priceCents        Int // list price, stored as integer cents
+  // Approved trade accounts see this percent off the list price when it is on.
+  // Whole number from 10 to 25. Default 15. Turn it off to charge the list price.
+  tradeDiscountEnabled Boolean @default(true)
+  tradeDiscountPercent Int     @default(15)
   shippingCostCents Int
   offersLocalPickup Boolean @default(false) // seller opt-in; buyer's approximate location shown is the seller's default Address city/state, never a full street address
   dimensions        String? // free-form e.g. "10x8x4 in" — kept in sync with the parcel fields
@@ -634,6 +638,11 @@ model Order {
   // buyerFeeRefundedCents is set after Stripe accepts that part of the refund.
   buyerServiceFeeCents  Int @default(0)
   buyerFeeRefundedCents Int @default(0)
+  // Snapshots from checkout. Trade orders waive the buyer fee and pay the
+  // trade price. The concierge fee is charged to the buyer and kept by UpSycle.
+  tradeOrder         Boolean @default(false)
+  conciergeProjectId String?
+  conciergeFeeCents  Int     @default(0)
   // Receipt details. Tax is zero while Stripe Tax is not collecting.
   taxCents   Int     @default(0)
   cardLast4  String?
@@ -644,11 +653,14 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  buyer           User        @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Restrict)
-  shippingAddress Address?    @relation("ShippingAddress", fields: [shippingAddressId], references: [id], onDelete: Restrict)
-  items           OrderItem[]
-  shipments       Shipment[]
+  buyer            User              @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Restrict)
+  shippingAddress  Address?          @relation("ShippingAddress", fields: [shippingAddressId], references: [id], onDelete: Restrict)
+  conciergeProject ConciergeProject? @relation(fields: [conciergeProjectId], references: [id], onDelete: SetNull)
+  items            OrderItem[]
+  shipments        Shipment[]
   connectTransfers ConnectTransfer[]
+
+  @@index([conciergeProjectId])
 
   @@map("orders")
 }
@@ -670,6 +682,9 @@ model PendingCheckout {
   totalAmountCents    Int
   // Fee computed at checkout from the item subtotal. Included in totalAmountCents.
   buyerServiceFeeCents Int @default(0)
+  tradeOrder          Boolean @default(false)
+  conciergeProjectId  String?
+  conciergeFeeCents   Int     @default(0)
   linesJson           Json
   status              PendingCheckoutStatus @default(OPEN)
   stripePaymentId     String?               @unique
@@ -699,7 +714,10 @@ model OrderItem {
   sellerProfileId String
 
   quantity          Int @default(1)
-  unitPriceCents    Int // price at time of purchase (snapshot, independent of later Product edits)
+  unitPriceCents    Int // price the buyer paid per unit (trade price on a trade order)
+  listUnitPriceCents Int // list price per unit at purchase
+  // UpSycle keeps this from the seller payout on trade orders. Zero otherwise.
+  commissionCents   Int @default(0)
   shippingCostCents Int // 0 when fulfillmentMethod is PICKUP
 
   fulfillmentMethod FulfillmentMethod @default(SHIP)
@@ -1067,9 +1085,35 @@ model TradeProfile {
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conciergeProjects ConciergeProject[]
 
   @@map("trade_profiles")
+}
+
+enum ConciergeProjectStatus {
+  OPEN
+  CLOSED
+}
+
+// An admin opens one of these for an approved trade account. A designer can
+// attach a cart to an open hospitality or commercial project. The concierge
+// fee on those orders is paid by the buyer and kept by UpSycle.
+model ConciergeProject {
+  id             String                 @id @default(uuid())
+  tradeProfileId String
+  name           String
+  projectType    String
+  status         ConciergeProjectStatus @default(OPEN)
+  closedAt       DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  tradeProfile TradeProfile @relation(fields: [tradeProfileId], references: [id], onDelete: Restrict)
+  orders       Order[]
+
+  @@index([tradeProfileId])
+  @@map("concierge_projects")
 }
 
 model ConnectTransfer {

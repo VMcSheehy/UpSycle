@@ -35,6 +35,7 @@ import {
   snapshotFromSubscription,
 } from "@/lib/stripe-subscription-sync";
 import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
+import { breakdownFromLines } from "@/lib/trade-pricing";
 import { syncConnectAccount } from "@/lib/connect-account-sync";
 
 export async function POST(request: NextRequest) {
@@ -183,6 +184,9 @@ async function handleCartCheckout(
         shippingAddressId: pending.shippingAddressId,
         totalAmountCents: pending.totalAmountCents,
         buyerServiceFeeCents: pending.buyerServiceFeeCents,
+        tradeOrder: pending.tradeOrder,
+        conciergeProjectId: pending.conciergeProjectId,
+        conciergeFeeCents: pending.conciergeFeeCents,
         lines: parseStoredCartLines(pending.linesJson),
         status: pending.status,
         stripePaymentId: pending.stripePaymentId,
@@ -284,8 +288,18 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
         id: true,
         totalAmountCents: true,
         buyerServiceFeeCents: true,
+        tradeOrder: true,
+        conciergeFeeCents: true,
         buyer: { select: { email: true } },
-        items: { select: { unitPriceCents: true, quantity: true, shippingCostCents: true } },
+        items: {
+          select: {
+            unitPriceCents: true,
+            listUnitPriceCents: true,
+            quantity: true,
+            commissionCents: true,
+            shippingCostCents: true,
+          },
+        },
       },
     });
     if (!order?.buyer.email) return;
@@ -307,6 +321,14 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
       shippingCents: shipping,
       totalAmountCents: order.totalAmountCents,
       invoiceUrl,
+      tradeBreakdown: order.tradeOrder
+        ? breakdownFromLines({
+            tradeOrder: true,
+            conciergeFeeCents: order.conciergeFeeCents,
+            buyerServiceFeeCents: order.buyerServiceFeeCents,
+            lines: order.items,
+          })
+        : null,
     });
   } catch (err) {
     logError("order-email.placed", err, { orderId });

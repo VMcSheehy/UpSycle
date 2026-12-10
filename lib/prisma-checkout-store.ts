@@ -34,6 +34,9 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
                 shippingAddressId: input.shippingAddressId,
                 totalAmountCents: input.totalAmountCents,
                 buyerServiceFeeCents: input.buyerServiceFeeCents,
+                tradeOrder: input.tradeOrder === true,
+                conciergeProjectId: input.conciergeProjectId || null,
+                conciergeFeeCents: input.conciergeFeeCents ?? 0,
                 stripePaymentId: input.stripePaymentId,
                 items: {
                   create: input.lines.map((line) => ({
@@ -41,6 +44,8 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
                     sellerProfileId: line.sellerProfileId,
                     quantity: line.quantity,
                     unitPriceCents: line.unitPriceCents,
+                    listUnitPriceCents: line.listUnitPriceCents ?? line.unitPriceCents,
+                    commissionCents: line.commissionCents ?? 0,
                     shippingCostCents: line.shippingCostCents,
                     fulfillmentMethod: line.fulfillmentMethod,
                   })),

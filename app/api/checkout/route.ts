@@ -23,17 +23,17 @@
 // silently half-implementing it.
 //
 // Buyers are charged the item price, a banded buyer service fee on that
-// item subtotal, and the seller's shipping amount. The fee is computed here.
-// A fee sent by the browser is ignored. Trade orders will be exempt once
-// that program exists; checkout does not mark any order as trade today.
+// item subtotal, and shipping. The fee is computed here. A fee sent by the
+// browser is ignored. An approved trade account pays the trade price, pays
+// no buyer service fee, and may attach an open concierge project. That adds
+// a concierge line on the discounted subtotal, before shipping. The buyer
+// pays shipping. Payment is card or Stripe Checkout, up front.
 //
-// Shipping, insurance, and the buyer service fee stay with UpSycle. Checkout
-// does not set transfer_data or application_fee_amount. After payment, a
-// Stripe test-mode Connect transfer sends only the item price
-// (lib/platform-settlement.ts). Card processing fees stay with UpSycle and
-// are absorbed from the buyer service fee. SHIPPING_MARKUP, default 0, is
-// part of the shipping the platform keeps. A verified trade account pays no
-// buyer service fee.
+// Shipping, insurance, the buyer service fee, and the concierge fee stay
+// with UpSycle. Checkout does not set transfer_data or application_fee_amount.
+// After payment, a Stripe test-mode Connect transfer sends the seller's net
+// (lib/platform-settlement.ts). On a trade order that net is the trade price
+// minus the 10% commission. Regular sales transfer the full item price.
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
@@ -49,7 +49,9 @@ import { sellerDisplayName } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import { applyCheckoutShipping, parseShippingMarkup, stripeShippingLines } from "@/lib/shipping";
 import { buyerServiceFeeCents, BUYER_FEE_LABEL, itemSubtotalCents } from "@/lib/buyer-fee";
-import { tradeCheckoutExempt } from "@/lib/trade-program";
+import { isConciergeProjectType } from "@/lib/art-forms";
+import { CONCIERGE_FEE_LABEL, tradeCheckoutExempt } from "@/lib/trade-program";
+import { conciergeFeeOnSubtotal, priceTradeLine } from "@/lib/trade-pricing";
 import { orderTotalCents, type StoredCartLine } from "@/lib/stored-cart";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE, type CheckoutCartItem } from "@/lib/cart";
@@ -62,6 +64,7 @@ interface CheckoutBody {
   // Present only so a tampered client can be ignored. The fee is computed below.
   buyerServiceFeeCents?: number;
   guest?: { email?: string; firstName?: string; lastName?: string };
+  conciergeProjectId?: string;
   newAddress?: {
     line1?: string;
     line2?: string;
@@ -140,6 +143,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const tradeProfile = await prisma.tradeProfile.findUnique({
+    where: { userId: user.id },
+    select: { id: true, approvalStatus: true },
+  });
+  const tradeOrder = tradeCheckoutExempt(tradeProfile);
+
   const productIds = [...merged.keys()];
   const products = await prisma.product.findMany({
     where: { id: { in: productIds } },
@@ -195,10 +204,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const priced = priceTradeLine({
+      listUnitPriceCents: product.priceCents,
+      quantity,
+      tradeOrder,
+      tradeDiscountEnabled: product.tradeDiscountEnabled,
+      tradeDiscountPercent: product.tradeDiscountPercent,
+    });
     validatedLines.push({
       productId: product.id,
       quantity,
-      unitPriceCents: product.priceCents,
+      unitPriceCents: priced.unitPriceCents,
+      listUnitPriceCents: priced.listUnitPriceCents,
+      commissionCents: priced.commissionCents,
       shippingCostCents: 0,
       sellerProfileId: product.sellerProfileId,
       title: product.title,
@@ -293,20 +311,40 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const tradeProfile = await prisma.tradeProfile.findUnique({
-    where: { userId: user.id },
-    select: { approvalStatus: true },
-  });
-  const serviceFeeCents = buyerServiceFeeCents(itemSubtotalCents(validatedLines), {
-    tradeOrder: tradeCheckoutExempt(tradeProfile),
-  });
-  const totalAmountCents = orderTotalCents(validatedLines) + serviceFeeCents;
+  const goodsCents = itemSubtotalCents(validatedLines);
+  const serviceFeeCents = buyerServiceFeeCents(goodsCents, { tradeOrder });
+  let conciergeProjectId: string | null = null;
+  let conciergeFeeCents = 0;
+  const requestedProject = body.conciergeProjectId?.trim() ?? "";
+  if (requestedProject) {
+    if (!tradeOrder || !tradeProfile) {
+      return NextResponse.json(
+        { error: "Concierge projects are available to approved trade accounts." },
+        { status: 403 },
+      );
+    }
+    const project = await prisma.conciergeProject.findFirst({
+      where: { id: requestedProject, tradeProfileId: tradeProfile.id, status: "OPEN" },
+    });
+    if (!project || !isConciergeProjectType(project.projectType)) {
+      return NextResponse.json(
+        { error: "Choose an open hospitality or commercial concierge project." },
+        { status: 400 },
+      );
+    }
+    conciergeProjectId = project.id;
+    conciergeFeeCents = conciergeFeeOnSubtotal(goodsCents);
+  }
+  const totalAmountCents = orderTotalCents(validatedLines) + serviceFeeCents + conciergeFeeCents;
   const pending = await prisma.pendingCheckout.create({
     data: {
       buyerId: user.id,
       shippingAddressId: address?.id ?? null,
       totalAmountCents,
       buyerServiceFeeCents: serviceFeeCents,
+      tradeOrder,
+      conciergeProjectId,
+      conciergeFeeCents,
       linesJson: validatedLines as unknown as Prisma.InputJsonValue,
       shipmentsJson: priced.shipments as unknown as Prisma.InputJsonValue,
     },
@@ -347,6 +385,16 @@ export async function POST(request: NextRequest) {
         product_data: { name: line.title },
       },
       quantity: line.quantity,
+    });
+  }
+  if (conciergeFeeCents > 0) {
+    lineItems.push({
+      price_data: {
+        currency: "usd",
+        unit_amount: conciergeFeeCents,
+        product_data: { name: CONCIERGE_FEE_LABEL },
+      },
+      quantity: 1,
     });
   }
   for (const shippingLine of stripeShippingLines(priced.shipments)) {

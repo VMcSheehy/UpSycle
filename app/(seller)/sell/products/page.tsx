@@ -117,8 +117,13 @@ export default async function SellerProductsPage() {
 
                 <div className="min-w-[10rem] flex-1">
                   <div className="font-serif text-[1.05rem] text-[var(--cream)]">{product.title}</div>
-                  <div className="grad-text font-serif text-[0.95rem] font-semibold">
+                  <div className="font-serif text-[0.95rem] font-semibold text-[#C78A6E]">
                     {formatPriceCents(product.priceCents)}
+                  </div>
+                  <div className="text-[0.68rem] text-[#D9A188]">
+                    {product.tradeDiscountEnabled
+                      ? `Trade discount ${product.tradeDiscountPercent}%`
+                      : "Trade pricing off"}
                   </div>
                   <span
                     className={`mt-1 inline-block text-[0.6rem] font-semibold uppercase tracking-[0.1em] ${

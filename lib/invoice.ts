@@ -6,6 +6,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 
 import { formatPriceCents } from "@/lib/format";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
+import { CONCIERGE_FEE_LABEL } from "@/lib/trade-program";
 
 export const INVOICE_BRAND_COLORS = [
   "#C78A6E",
@@ -52,6 +53,7 @@ export interface Invoice {
   shippingCents: number;
   insuranceCents: number;
   buyerServiceFeeCents: number;
+  conciergeFeeCents?: number;
   taxCents: number;
   totalCents: number;
   cardLast4: string | null;
@@ -83,17 +85,24 @@ export function paymentMethodLabel(cardLast4: string | null): string {
 
 export function buildInvoice(input: Omit<Invoice, "totalCents"> & { totalCents?: number }): Invoice {
   const piecesCents = input.pieces.reduce((sum, piece) => sum + piece.priceCents, 0);
+  const conciergeFeeCents = input.conciergeFeeCents ?? 0;
   const computed =
     piecesCents +
     input.shippingCents +
     input.insuranceCents +
     input.buyerServiceFeeCents +
+    conciergeFeeCents +
     input.taxCents;
-  return { ...input, totalCents: input.totalCents ?? computed };
+  return { ...input, conciergeFeeCents, totalCents: input.totalCents ?? computed };
 }
 
 export function invoiceSummaryRows(invoice: Invoice): Array<[string, string]> {
+  const concierge =
+    (invoice.conciergeFeeCents ?? 0) > 0
+      ? ([[CONCIERGE_FEE_LABEL, formatPriceCents(invoice.conciergeFeeCents ?? 0)]] as Array<[string, string]>)
+      : [];
   return [
+    ...concierge,
     ["Shipping", formatPriceCents(invoice.shippingCents)],
     ["Insurance", formatPriceCents(invoice.insuranceCents)],
     ["Buyer service fee", formatPriceCents(invoice.buyerServiceFeeCents)],
@@ -110,6 +119,7 @@ export function invoiceBalances(invoice: Invoice): boolean {
       invoice.shippingCents +
       invoice.insuranceCents +
       invoice.buyerServiceFeeCents +
+      (invoice.conciergeFeeCents ?? 0) +
       invoice.taxCents ===
     invoice.totalCents
   );
