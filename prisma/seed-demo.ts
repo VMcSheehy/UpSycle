@@ -6,6 +6,8 @@ import { config as loadEnv } from "dotenv";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+  ApplicationKind,
+  ApplicationPipelineStatus,
   PrismaClient,
   Role,
   SellerApprovalStatus,
@@ -13,6 +15,8 @@ import {
   SellerTier,
   SignupPath,
   TierChangeReason,
+  VettingConfidence,
+  VettingVerdict,
 } from "@prisma/client";
 
 import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
@@ -368,6 +372,409 @@ async function seedCategories() {
       update: { name },
       create: { slug, name },
     });
+  }
+}
+
+async function seedApplicationQueue() {
+  const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  async function ensureArtist(input: {
+    cognitoSub: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    slug: string;
+    form: string;
+    story: string;
+    city: string;
+    state: string;
+    status: SellerApprovalStatus;
+    websiteUrl: string;
+    instagramUrl: string;
+    portfolioUrl?: string;
+  }) {
+    const existing = await prisma.sellerProfile.findUnique({ where: { slug: input.slug } });
+    if (existing) return existing;
+    const user = await prisma.user.create({
+      data: {
+        cognitoSub: input.cognitoSub,
+        email: input.email,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        signupPath: SignupPath.ARTIST,
+        roles: { create: { role: Role.SELLER } },
+        sellerProfile: {
+          create: {
+            slug: input.slug,
+            story: input.story,
+            approvalStatus: input.status,
+            requestedTier: SellerTier.TIER_3,
+            tier: SellerTier.TIER_3,
+            primaryArtForm: input.form,
+            websiteUrl: input.websiteUrl,
+            socialMediaUrls: [input.instagramUrl, input.portfolioUrl].filter((url): url is string => Boolean(url)),
+            shipFromCity: input.city,
+            shipFromState: input.state,
+            shipFromLine1: "18 Studio Lane",
+            shipFromPostalCode: "00000",
+          },
+        },
+      },
+      include: { sellerProfile: true },
+    });
+    if (!user.sellerProfile) throw new Error(`Missing seller profile for ${input.slug}`);
+    return user.sellerProfile;
+  }
+
+  const river = await prisma.sellerProfile.findUnique({ where: { slug: "river-quinn" }, include: { user: true } });
+  const amara = await prisma.sellerProfile.findUnique({ where: { slug: "amara-okonkwo" }, include: { user: true } });
+  const northlight = await prisma.galleryProfile.findUnique({ where: { slug: "northlight" }, include: { user: true } });
+  const atelier = await prisma.galleryProfile.findUnique({ where: { slug: "atelier-sol" }, include: { user: true } });
+  if (!river?.user || !amara?.user || !northlight?.user || !atelier?.user) {
+    throw new Error("Demo profiles were not created before the application queue.");
+  }
+
+  const noor = await ensureArtist({
+    cognitoSub: "demo:artist:noor-elamin",
+    email: `noor.elamin@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Noor",
+    lastName: "Elamin",
+    slug: "noor-elamin",
+    form: "photography",
+    story: "Noor prints photographs of desert rooms from a studio in Marfa.",
+    city: "Marfa",
+    state: "TX",
+    status: SellerApprovalStatus.PENDING,
+    websiteUrl: "https://noor.example",
+    instagramUrl: "https://instagram.com/noor.example",
+  });
+  const soren = await ensureArtist({
+    cognitoSub: "demo:artist:soren-blake",
+    email: `soren.blake@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Soren",
+    lastName: "Blake",
+    slug: "soren-blake",
+    form: "painting",
+    story: "Soren paints small panels from a studio above a bookstore in Hudson.",
+    city: "Hudson",
+    state: "NY",
+    status: SellerApprovalStatus.PENDING,
+    websiteUrl: "https://sorenblake.example",
+    instagramUrl: "https://instagram.com/sorenblake.example",
+    portfolioUrl: "https://sorenblake.example/works",
+  });
+  const tess = await ensureArtist({
+    cognitoSub: "demo:artist:tess-calder",
+    email: `tess.calder@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Tess",
+    lastName: "Calder",
+    slug: "tess-calder",
+    form: "jewelry",
+    story: "Tess applied with a jewelry line that did not match an independent studio.",
+    city: "Providence",
+    state: "RI",
+    status: SellerApprovalStatus.REJECTED,
+    websiteUrl: "https://tessline.example",
+    instagramUrl: "https://instagram.com/tessline.example",
+  });
+  const ida = await ensureArtist({
+    cognitoSub: "demo:artist:ida-pell",
+    email: `ida.pell@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Ida",
+    lastName: "Pell",
+    slug: "ida-pell",
+    form: "glass",
+    story: "Ida blows glass in a shared hot shop and wrote after the first decision.",
+    city: "Corning",
+    state: "NY",
+    status: SellerApprovalStatus.REJECTED,
+    websiteUrl: "https://idapell.example",
+    instagramUrl: "https://instagram.com/idapell.example",
+  });
+
+  const lane = await prisma.user.create({
+    data: {
+      cognitoSub: "demo:gallery:lane-house",
+      email: `lane.house@${DEMO_EMAIL_DOMAIN}`,
+      firstName: "Lane",
+      lastName: "House",
+      signupPath: SignupPath.GALLERY,
+      roles: { create: { role: Role.GALLERY } },
+      galleryProfile: {
+        create: {
+          slug: "lane-house",
+          galleryName: "Lane House",
+          legalEntity: "Lane House LLC",
+          line1: "8 Gallery Street",
+          city: "Hudson",
+          state: "NY",
+          postalCode: "12534",
+          websiteUrl: "https://lanehouse.example",
+          instagramUrl: "https://instagram.com/lanehouse.example",
+          yearsOperating: 2,
+          artistCount: 6,
+          mediums: ["painting"],
+          consignmentConfirmed: true,
+          plan: "STUDIO",
+          applicationStatus: SellerApprovalStatus.REJECTED,
+          story: "Lane House applied with a painting program that is not on the roster.",
+        },
+      },
+    },
+    include: { galleryProfile: true },
+  });
+  if (!lane.galleryProfile) throw new Error("Missing Lane House gallery.");
+
+  const rows: Array<{
+    id?: string;
+    kind: ApplicationKind;
+    sellerProfileId?: string;
+    galleryProfileId?: string;
+    status: ApplicationPipelineStatus;
+    appealToken: string;
+    applicantName: string;
+    email: string;
+    discipline: string;
+    websiteUrl: string;
+    instagramUrl: string;
+    portfolioUrl?: string;
+    createdAt: Date;
+    verdict?: VettingVerdict;
+    confidence?: VettingConfidence;
+    summary?: string;
+    findings?: { rule: string; detail: string; url?: string }[];
+    rulesFailed?: string[];
+    checkedAt?: Date;
+    appealMessage?: string;
+    appealLinks?: string[];
+    appealedAt?: Date;
+    events: { action: string; actor: string; note?: string; createdAt: Date }[];
+  }> = [
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: river.id,
+      status: ApplicationPipelineStatus.SUBMITTED,
+      appealToken: "demo-river-reach",
+      applicantName: "River Quinn",
+      email: river.user.email,
+      discipline: "Woodworking",
+      websiteUrl: "https://riverquinn.example",
+      instagramUrl: "https://instagram.com/riverquinn.example",
+      createdAt: ago(1),
+      events: [{ action: "SUBMITTED", actor: "system", createdAt: ago(1) }],
+    },
+    {
+      kind: ApplicationKind.GALLERY,
+      galleryProfileId: atelier.id,
+      status: ApplicationPipelineStatus.SUBMITTED,
+      appealToken: "demo-atelier-reach",
+      applicantName: "Atelier Sol",
+      email: atelier.user.email,
+      discipline: "Glass, Jewelry",
+      websiteUrl: "https://ateliersol.example",
+      instagramUrl: "https://instagram.com/ateliersol.example",
+      createdAt: ago(2),
+      events: [{ action: "SUBMITTED", actor: "system", createdAt: ago(2) }],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: noor.id,
+      status: ApplicationPipelineStatus.VETTING,
+      appealToken: "demo-noor-reach",
+      applicantName: "Noor Elamin",
+      email: `noor.elamin@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Photography",
+      websiteUrl: "https://noor.example",
+      instagramUrl: "https://instagram.com/noor.example",
+      createdAt: ago(3),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(3) },
+        { action: "VETTING_STARTED", actor: "system", createdAt: ago(3) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: amara.id,
+      status: ApplicationPipelineStatus.AUTO_APPROVED,
+      appealToken: "demo-amara-reach",
+      applicantName: "Amara Okonkwo",
+      email: amara.user.email,
+      discipline: "Jewelry",
+      websiteUrl: "https://amara.example",
+      instagramUrl: "https://instagram.com/amara.example",
+      portfolioUrl: "https://amara.example/studio",
+      createdAt: ago(20),
+      verdict: VettingVerdict.PASS,
+      confidence: VettingConfidence.HIGH,
+      summary: "Independent jewelry studio with a consistent site, Instagram, and exhibition history.",
+      findings: [
+        { rule: "Independent artist", detail: "The site is a personal studio.", url: "https://amara.example" },
+        { rule: "In-scope discipline", detail: "The work is jewelry." },
+        { rule: "Verifiable presence", detail: "The Instagram name matches the studio site." },
+      ],
+      rulesFailed: [],
+      checkedAt: ago(19),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(20) },
+        { action: "VERDICT", actor: "Vivian", note: "High-confidence pass.", createdAt: ago(19) },
+        { action: "AUTO_APPROVED", actor: "Vivian", createdAt: ago(19) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: soren.id,
+      status: ApplicationPipelineStatus.NEEDS_REVIEW,
+      appealToken: "demo-soren-reach",
+      applicantName: "Soren Blake",
+      email: `soren.blake@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Painting",
+      websiteUrl: "https://sorenblake.example",
+      instagramUrl: "https://instagram.com/sorenblake.example",
+      portfolioUrl: "https://sorenblake.example/works",
+      createdAt: ago(4),
+      verdict: VettingVerdict.PASS,
+      confidence: VettingConfidence.MEDIUM,
+      summary: "The painting looks original and the studio site matches Instagram, but the exhibition list is thin.",
+      findings: [
+        { rule: "Independent artist", detail: "One painter, one studio.", url: "https://sorenblake.example" },
+        { rule: "Quality", detail: "The panels fit the roster, with a short public record.", url: "https://sorenblake.example/works" },
+      ],
+      rulesFailed: [],
+      checkedAt: ago(4),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(4) },
+        { action: "VERDICT", actor: "Vivian", note: "Medium confidence.", createdAt: ago(4) },
+        { action: "NEEDS_REVIEW", actor: "Vivian", createdAt: ago(4) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: tess.id,
+      status: ApplicationPipelineStatus.AUTO_DECLINED,
+      appealToken: "demo-tess-reach",
+      applicantName: "Tess Calder",
+      email: `tess.calder@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Jewelry",
+      websiteUrl: "https://tessline.example",
+      instagramUrl: "https://instagram.com/tessline.example",
+      createdAt: ago(6),
+      verdict: VettingVerdict.FAIL,
+      confidence: VettingConfidence.HIGH,
+      summary: "The shop resells the same forms from several makers. It is not an independent studio.",
+      findings: [
+        { rule: "Original work", detail: "Listings repeat a catalog shared with other shops.", url: "https://tessline.example" },
+      ],
+      rulesFailed: ["Original work"],
+      checkedAt: ago(6),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(6) },
+        { action: "VERDICT", actor: "Vivian", note: "High-confidence fail.", createdAt: ago(6) },
+        { action: "AUTO_DECLINED", actor: "Vivian", createdAt: ago(6) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: ida.id,
+      status: ApplicationPipelineStatus.APPEALED,
+      appealToken: "demo-ida-reach",
+      applicantName: "Ida Pell",
+      email: `ida.pell@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Glass",
+      websiteUrl: "https://idapell.example",
+      instagramUrl: "https://instagram.com/idapell.example",
+      createdAt: ago(8),
+      verdict: VettingVerdict.FAIL,
+      confidence: VettingConfidence.HIGH,
+      summary: "The first links did not show a consistent studio.",
+      findings: [{ rule: "Verifiable presence", detail: "The old site and Instagram used different names." }],
+      rulesFailed: ["Verifiable presence"],
+      checkedAt: ago(8),
+      appealMessage: "The earlier links were old. I show at two rooms now, and the studio site is current.",
+      appealLinks: ["https://idapell.example", "https://instagram.com/idapell.example"],
+      appealedAt: ago(7),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(8) },
+        { action: "AUTO_DECLINED", actor: "Vivian", createdAt: ago(8) },
+        { action: "APPEALED", actor: `ida.pell@${DEMO_EMAIL_DOMAIN}`, note: "Reach-out received.", createdAt: ago(7) },
+      ],
+    },
+    {
+      kind: ApplicationKind.GALLERY,
+      galleryProfileId: northlight.id,
+      status: ApplicationPipelineStatus.APPROVED,
+      appealToken: "demo-northlight-reach",
+      applicantName: "Northlight Gallery",
+      email: northlight.user.email,
+      discipline: "Painting, Photography",
+      websiteUrl: "https://northlight.example",
+      instagramUrl: "https://instagram.com/northlight.example",
+      createdAt: ago(30),
+      verdict: VettingVerdict.REVIEW,
+      confidence: VettingConfidence.MEDIUM,
+      summary: "A real gallery. Victoria approved it after reading the roster.",
+      findings: [{ rule: "Real gallery", detail: "The room, the site, and the roster agree.", url: "https://northlight.example" }],
+      rulesFailed: [],
+      checkedAt: ago(29),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(30) },
+        { action: "NEEDS_REVIEW", actor: "Vivian", createdAt: ago(29) },
+        { action: "APPROVE", actor: "preview.admin@demo.upsycle.test", createdAt: ago(28) },
+      ],
+    },
+    {
+      kind: ApplicationKind.GALLERY,
+      galleryProfileId: lane.galleryProfile.id,
+      status: ApplicationPipelineStatus.DECLINED,
+      appealToken: "demo-lane-reach",
+      applicantName: "Lane House",
+      email: `lane.house@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Painting",
+      websiteUrl: "https://lanehouse.example",
+      instagramUrl: "https://instagram.com/lanehouse.example",
+      createdAt: ago(9),
+      verdict: VettingVerdict.REVIEW,
+      confidence: VettingConfidence.LOW,
+      summary: "The room may be real, but the public record is too thin to decide.",
+      findings: [{ rule: "Quality", detail: "Few works are published, and the names do not line up." }],
+      rulesFailed: [],
+      checkedAt: ago(9),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(9) },
+        { action: "NEEDS_REVIEW", actor: "Vivian", createdAt: ago(9) },
+        { action: "NOT_ACCEPT", actor: "preview.admin@demo.upsycle.test", note: "Not a fit for the current roster.", createdAt: ago(8) },
+      ],
+    },
+  ];
+
+  for (const row of rows) {
+    const created = await prisma.marketplaceApplication.create({
+      data: {
+        kind: row.kind,
+        sellerProfileId: row.sellerProfileId,
+        galleryProfileId: row.galleryProfileId,
+        status: row.status,
+        appealToken: row.appealToken,
+        applicantName: row.applicantName,
+        email: row.email,
+        discipline: row.discipline,
+        websiteUrl: row.websiteUrl,
+        instagramUrl: row.instagramUrl,
+        portfolioUrl: row.portfolioUrl,
+        verdict: row.verdict,
+        confidence: row.confidence,
+        summary: row.summary,
+        findings: row.findings,
+        rulesFailed: row.rulesFailed ?? [],
+        checkedAt: row.checkedAt,
+        checkedBy: row.checkedAt ? "Vivian" : null,
+        appealMessage: row.appealMessage,
+        appealLinks: row.appealLinks ?? [],
+        appealedAt: row.appealedAt,
+        createdAt: row.createdAt,
+        events: { create: row.events },
+      },
+    });
+    void created;
   }
 }
 
@@ -818,6 +1225,8 @@ async function main() {
     },
   });
 
+  await seedApplicationQueue();
+
   const admin = DEMO_PERSONAS.admin;
   await prisma.user.create({
     data: {
@@ -835,9 +1244,10 @@ async function main() {
     prisma.product.count({ where: { soldAt: { not: null } } }),
     prisma.galleryProfile.count(),
     prisma.tradeProfile.count(),
+    prisma.marketplaceApplication.count(),
   ]);
   console.log(
-    `Demo seed ready. Accounts ${counts[0]}, listings ${counts[1]}, sold badges ${counts[2]}, galleries ${counts[3]}, trade ${counts[4]}.`,
+    `Demo seed ready. Accounts ${counts[0]}, listings ${counts[1]}, sold badges ${counts[2]}, galleries ${counts[3]}, trade ${counts[4]}, applications ${counts[5]}.`,
   );
   console.log("Role bar: Collector Maya Chen, Artist Amara Okonkwo, Gallery Northlight, Designer Elena Voss, Admin.");
   console.log(`Sold within 7 days: ${[...SOLD_TITLES].join(", ")}.`);

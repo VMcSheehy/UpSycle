@@ -253,12 +253,12 @@ describe("listing grace period", () => {
     expect(sellerListingsArePublic(seller("PAST_DUE", within), NOW, 7)).toBe(true);
     expect(sellerListingsArePublic(seller("CANCELED", after), NOW, 7)).toBe(false);
     expect(sellerListingsArePublic(seller("UNPAID", null), NOW, 7)).toBe(false);
-    expect(billingBanner(null, NOW)?.message).toMatch(/7-day free trial/);
+    expect(billingBanner(null, NOW)?.message).toMatch(/14-day free trial/);
   });
 });
 
 describe("founding checkout", () => {
-  it("gives founders 90 days and everyone else 7, and does not send a coupon or payment method list", () => {
+  it("gives founders 90 days and everyone else 14, and does not send a coupon or payment method list", () => {
     const founder = sellerSubscriptionCheckoutParams({
       priceId: "price_1",
       sellerProfileId: "seller-1",
@@ -286,7 +286,7 @@ describe("founding checkout", () => {
       siteUrl: "https://upsycle.example",
       integrationSuffix: "abcdefgh",
     });
-    expect(regular.subscription_data?.trial_period_days).toBe(7);
+    expect(regular.subscription_data?.trial_period_days).toBe(14);
     expect(regular.subscription_data?.metadata?.founding_artist).toBeUndefined();
     expect(regular.customer).toBe("cus_1");
     expect(regular.customer_email).toBeUndefined();

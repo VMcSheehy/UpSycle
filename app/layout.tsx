@@ -21,7 +21,7 @@ const montserrat = Montserrat({
 });
 
 const description =
-  "A marketplace for handmade and upcycled goods. Discover one-of-a-kind pieces from independent artists, or open your own shop.";
+  "A curated fine-art marketplace for original work by independent artists. Jewelry, painting, photography, glass, and woodworking.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.upsyclemarket.com"),

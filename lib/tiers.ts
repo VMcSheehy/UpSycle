@@ -10,7 +10,8 @@
 
 import { placementSlotPriceCents } from "@/lib/placement-terms";
 
-export const TRIAL_DAYS = 7;
+/** Regular seller trial. Founding Artist keeps FOUNDING_OFFER.trialDays. */
+export const TRIAL_DAYS = 14;
 
 export const ANNUAL_MONTHS_BILLED = 10;
 
@@ -62,9 +63,9 @@ export const SELLER_PLANS: SellerPlan[] = [
     tierLabel: "Tier 1",
     name: "Top Artist",
     monthlyPriceCents: 3999,
-    audience: "For established sellers, about $2,000+ a month in sales.",
+    audience: "For established artists with about $2,000 or more a month in sales.",
     popular: false,
-    pickerSummary: "1 homepage week every month, best lottery odds, unlimited listings.",
+    pickerSummary: "One free homepage week every month, best lottery odds, unlimited listings.",
     highlights: [
       "1 homepage week every month, included",
       "Paid weekly and 4-week spots are extra",
@@ -93,12 +94,13 @@ export const SELLER_PLANS: SellerPlan[] = [
     tierLabel: "Tier 2",
     name: "Featured Artist",
     monthlyPriceCents: 2499,
-    audience: "For growing sellers ready to be discovered on category pages.",
+    audience: "For artists ready to be discovered on category pages.",
     popular: true,
-    pickerSummary: "Most popular. One subcategory week every month and up to 50 listings.",
+    pickerSummary: "Most popular. One free subcategory week every month and up to 50 listings.",
     highlights: [
       "1 subcategory week every month, included",
       "Paid weekly and 4-week spots are extra",
+      "Featured on category pages",
       "Medium weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Up to 50 listings",
@@ -124,9 +126,9 @@ export const SELLER_PLANS: SellerPlan[] = [
     tierLabel: "Tier 3",
     name: "Artist",
     monthlyPriceCents: 1499,
-    audience: "For new or small sellers, about $0 to $500 a month.",
+    audience: "For artists beginning on UpSycle, with sales up to about $500 a month.",
     popular: false,
-    pickerSummary: "A standard shop, one category week every month, and a lottery entry.",
+    pickerSummary: "A standard shop, one free category week every month, and a lottery entry.",
     highlights: [
       "1 category week every month, included",
       "Paid weekly and 4-week spots are extra",

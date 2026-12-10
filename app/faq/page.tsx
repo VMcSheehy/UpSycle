@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buyerFeeScheduleSentence, buyerServiceFeeCents } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
+import { galleryFaqItems } from "@/lib/gallery-plans";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
 
@@ -191,6 +192,25 @@ export default function FaqPage() {
                 </p>
               </div>
             </div>
+          </section>
+
+          <section id="galleries" className={sectionClass}>
+            <div className="mb-6 text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-[var(--rg-core)]">
+              Gallery plans
+            </div>
+            <div className="flex flex-col gap-7">
+              {galleryFaqItems().map((item) => (
+                <div key={item.question}>
+                  <h2 className={questionClass}>{item.question}</h2>
+                  <p className={answerClass}>{item.answer}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-7 text-[0.8rem] text-[var(--muted)]">
+              <Link href="/galleries" className="text-[var(--rg-light)] underline">
+                Gallery plans
+              </Link>
+            </p>
           </section>
 
           <section id="payments" className={sectionClass}>

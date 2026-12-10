@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { PlacementPageType } from "@prisma/client";
+import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import PlanPricing from "@/components/sell/PlanPricing";
 import { PAID_SLOT_PRICE_CENTS, placementCycleSavingsCents, placementSlotPriceCents } from "@/lib/placement";
 import { TRIAL_DAYS, formatTierPrice, sellerApplyHref, sellerFaqItems, startingPlan } from "@/lib/tiers";
@@ -141,13 +142,19 @@ export default function SellPage() {
           </ul>
           <p className="mt-6 max-w-2xl text-[0.95rem] leading-relaxed text-[#FFEBE4]">
             Take the link to Instagram, Facebook, Pinterest, TikTok, your own website, or a card at
-            a craft fair. A buyer opens it and shops. UpSycle ships within the United States, and
+            your studio. A buyer opens it and shops. UpSycle ships within the United States, and
             the shipping rate is on the listing.
           </p>
         </div>
       </section>
 
       <PlanPricing />
+
+      <section className="px-6 pb-16 md:px-14">
+        <div className="sec-max">
+          <AnnualCostComparison />
+        </div>
+      </section>
 
       <section id="highlights" className="px-6 pb-16 md:px-14">
         <div className="sec-max">

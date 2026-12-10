@@ -195,7 +195,7 @@ describe("newsletter opt-in", () => {
   });
 
   it("shortens a long shop story on a word", () => {
-    const long = `${"Handmade ".repeat(40)}end`;
+    const long = `${"Original ".repeat(40)}end`;
     const short = shortenBlurb(long);
     expect(short.endsWith("…")).toBe(true);
     expect(short.length).toBeLessThanOrEqual(181);
