@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { presignVettingPhotoUrl } from "@/lib/s3";
 import StatusBadge, { sellerStatusLabel } from "@/components/admin/StatusBadge";
 import SellerActionButtons from "@/components/admin/SellerActionButtons";
+import CopySocialLink from "@/components/admin/CopySocialLink";
 import AdminDataTable, { type AdminTableColumn, type AdminTableRow } from "@/components/admin/AdminDataTable";
 import { sellerTierLabel } from "@/lib/format";
 
@@ -64,11 +65,16 @@ export default async function AdminSellersPage() {
       actions: {
         value: "",
         display: (
-          <SellerActionButtons
-            sellerId={seller.id}
-            status={seller.approvalStatus}
-            foundingOffer={seller.foundingOffer}
-          />
+          <div className="space-y-3">
+            <SellerActionButtons
+              sellerId={seller.id}
+              status={seller.approvalStatus}
+              foundingOffer={seller.foundingOffer}
+            />
+            {seller.approvalStatus === "APPROVED" && (
+              <CopySocialLink targetType="artist" sellerProfileId={seller.id} defaultCampaign={seller.slug} />
+            )}
+          </div>
         ),
       },
     },

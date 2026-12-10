@@ -14,13 +14,15 @@ import {
   SellerSubscriptionStatus,
   SellerTier,
   SignupPath,
+  SocialPlatform,
+  SocialTargetType,
   TierChangeReason,
   VettingConfidence,
   VettingVerdict,
 } from "@prisma/client";
 
-import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
 import { buyerServiceFeeCents } from "../lib/buyer-fee";
+import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
 import { listingScopeKey, orderScopeKey } from "../lib/messages/keys";
 import { maskMessage } from "../lib/messages/mask";
 import { monthKeyFromDate, weeksInMonth } from "../lib/top-artist-rotation";
@@ -326,6 +328,9 @@ function writePlaceholders(files: string[]) {
 }
 
 async function clearDemo() {
+  await prisma.socialFeedPost.deleteMany({ where: { imageUrl: { startsWith: "/demo/" } } });
+  await prisma.socialLink.deleteMany({ where: { code: { startsWith: "demo" } } });
+  await prisma.socialVisit.deleteMany({ where: { visitorId: { startsWith: "demo-" } } });
   const users = await prisma.user.findMany({
     where: { email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } },
     select: { id: true, sellerProfile: { select: { id: true } } },
@@ -885,6 +890,10 @@ async function main() {
   }
 
   const productsBySeller = new Map<string, { id: string; inventory: number }[]>();
+  const productsByTitle = new Map<
+    string,
+    { id: string; priceCents: number; shippingCostCents: number; sellerProfileId: string }
+  >();
   for (const listing of listings) {
     const artist = ARTISTS[listing.artistIndex];
     const sellerProfileId = sellerIds.get(artist.slug);
@@ -901,7 +910,12 @@ async function main() {
         priceCents: listing.priceCents,
         shippingCostCents: listing.shippingCostCents,
         inventoryCount: listing.sold ? 0 : 3,
-        soldAt: listing.sold ? soldAt : null,
+        soldAt:
+          listing.title === "Desert Collar"
+            ? new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+            : listing.sold
+              ? soldAt
+              : null,
         createdAt: listing.sold ? new Date(now.getTime() - 20 * 24 * 60 * 60 * 1000) : now,
         marketingPriority: nextPriority,
         proofOfHandcraftedUrl: "/demo/proof.svg",
@@ -912,6 +926,12 @@ async function main() {
     const list = productsBySeller.get(sellerProfileId) ?? [];
     list.push({ id: product.id, inventory: product.inventoryCount });
     productsBySeller.set(sellerProfileId, list);
+    productsByTitle.set(listing.title, {
+      id: product.id,
+      priceCents: product.priceCents,
+      shippingCostCents: product.shippingCostCents,
+      sellerProfileId,
+    });
   }
 
   const inStock = (slug: string) => {
@@ -1085,13 +1105,21 @@ async function main() {
   }
 
   const collector = DEMO_PERSONAS.collector;
-  await prisma.user.create({
+  const tiktokSignup = {
+    source: "tiktok",
+    medium: "social",
+    campaign: "studio-visit",
+    content: "signup",
+    referrer: "https://www.tiktok.com/",
+  };
+  const collectorUser = await prisma.user.create({
     data: {
       cognitoSub: collector.cognitoSub,
       email: collector.email,
       firstName: collector.firstName,
       lastName: collector.lastName,
       signupPath: SignupPath.COLLECTOR,
+      attribution: { first: tiktokSignup, last: tiktokSignup },
       roles: { create: { role: Role.BUYER } },
       addresses: {
         create: {
@@ -1208,6 +1236,13 @@ async function main() {
     },
   });
 
+  const openCall = {
+    source: "instagram",
+    medium: "social",
+    campaign: "open-call",
+    content: "apply",
+    referrer: "https://www.instagram.com/",
+  };
   await prisma.user.create({
     data: {
       cognitoSub: "demo:pending-artist",
@@ -1215,12 +1250,14 @@ async function main() {
       firstName: "River",
       lastName: "Quinn",
       signupPath: SignupPath.ARTIST,
+      attribution: { first: openCall, last: openCall },
       roles: { create: { role: Role.SELLER } },
       sellerProfile: {
         create: {
           slug: "river-quinn",
           story: "River is applying with a first body of woodworking.",
           approvalStatus: SellerApprovalStatus.PENDING,
+          attribution: { first: openCall, last: openCall },
           requestedTier: SellerTier.TIER_3,
           preferredBillingInterval: "month",
           tier: SellerTier.TIER_3,
@@ -1247,6 +1284,12 @@ async function main() {
     },
   });
 
+  await seedSocialLanding({
+    productsByTitle,
+    sellerIds,
+    collectorId: collectorUser.id,
+    now,
+  });
   await seedDemoMessages();
 
   const counts = await Promise.all([
@@ -1261,7 +1304,219 @@ async function main() {
     `Demo seed ready. Accounts ${counts[0]}, listings ${counts[1]}, sold badges ${counts[2]}, galleries ${counts[3]}, trade ${counts[4]}, applications ${counts[5]}.`,
   );
   console.log("Role bar: Collector Maya Chen, Artist Amara Okonkwo, Gallery Northlight, Designer Elena Voss, Admin.");
-  console.log(`Sold within 7 days: ${[...SOLD_TITLES].join(", ")}.`);
+  console.log(`Sold within 7 days: ${[...SOLD_TITLES].join(", ")}. Desert Collar stays on its listing page after that window.`);
+  console.log("Shop the feed: /shop-the-feed");
+}
+
+function socialTouch(source: string, campaign: string, content: string, referrer: string) {
+  const touch = { source, medium: "social", campaign, content, referrer };
+  return { first: touch, last: touch };
+}
+
+async function seedSocialLanding(input: {
+  productsByTitle: Map<string, { id: string; priceCents: number; shippingCostCents: number; sellerProfileId: string }>;
+  sellerIds: Map<string, string>;
+  collectorId: string;
+  now: Date;
+}) {
+  const piece = input.productsByTitle.get("Desert Collar");
+  const hoops = input.productsByTitle.get("River Hoops");
+  const bottle = input.productsByTitle.get("Night Bottle");
+  const bench = input.productsByTitle.get("Walnut Bench");
+  const amara = input.sellerIds.get("amara-okonkwo");
+  const mateo = input.sellerIds.get("mateo-alvarez");
+  if (!piece || !hoops || !bottle || !bench || !amara || !mateo) {
+    throw new Error("Demo social seed is missing a listing or artist.");
+  }
+
+  const hours = (count: number) => new Date(input.now.getTime() - count * 60 * 60 * 1000);
+  const tiles: Array<{
+    image: string;
+    platform: SocialPlatform;
+    targetType: SocialTargetType;
+    productId?: string;
+    sellerProfileId?: string;
+    categorySlug?: string;
+    pinned?: boolean;
+    hidden?: boolean;
+    sortOrder?: number;
+    createdAt: Date;
+  }> = [
+    {
+      image: "/demo/works/river-hoops.svg",
+      platform: SocialPlatform.INSTAGRAM,
+      targetType: SocialTargetType.LISTING,
+      productId: hoops.id,
+      pinned: true,
+      createdAt: hours(80),
+    },
+    {
+      image: "/demo/works/desert-collar.svg",
+      platform: SocialPlatform.TIKTOK,
+      targetType: SocialTargetType.LISTING,
+      productId: piece.id,
+      createdAt: hours(2),
+    },
+    {
+      image: "/demo/works/ochre-field.svg",
+      platform: SocialPlatform.INSTAGRAM,
+      targetType: SocialTargetType.ARTIST,
+      sellerProfileId: mateo,
+      createdAt: hours(20),
+    },
+    {
+      image: "/demo/works/low-tide-carmine.svg",
+      platform: SocialPlatform.INSTAGRAM,
+      targetType: SocialTargetType.CATEGORY,
+      categorySlug: "painting",
+      createdAt: hours(30),
+    },
+    {
+      image: "/demo/works/studio-window.svg",
+      platform: SocialPlatform.TIKTOK,
+      targetType: SocialTargetType.HOME,
+      createdAt: hours(10),
+    },
+    {
+      image: "/demo/works/night-bottle.svg",
+      platform: SocialPlatform.PINTEREST,
+      targetType: SocialTargetType.LISTING,
+      productId: bottle.id,
+      createdAt: hours(6),
+    },
+    {
+      image: "/demo/works/walnut-bench.svg",
+      platform: SocialPlatform.FACEBOOK,
+      targetType: SocialTargetType.LISTING,
+      productId: bench.id,
+      hidden: true,
+      createdAt: hours(4),
+    },
+  ];
+
+  for (const tile of tiles) {
+    await prisma.socialFeedPost.create({
+      data: {
+        imageUrl: tile.image,
+        platform: tile.platform,
+        targetType: tile.targetType,
+        productId: tile.productId,
+        sellerProfileId: tile.sellerProfileId,
+        categorySlug: tile.categorySlug,
+        pinned: tile.pinned ?? false,
+        hidden: tile.hidden ?? false,
+        sortOrder: tile.sortOrder ?? 0,
+        createdAt: tile.createdAt,
+      },
+    });
+  }
+
+  await prisma.socialLink.createMany({
+    data: [
+      {
+        code: "demojwl",
+        targetType: SocialTargetType.LISTING,
+        productId: piece.id,
+        targetPath: `/products/${piece.id}`,
+        platform: "instagram",
+        medium: "social",
+        campaign: "desert-collar",
+        content: "listing",
+      },
+      {
+        code: "demoamra",
+        targetType: SocialTargetType.ARTIST,
+        sellerProfileId: amara,
+        targetPath: "/sellers/amara-okonkwo",
+        platform: "instagram",
+        medium: "social",
+        campaign: "amara-okonkwo",
+        content: "amara-okonkwo",
+      },
+      {
+        code: "demopaint",
+        targetType: SocialTargetType.CATEGORY,
+        categorySlug: "painting",
+        targetPath: "/browse/painting",
+        platform: "tiktok",
+        medium: "social",
+        campaign: "painting",
+        content: "painting",
+      },
+      {
+        code: "demohome",
+        targetType: SocialTargetType.HOME,
+        targetPath: "/",
+        platform: "instagram",
+        medium: "social",
+        campaign: "spring-edit",
+        content: "home",
+      },
+    ],
+  });
+
+  const visits: Array<{ visitorId: string; path: string; source: string; campaign: string; content: string; referrer: string }> = [];
+  for (let index = 0; index < 8; index += 1) {
+    visits.push({
+      visitorId: `demo-ig-${index}`,
+      path: "/shop-the-feed",
+      source: "instagram",
+      campaign: "spring-edit",
+      content: "feed",
+      referrer: "https://www.instagram.com/",
+    });
+  }
+  for (let index = 0; index < 4; index += 1) {
+    visits.push({
+      visitorId: `demo-tt-${index}`,
+      path: "/sellers/mateo-alvarez",
+      source: "tiktok",
+      campaign: "studio-visit",
+      content: "mateo-alvarez",
+      referrer: "https://www.tiktok.com/",
+    });
+  }
+  for (let index = 0; index < 5; index += 1) {
+    visits.push({
+      visitorId: `demo-dc-${index}`,
+      path: `/products/${piece.id}`,
+      source: "instagram",
+      campaign: "desert-collar",
+      content: "listing",
+      referrer: "https://www.instagram.com/",
+    });
+  }
+  visits.push({
+    visitorId: "demo-apply-1",
+    path: "/sell/signup",
+    source: "instagram",
+    campaign: "open-call",
+    content: "apply",
+    referrer: "https://www.instagram.com/",
+  });
+  await prisma.socialVisit.createMany({
+    data: visits.map((visit) => ({ ...visit, medium: "social" })),
+  });
+
+  const fee = buyerServiceFeeCents(piece.priceCents);
+  await prisma.order.create({
+    data: {
+      buyerId: input.collectorId,
+      totalAmountCents: piece.priceCents + piece.shippingCostCents + fee,
+      buyerServiceFeeCents: fee,
+      cardLast4: "4242",
+      attribution: socialTouch("instagram", "desert-collar", "listing", "https://www.instagram.com/"),
+      items: {
+        create: {
+          productId: piece.id,
+          sellerProfileId: piece.sellerProfileId,
+          quantity: 1,
+          unitPriceCents: piece.priceCents,
+          shippingCostCents: piece.shippingCostCents,
+        },
+      },
+    },
+  });
 }
 
 async function seedDemoMessages() {

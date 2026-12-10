@@ -29,6 +29,7 @@ import { requiredTerms } from "@/lib/terms";
 import { dispatchQueuedApplication, queueApplication } from "@/lib/application-pipeline";
 import { sendAudienceEmail } from "@/lib/audience-mail";
 import { clientIp, clientUserAgent } from "@/lib/request-meta";
+import { attributionForWrite } from "@/lib/attribution-request";
 import { disciplineLabel, linksFromSocial } from "@/lib/vetting";
 
 function termsRows(userId: string, request: NextRequest) {
@@ -95,6 +96,7 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
     select: { firstName: true, lastName: true, email: true },
   });
   const slug = await generateUniqueSellerSlug(nameOrEmailPrefix(existingUser));
+  const attribution = await attributionForWrite();
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -126,10 +128,18 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
 
       const samplePhotoUrls = input.samplePhotoUrls.filter((u) => u.trim());
 
+      if (attribution) {
+        await tx.user.updateMany({
+          where: { id: userId, attribution: { equals: Prisma.DbNull } },
+          data: { attribution },
+        });
+      }
+
       const sellerProfile = await tx.sellerProfile.create({
         data: {
           userId,
           slug,
+          ...(attribution ? { attribution } : {}),
           story: input.story?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           socialMediaUrls: input.socialMediaUrls.filter((u) => u.trim()),
@@ -227,8 +237,9 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
   // leaves an orphaned half-created seller — either all rows land or none do.
   try {
     const created = await prisma.$transaction(async (tx) => {
+      const attribution = await attributionForWrite();
       const user = await tx.user.create({
-        data: { cognitoSub, email },
+        data: { cognitoSub, email, ...(attribution ? { attribution } : {}) },
       });
 
       await tx.userRole.create({
@@ -254,6 +265,7 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
         data: {
           userId: user.id,
           slug,
+          ...(attribution ? { attribution } : {}),
           story: input.story?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           socialMediaUrls: input.socialMediaUrls.filter((u) => u.trim()),
