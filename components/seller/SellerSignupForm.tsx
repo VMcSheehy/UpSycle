@@ -7,6 +7,7 @@ import { ART_FORMS } from "@/lib/art-forms";
 import type { SellerTier } from "@prisma/client";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
 import BillingIntervalToggle from "@/components/billing/BillingIntervalToggle";
+import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import {
   formatTierPrice,
   priceCentsForInterval,
@@ -567,6 +568,9 @@ export default function SellerSignupForm({
               <p className="text-[0.78rem] font-light text-[var(--muted2)]">{plan.pickerSummary}</p>
             </label>
           ))}
+        </div>
+        <div className="mt-8">
+          <AnnualCostComparison audience="artist" />
         </div>
       </div>
 

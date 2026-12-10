@@ -7,7 +7,7 @@ Approved shops are billed with Stripe subscriptions. Tier 1 (Top Artist) is $39.
 
 The plans page, the seller application, and seller billing each have a monthly/annual toggle. An applicant's choice is saved as a preference and is not what gets charged. After approval, billing checkout uses the selected price. A shop that already has a subscription switches price from billing settings. Stripe prorates that change. If a Founding Artist schedule is attached, the 50% coupon stays on the current and future phases.
 
-A new seller gets a 7-day trial. The first 50 Founding Artist sellers get 90 days free, then 50% off for 9 months (`founding_artist_50off_9mo`), then the current price. They enter `FOUNDING50` on the billing page, or an admin marks the shop. There is no lifetime price lock. Changing plans in the billing portal moves the seller to the current price, with proration. The portal also updates the card and cancels at the end of the period.
+A new seller gets a 14-day trial. The first 50 Founding Artist sellers get 90 days free, then 50% off for 9 months (`founding_artist_50off_9mo`), then the current price. They enter `FOUNDING50` on the billing page, or an admin marks the shop. There is no lifetime price lock. Changing plans in the billing portal moves the seller to the current price, with proration. The portal also updates the card and cancels at the end of the period.
 
 The seller's tier and subscription status are written only when Stripe calls `/api/webhooks/stripe`. The success page does not change the tier.
 

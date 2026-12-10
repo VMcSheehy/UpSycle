@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import ViewAllLink from "@/components/ViewAllLink";
 import GalleryPricing from "@/components/galleries/GalleryPricing";
+import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import { FOUNDING_GALLERY_CAP, TOP_ARTIST_UPGRADE_MONTHLY_CENTS } from "@/lib/gallery-plans";
 import { PREVIEW_COUNT } from "@/lib/listing-page";
 import { prisma } from "@/lib/prisma";
@@ -31,7 +32,12 @@ export default async function GalleriesPage() {
           The first {FOUNDING_GALLERY_CAP} galleries receive 3 months free, then 25% off for 9 months. That offer applies to the plan, not to add-ons.
           Any artist can move to Top Artist visibility for {formatTierPrice(TOP_ARTIST_UPGRADE_MONTHLY_CENTS)} a month.
         </p>
-        <GalleryPricing />
+        <div id="gallery-plans">
+          <GalleryPricing />
+        </div>
+        <div className="mt-16">
+          <AnnualCostComparison audience="gallery" />
+        </div>
         <div className="mt-10">
           <Link href="/signup?path=gallery" className="btn-primary">Apply as a gallery</Link>
         </div>
