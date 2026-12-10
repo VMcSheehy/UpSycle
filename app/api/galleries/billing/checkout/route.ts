@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createBillingPortalUrl } from "@/lib/billing-portal";
 import { getCurrentUser } from "@/lib/current-user";
-import { galleryCheckoutDecision, isGalleryPlanId, FOUNDING_GALLERY_FREE_DAYS } from "@/lib/gallery-plans";
+import { galleryCheckoutDecision, galleryTrialDays, isGalleryPlanId } from "@/lib/gallery-plans";
 import { galleryPriceCents } from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/site-url";
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
             },
           ],
           subscription_data: {
-            trial_period_days: fresh.foundingClaim ? FOUNDING_GALLERY_FREE_DAYS : undefined,
+            trial_period_days: galleryTrialDays(Boolean(fresh.foundingClaim)),
             metadata: { kind: "gallery_plan", galleryProfileId: fresh.id, plan, billingInterval: interval },
           },
           metadata: { kind: "gallery_plan", galleryProfileId: fresh.id, plan, billingInterval: interval },
