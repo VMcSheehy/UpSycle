@@ -20,6 +20,9 @@ import {
 } from "@prisma/client";
 
 import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
+import { buyerServiceFeeCents } from "../lib/buyer-fee";
+import { listingScopeKey, orderScopeKey } from "../lib/messages/keys";
+import { maskMessage } from "../lib/messages/mask";
 import { monthKeyFromDate, weeksInMonth } from "../lib/top-artist-rotation";
 import { planById } from "../lib/tiers";
 import { addonCycleConfig, upcomingAddonCycle } from "../lib/addon-cycle";
@@ -338,6 +341,12 @@ async function clearDemo() {
     await prisma.lotteryWinner.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
   }
   if (userIds.length > 0) {
+    await prisma.messageThread.deleteMany({
+      where: { OR: [{ buyerId: { in: userIds } }, { counterpartyUserId: { in: userIds } }] },
+    });
+    await prisma.userBlock.deleteMany({
+      where: { OR: [{ blockerId: { in: userIds } }, { blockedId: { in: userIds } }] },
+    });
     await prisma.order.deleteMany({ where: { buyerId: { in: userIds } } });
     await prisma.pendingCheckout.deleteMany({ where: { buyerId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -1238,6 +1247,8 @@ async function main() {
     },
   });
 
+  await seedDemoMessages();
+
   const counts = await Promise.all([
     prisma.user.count({ where: { email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } } }),
     prisma.product.count(),
@@ -1251,6 +1262,166 @@ async function main() {
   );
   console.log("Role bar: Collector Maya Chen, Artist Amara Okonkwo, Gallery Northlight, Designer Elena Voss, Admin.");
   console.log(`Sold within 7 days: ${[...SOLD_TITLES].join(", ")}.`);
+}
+
+async function seedDemoMessages() {
+  const maya = await prisma.user.findUniqueOrThrow({
+    where: { cognitoSub: DEMO_PERSONAS.collector.cognitoSub },
+    include: { addresses: true },
+  });
+  const amara = await prisma.user.findUniqueOrThrow({
+    where: { cognitoSub: DEMO_PERSONAS.artist.cognitoSub },
+    include: { sellerProfile: true },
+  });
+  const elena = await prisma.user.findUniqueOrThrow({ where: { cognitoSub: DEMO_PERSONAS.designer.cognitoSub } });
+  const hana = await prisma.user.findUniqueOrThrow({
+    where: { email: `hana.sato@${DEMO_EMAIL_DOMAIN}` },
+    include: { sellerProfile: true },
+  });
+  const jonah = await prisma.user.findUniqueOrThrow({
+    where: { email: `jonah.reed@${DEMO_EMAIL_DOMAIN}` },
+    include: { sellerProfile: true },
+  });
+  const saltRing = await prisma.product.findFirstOrThrow({
+    where: { title: "Salt Ring", sellerProfileId: amara.sellerProfile?.id },
+  });
+  const highway = await prisma.product.findFirstOrThrow({
+    where: { title: "Highway 84, Dusk", sellerProfileId: hana.sellerProfile?.id },
+  });
+  const cedar = await prisma.product.findFirstOrThrow({
+    where: { title: "Cedar Box", sellerProfileId: jonah.sellerProfile?.id },
+  });
+  const ochre = await prisma.product.findFirst({ where: { title: "Ochre Field" } });
+  const ines = await prisma.galleryArtist.findFirst({
+    where: { name: "Ines Moreau", galleryProfile: { slug: "northlight" } },
+  });
+  if (ochre && ines) {
+    await prisma.product.update({ where: { id: ochre.id }, data: { galleryArtistId: ines.id } });
+  }
+  if (!amara.sellerProfile || !hana.sellerProfile || !jonah.sellerProfile || !maya.addresses[0]) {
+    throw new Error("Demo message seed is missing a shop or an address.");
+  }
+
+  const raw =
+    "I love the Salt Ring. Please write me at maya at gmail dot com, or pay me on Venmo and buy direct.";
+  const masked = maskMessage(raw, "pre_purchase");
+  const maskedThread = await prisma.messageThread.create({
+    data: {
+      scopeKey: listingScopeKey(saltRing.id, maya.id),
+      kind: "LISTING",
+      productId: saltRing.id,
+      buyerId: maya.id,
+      counterpartyUserId: amara.id,
+      sellerProfileId: amara.sellerProfile.id,
+      tradeMember: false,
+    },
+  });
+  const maskedMessage = await prisma.message.create({
+    data: {
+      threadId: maskedThread.id,
+      senderId: maya.id,
+      body: masked.body,
+      originalBody: masked.originalBody,
+      masked: masked.masked,
+      maskNotice: masked.notice,
+    },
+  });
+  if (masked.flagKinds.length > 0) {
+    await prisma.messageFlag.createMany({
+      data: masked.flagKinds.map((kind) => ({
+        threadId: maskedThread.id,
+        messageId: maskedMessage.id,
+        kind,
+        status: "OPEN" as const,
+      })),
+    });
+  }
+  await prisma.message.create({
+    data: {
+      threadId: maskedThread.id,
+      senderId: amara.id,
+      body: "Thank you for writing. The stone is Santa Fe turquoise, set in silver. I am glad to answer questions here.",
+    },
+  });
+
+  const tradeThread = await prisma.messageThread.create({
+    data: {
+      scopeKey: listingScopeKey(highway.id, elena.id),
+      kind: "LISTING",
+      productId: highway.id,
+      buyerId: elena.id,
+      counterpartyUserId: hana.id,
+      sellerProfileId: hana.sellerProfile.id,
+      tradeMember: true,
+      messages: {
+        create: [
+          {
+            senderId: elena.id,
+            body: "I am specifying Highway 84, Dusk for a residential project in San Francisco. Could you share the edition size and the paper?",
+            attachments: {
+              create: { storageKey: "/demo/works/highway-84-dusk.svg", contentType: "image/svg+xml" },
+            },
+          },
+          {
+            senderId: hana.id,
+            body: "It is an edition of twelve, printed on cotton rag. I can prepare a larger size if the wall calls for it.",
+          },
+        ],
+      },
+    },
+  });
+
+  const fee = buyerServiceFeeCents(cedar.priceCents);
+  const order = await prisma.order.create({
+    data: {
+      buyerId: maya.id,
+      shippingAddressId: maya.addresses[0].id,
+      shippingStatus: "PENDING_SHIPMENT",
+      totalAmountCents: cedar.priceCents + cedar.shippingCostCents + fee,
+      buyerServiceFeeCents: fee,
+      stripePaymentId: "demo_message_order",
+      cardLast4: "4242",
+      items: {
+        create: {
+          productId: cedar.id,
+          sellerProfileId: jonah.sellerProfile.id,
+          quantity: 1,
+          unitPriceCents: cedar.priceCents,
+          shippingCostCents: cedar.shippingCostCents,
+          fulfillmentMethod: "SHIP",
+          shippingStatus: "PENDING_SHIPMENT",
+        },
+      },
+    },
+  });
+  await prisma.messageThread.create({
+    data: {
+      scopeKey: orderScopeKey(order.id, jonah.id),
+      kind: "ORDER",
+      orderId: order.id,
+      productId: cedar.id,
+      buyerId: maya.id,
+      counterpartyUserId: jonah.id,
+      sellerProfileId: jonah.sellerProfile.id,
+      tradeMember: false,
+      messages: {
+        create: [
+          {
+            senderId: maya.id,
+            body: "Please use the shipping address on the order. A note on the box is welcome.",
+          },
+          {
+            senderId: jonah.id,
+            body: "I will pack the Cedar Box this week and leave tracking in this thread.",
+          },
+        ],
+      },
+    },
+  });
+
+  console.log(
+    `Demo messages: masked listing ${saltRing.id}, trade thread ${tradeThread.id}, order ${order.id}.`,
+  );
 }
 
 main()

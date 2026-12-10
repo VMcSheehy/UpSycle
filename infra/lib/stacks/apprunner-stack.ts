@@ -177,6 +177,15 @@ export class AppRunnerStack extends cdk.Stack {
               // Set them on the service when Victoria has an EasyPost account.
               // A missing key keeps carrier tracking links and skips auto-updates.
               { name: "SES_FROM_EMAIL", value: `support@${props.sesIdentityDomain.toLowerCase()}` },
+              // Custom-work deposits stay off until this is exactly "true".
+              {
+                name: "COMMISSION_OFFERS_ENABLED",
+                value:
+                  this.node.tryGetContext("commissionOffersEnabled") === true ||
+                  this.node.tryGetContext("commissionOffersEnabled") === "true"
+                    ? "true"
+                    : "false",
+              },
               // Scheduled campaign letters stay off until this is exactly "true".
               // `cdk deploy -c emailCampaignsEnabled=true` is the way to turn them on
               // without a later deploy resetting the value.

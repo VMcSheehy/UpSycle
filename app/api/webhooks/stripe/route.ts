@@ -39,6 +39,8 @@ import {
 } from "@/lib/stripe-subscription-sync";
 import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
 import { syncConnectAccount } from "@/lib/connect-account-sync";
+import { ensureOrderThreads } from "@/lib/messages/threads";
+import { fulfillCommissionDeposit } from "@/lib/messages/commission";
 
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("stripe-signature");
@@ -153,6 +155,18 @@ export async function POST(request: NextRequest) {
     return handlePlacementSlotPurchase(session, metadata, stripePaymentId);
   }
 
+  if (metadata.kind === "commission_deposit") {
+    const offerId = metadata.offerId;
+    if (!offerId) return NextResponse.json({ error: "Missing offer." }, { status: 400 });
+    const outcome = await fulfillCommissionDeposit({
+      offerId,
+      stripePaymentId,
+      paymentStatus: session.payment_status,
+    });
+    if (outcome === "missing") return NextResponse.json({ error: "Missing offer." }, { status: 400 });
+    return NextResponse.json({ received: true, offer: outcome });
+  }
+
   return handleCartCheckout(session, metadata, stripePaymentId);
 }
 
@@ -208,7 +222,10 @@ async function handleCartCheckout(
       return NextResponse.json({ received: true, ignored: "unpaid" });
     }
     if (result.outcome === "duplicate") {
-      if (result.orderId) await attachOrderShipments(result.orderId, pending.shipmentsJson);
+      if (result.orderId) {
+        await attachOrderShipments(result.orderId, pending.shipmentsJson);
+        await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
+      }
       return NextResponse.json({ received: true, orderId: result.orderId });
     }
     if (result.outcome === "refunded") {
@@ -217,6 +234,7 @@ async function handleCartCheckout(
     await attachOrderShipments(result.orderId, pending.shipmentsJson);
     await recordReceipt(stripe, session, stripePaymentId, result.orderId);
     await sendConnectTransfersForOrder(result.orderId);
+    await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
     await notifyOrderPlaced(result.orderId, result.refundedCents);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });
   } catch (err) {
