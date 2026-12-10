@@ -31,6 +31,7 @@ import {
   PAID_SLOT_COUNT,
   getPendingPlacementPeriod,
 } from "@/lib/placement";
+import { materializeBookingsForPeriod, sellerIdsReservedFor } from "@/lib/placement-booking";
 
 type Tx = PrismaTypes.TransactionClient;
 
@@ -158,10 +159,15 @@ async function drawPendingPeriod(now: Date, startsAt: Date, endsAt: Date): Promi
       data: { startsAt, endsAt, status: "PENDING", drawnAt: now },
     });
 
+    // A four-week purchase or included week reserved earlier occupies its
+    // slot before the lottery, so the same seller is not drawn on top of it.
+    await materializeBookingsForPeriod(tx, period);
+
     const winnerRows: PrismaTypes.LotteryWinnerCreateManyInput[] = [];
 
     // HOME: any APPROVED seller with >=1 product, any tier.
-    const homePool = await eligibleHomeSellers(tx);
+    const homeReserved = await sellerIdsReservedFor(tx, PlacementPageType.HOME, null, startsAt);
+    const homePool = (await eligibleHomeSellers(tx)).filter((id) => !homeReserved.has(id));
     pickRandom(homePool, LOTTERY_WINNER_COUNT).forEach((sellerProfileId, idx) => {
       winnerRows.push({
         periodId: period.id,
@@ -176,11 +182,12 @@ async function drawPendingPeriod(now: Date, startsAt: Date, endsAt: Date): Promi
       const childIds = top.children.map((c) => c.id);
 
       // CATEGORY: APPROVED, TIER_1, >=1 product in this top-level category OR a child.
-      const categoryPool = await eligibleSellersByCategoryIds(
+      const categoryReserved = await sellerIdsReservedFor(tx, PlacementPageType.CATEGORY, top.id, startsAt);
+      const categoryPool = (await eligibleSellersByCategoryIds(
         tx,
         [top.id, ...childIds],
         SellerTier.TIER_1
-      );
+      )).filter((id) => !categoryReserved.has(id));
 
       // Nice-to-have: try to guarantee >=1 winner per distinct child
       // sub-category (deduped across sellers) before random-filling the rest.
@@ -212,7 +219,10 @@ async function drawPendingPeriod(now: Date, startsAt: Date, endsAt: Date): Promi
 
       // SUBCATEGORY: APPROVED, TIER_2, >=1 product exactly in this leaf category.
       for (const child of top.children) {
-        const subPool = await eligibleSellersByCategoryIds(tx, [child.id], SellerTier.TIER_2);
+        const subReserved = await sellerIdsReservedFor(tx, PlacementPageType.SUBCATEGORY, child.id, startsAt);
+        const subPool = (await eligibleSellersByCategoryIds(tx, [child.id], SellerTier.TIER_2)).filter(
+          (id) => !subReserved.has(id),
+        );
         pickRandom(subPool, LOTTERY_WINNER_COUNT).forEach((sellerProfileId, idx) => {
           winnerRows.push({
             periodId: period.id,
@@ -388,8 +398,9 @@ export async function runPlacementFinalize(): Promise<void> {
     const topLevelCategories = await getTopLevelCategoriesWithChildren(tx);
     const targets = buildTargets(topLevelCategories);
 
-    // 1. Lock in already-purchased slots (no action needed — they're simply
-    //    left untouched) and random-fill every unsold paid slot.
+    // 1. Copy any four-week or included booking onto this week, then
+    //    random-fill every still-unsold paid slot.
+    await materializeBookingsForPeriod(tx, pendingPeriod);
     for (const target of targets) {
       await randomFillUnsoldSlots(tx, pendingPeriod.id, target);
     }

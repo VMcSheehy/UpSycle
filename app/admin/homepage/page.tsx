@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { publicSellerWhere } from "@/lib/public-catalog";
-import { assignTopArtistWeeks, monthKeyFromDate, weeksInMonth, TOP_ARTIST_HOME_SLOTS, PAID_HOME_ADDON_SLOTS } from "@/lib/top-artist-rotation";
+import { monthKeyFromDate, weeksInMonth, TOP_ARTIST_HOME_SLOTS, PAID_HOME_ADDON_SLOTS } from "@/lib/top-artist-rotation";
+import { planIncludedHomeWeeks } from "@/lib/included-highlight";
+import { coveredWeekKeys, placementTermLabel } from "@/lib/placement-terms";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +10,7 @@ export default async function AdminHomepagePage() {
   const now = new Date();
   const { weekCount } = weeksInMonth(now);
   const monthKey = monthKeyFromDate(now);
-  const [curations, sellers, products, topArtists, overrides] = await Promise.all([
+  const [curations, sellers, products, topArtists, overrides, claims, bookings] = await Promise.all([
     prisma.homepageCuration.findMany({ where: { active: true }, orderBy: { position: "asc" } }),
     prisma.sellerProfile.findMany({
       where: { approvalStatus: "APPROVED" },
@@ -29,18 +31,41 @@ export default async function AdminHomepagePage() {
       where: { kind: "TOP_ARTIST_WEEK", active: true, monthKey },
       orderBy: { position: "asc" },
     }),
+    prisma.placementBooking.findMany({
+      where: { term: "INCLUDED", pageType: "HOME", monthKey },
+      select: { sellerProfileId: true, weekIndex: true },
+    }),
+    prisma.placementBooking.findMany({
+      where: {
+        startsAt: {
+          gte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1 - 21)),
+          lte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 7)),
+        },
+      },
+      include: { sellerProfile: { select: { slug: true, tier: true } }, category: { select: { name: true } } },
+      orderBy: { startsAt: "asc" },
+    }),
   ]);
-  const weeks = assignTopArtistWeeks(topArtists, weekCount);
+  const homePlan = planIncludedHomeWeeks(
+    topArtists,
+    weekCount,
+    claims.flatMap((claim) => (claim.weekIndex === null ? [] : [{ sellerId: claim.sellerProfileId, weekIndex: claim.weekIndex }])),
+  );
+  const weeks = homePlan.weeks;
   const names = new Map(topArtists.map((artist) => [artist.id, artist.slug]));
+  const claimedIds = new Set(claims.map((claim) => claim.sellerProfileId));
 
   return (
     <div>
       <h1 className="mb-6 font-serif text-3xl text-[#FFEBE4]">Homepage</h1>
       <p className="mb-8 max-w-xl text-sm text-[#ECB7A9]">
-        Each Top Artist is scheduled for one week this month, spread across the weeks. The homepage
-        shows {TOP_ARTIST_HOME_SLOTS} of those artists and {PAID_HOME_ADDON_SLOTS} paid Highlighted
-        add-on spots. The two lists never share an artist. An override replaces the automatic list
-        for that week.
+        Every plan includes one highlight week this month, and it does not roll over. Top Artist
+        weeks are the homepage list below: one week each, up to {TOP_ARTIST_HOME_SLOTS} a week. A
+        claimed week replaces that artist&apos;s automatic week, so they are not listed twice.
+        Featured Artist weeks are subcategory highlights. Artist weeks are category highlights. Paid
+        weekly and four-week spots are extra. The homepage shows {PAID_HOME_ADDON_SLOTS} of those
+        paid spots, and never the same artist as the included list. An override replaces the
+        automatic list for that week.
       </p>
       <div className="mb-10 grid gap-4">
         {weeks.map((artists, index) => {
@@ -52,7 +77,10 @@ export default async function AdminHomepagePage() {
           return (
             <div key={index} className="border border-[#C78A6E] p-4 text-sm text-[#FFEBE4]">
               <div className="mb-2 text-[#C78A6E]">Week {index + 1}{custom.length ? " · override" : ""}</div>
-              <div>{shown.map((id) => names.get(id) ?? id).join(", ") || "No Top Artists this week"}</div>
+              <div>
+                {shown.map((id) => `${names.get(id) ?? id}${claimedIds.has(id) ? " (claimed)" : ""}`).join(", ") ||
+                  "No Top Artists this week"}
+              </div>
               <form action="/api/admin/homepage" method="post" className="mt-3 flex flex-wrap gap-2">
                 <input type="hidden" name="kind" value="TOP_ARTIST_WEEK" />
                 <input type="hidden" name="weekIndex" value={index} />
@@ -77,6 +105,27 @@ export default async function AdminHomepagePage() {
             </div>
           );
         })}
+      </div>
+      {homePlan.unscheduled.length > 0 && (
+        <p className="mb-8 text-sm text-[#D9A188]">
+          Not scheduled, the weeks are full: {homePlan.unscheduled.map((artist) => names.get(artist.id) ?? artist.id).join(", ")}
+        </p>
+      )}
+      <div className="mb-10 border border-[#C78A6E] p-4 text-sm text-[#FFEBE4]">
+        <div className="mb-3 text-[#C78A6E]">Included weeks and paid extras this month</div>
+        {bookings.length === 0 ? (
+          <p>No reserved weeks yet. Top Artist homepage weeks above are the automatic included weeks.</p>
+        ) : (
+          <ul className="space-y-2">
+            {bookings.map((booking) => (
+              <li key={booking.id}>
+                {booking.sellerProfile.slug} · {placementTermLabel(booking.term)} · {booking.pageType}
+                {booking.category ? ` · ${booking.category.name}` : ""} · {coveredWeekKeys(booking.startsAt, booking.weekCount).join(", ")}
+                {booking.priceCents > 0 ? ` · $${(booking.priceCents / 100).toFixed(2)}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <form action="/api/admin/homepage" method="post" className="mb-10 grid max-w-xl gap-3">
         <label className="text-xs uppercase tracking-[0.14em] text-[#C78A6E]">

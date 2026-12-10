@@ -5,6 +5,7 @@ import { SellerApprovalStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { getActivePlacementPeriod, getPendingPlacementPeriod, PAID_SLOT_COUNT } from "@/lib/placement";
+import { placementTermLabel } from "@/lib/placement-terms";
 import { CATEGORY_TREE } from "@/lib/categories";
 import { formatDate, formatPriceCents, sellerDisplayName } from "@/lib/format";
 import CopySocialLink from "@/components/admin/CopySocialLink";
@@ -211,7 +212,8 @@ async function PeriodSections({
                       <span className="text-[0.85rem] text-[var(--muted2)]">
                         Slot {s.slotNumber} &mdash; {sellerDisplayName(s.sellerProfile)} ({s.sellerProfile.user.email})
                         {" — "}
-                        {formatPriceCents(s.priceCents)}
+                        {placementTermLabel(s.term)}
+                        {s.priceCents > 0 ? ` · ${formatPriceCents(s.priceCents)}` : ""}
                         {s.isRandomFill ? " (random-filled)" : ""}
                       </span>
                       <PlacementRemoveButton

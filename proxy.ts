@@ -24,6 +24,7 @@ const PROTECTED_PREFIXES = [
   "/sell/sales",
   "/cart",
   "/checkout",
+  "/inbox",
 ];
 
 const REFRESH_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;

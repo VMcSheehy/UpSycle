@@ -1,6 +1,7 @@
 import { attributionFromUnknown } from "@/lib/attribution";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
+import { ensureOrderThreads } from "@/lib/messages/threads";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
 import { parseStoredCartLines } from "@/lib/stored-cart";
@@ -68,5 +69,6 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
     });
   }
 
+  await ensureOrderThreads(result.orderId);
   return result.orderId;
 }

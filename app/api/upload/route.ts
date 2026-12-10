@@ -17,6 +17,7 @@ import {
   authorizeUploadRequest,
   extensionForContentType,
   isUploadPrefix,
+  UPLOAD_PREFIXES,
   type UploadPrefix,
 } from "@/lib/upload-policy";
 
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   const resolvedPrefix: UploadPrefix = keyPrefix === undefined ? "seller-sample-photos" : (keyPrefix as UploadPrefix);
   if (typeof keyPrefix === "string" && !isUploadPrefix(keyPrefix)) {
     return NextResponse.json(
-      { error: "keyPrefix must be one of: seller-sample-photos, product-photos, proof-of-handcrafted, trade-documents." },
+      { error: `keyPrefix must be one of: ${UPLOAD_PREFIXES.join(", ")}.` },
       { status: 400 },
     );
   }
