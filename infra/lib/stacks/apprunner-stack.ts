@@ -200,8 +200,17 @@ export class AppRunnerStack extends cdk.Stack {
               { name: "ADDON_SELECTION_WINDOW_DAYS", value: "7" },
               { name: "ADDON_SELECTION_REMINDER_LEAD_DAYS", value: "1" },
               { name: "ADDON_CYCLE_ANCHOR", value: "2026-01-04" },
+              { name: "STRIPE_PLACEMENT_HOME_4WEEK_LOOKUP_KEY", value: "upsycle_placement_home_4week" },
+              { name: "STRIPE_PLACEMENT_SUBCATEGORY_4WEEK_LOOKUP_KEY", value: "upsycle_placement_subcategory_4week" },
+              { name: "STRIPE_PLACEMENT_CATEGORY_4WEEK_LOOKUP_KEY", value: "upsycle_placement_category_4week" },
               { name: "FEATURED_DIGEST_WEEKDAY_UTC", value: "1" },
               { name: "FEATURED_DIGEST_HOUR_UTC", value: "15" },
+              // High-confidence checks apply themselves. Set this to "false"
+              // on the service when every application should wait for Victoria.
+              { name: "VETTING_AUTO_APPLY", value: "true" },
+              { name: "ADMIN_ALERT_EMAIL", value: "vmcsheehy@upsyclemarket.com" },
+              // VETTING_WEBHOOK_URL, VETTING_WEBHOOK_SECRET, and VETTING_API_TOKEN
+              // are set on the service when Vivian is connected. See docs/vetting.md.
             ],
             // DATABASE_URL can't be handed over as one composed connection
             // string — Secrets Manager ARN references extract a single JSON

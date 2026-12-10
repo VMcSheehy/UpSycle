@@ -395,12 +395,14 @@ model SellerProfile {
   tierChanges    SellerTierChange[]
   lotteryWins   LotteryWinner[]
   slotPurchases FeaturedSlotPurchase[]
+  placementBookings PlacementBooking[]
   shipments     Shipment[]
   freightRequests ShippingQuoteRequest[]
   connectTransfers ConnectTransfer[]
   galleryShop      GalleryProfile?
   messageThreads   MessageThread[]
   commissionOffers CommissionOffer[]
+  marketplaceApplication MarketplaceApplication?
 
   @@map("seller_profiles")
 }
@@ -475,6 +477,7 @@ model Category {
   products       Product[]
   lotteryWinners LotteryWinner[]
   slotPurchases  FeaturedSlotPurchase[]
+  placementBookings PlacementBooking[]
 
   @@map("categories")
 }
@@ -863,6 +866,14 @@ enum PlacementPeriodStatus {
   ARCHIVED // superseded by a newer ACTIVE period
 }
 
+// WEEK is one placement week. CYCLE is every week of the 28-day cycle.
+// INCLUDED is the one highlight week that comes with the seller's plan.
+enum PlacementTerm {
+  WEEK
+  CYCLE
+  INCLUDED
+}
+
 model PlacementPeriod {
   id       String                @id @default(uuid())
   startsAt DateTime // Sunday 00:00 this period goes/went live
@@ -900,10 +911,37 @@ model LotteryWinner {
   @@map("lottery_winners")
 }
 
-// One paid (or random-filled) slot for one page/category in one period.
-// `slotNumber` is a dense 1..SLOT_COUNT draw position within
+// One paid purchase or included-week claim. A CYCLE row covers four
+// consecutive weeks starting at startsAt. An INCLUDED row is the single
+// week that comes with the plan for monthKey, and it does not roll over.
+model PlacementBooking {
+  id              String            @id @default(uuid())
+  sellerProfileId String
+  pageType        PlacementPageType
+  categoryId      String?
+  term            PlacementTerm
+  startsAt        DateTime
+  weekCount       Int
+  priceCents      Int
+  stripePaymentId String?           @unique
+  monthKey        String?
+  weekIndex       Int?
+  createdAt       DateTime          @default(now())
+
+  sellerProfile SellerProfile          @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  category      Category?              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  slots         FeaturedSlotPurchase[]
+
+  @@index([sellerProfileId, monthKey])
+  @@index([pageType, categoryId, startsAt])
+  @@map("placement_bookings")
+}
+
+// One paid (or random-filled, or included) slot for one page/category in one
+// period. `slotNumber` is a dense 1..SLOT_COUNT draw position within
 // (period, pageType, categoryId) — see lib/placement.ts for the slot-count
-// constant and purchase/fill logic.
+// constant and purchase/fill logic. A four-week purchase keeps the price on
+// the first week and writes the later weeks at $0, linked by bookingId.
 model FeaturedSlotPurchase {
   id                String            @id @default(uuid())
   periodId          String
@@ -915,14 +953,18 @@ model FeaturedSlotPurchase {
   isRandomFill      Boolean           @default(false) // true = system auto-filled an unsold slot at Sunday finalize, not a real purchase
   featuredProductId String? // cascade-assigned product when isRandomFill and the seller holds other placements this period; null = use their #1 marketingPriority product
   stripePaymentId   String?           @unique // null when isRandomFill; unique so a retried webhook cannot insert two slots for one charge
+  term              PlacementTerm     @default(WEEK)
+  bookingId         String?
   purchasedAt       DateTime          @default(now())
 
-  period        PlacementPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  sellerProfile SellerProfile   @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
-  category      Category?       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  period        PlacementPeriod   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  sellerProfile SellerProfile     @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  category      Category?         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  booking       PlacementBooking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@unique([periodId, pageType, categoryId, slotNumber])
   @@index([periodId, pageType, categoryId])
+  @@index([bookingId])
   @@map("featured_slot_purchases")
 }
 
@@ -1006,6 +1048,7 @@ model GalleryProfile {
   addonPurchases GalleryAddonPurchase[]
   samplePhotos  GallerySamplePhoto[]
   messageThreads MessageThread[]
+  marketplaceApplication MarketplaceApplication?
 
   @@map("gallery_profiles")
 }
@@ -1291,4 +1334,93 @@ model CommissionOffer {
 
   @@index([threadId, createdAt])
   @@map("commission_offers")
+}
+
+// ---------------------------------------------------------------------------
+// Application queue
+// Artist and gallery applications move SUBMITTED -> VETTING, then to one of
+// AUTO_APPROVED, NEEDS_REVIEW, or AUTO_DECLINED. An applicant who was not
+// accepted may appeal once. The owner then records APPROVED or DECLINED.
+// SellerProfile.approvalStatus and GalleryProfile.applicationStatus stay the
+// storefront gate. This table is the review the owner and Vivian share.
+// ---------------------------------------------------------------------------
+
+enum ApplicationKind {
+  ARTIST
+  GALLERY
+}
+
+enum ApplicationPipelineStatus {
+  SUBMITTED
+  VETTING
+  AUTO_APPROVED
+  NEEDS_REVIEW
+  AUTO_DECLINED
+  APPEALED
+  APPROVED
+  DECLINED
+}
+
+enum VettingVerdict {
+  PASS
+  REVIEW
+  FAIL
+}
+
+enum VettingConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model MarketplaceApplication {
+  id               String                    @id @default(uuid())
+  kind             ApplicationKind
+  sellerProfileId  String?                   @unique
+  galleryProfileId String?                   @unique
+  status           ApplicationPipelineStatus @default(SUBMITTED)
+  appealToken      String                    @unique
+
+  applicantName String
+  email         String
+  discipline    String?
+  websiteUrl    String?
+  instagramUrl  String?
+  portfolioUrl  String?
+
+  verdict     VettingVerdict?
+  confidence  VettingConfidence?
+  summary     String?           @db.Text
+  findings    Json?
+  rulesFailed String[]          @default([])
+  checkedAt   DateTime?
+  checkedBy   String?
+
+  appealMessage String?   @db.Text
+  appealLinks   String[]  @default([])
+  appealedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sellerProfile  SellerProfile?          @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  galleryProfile GalleryProfile?         @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
+  events         ApplicationAuditEvent[]
+
+  @@index([status, createdAt])
+  @@map("marketplace_applications")
+}
+
+model ApplicationAuditEvent {
+  id            String   @id @default(uuid())
+  applicationId String
+  action        String
+  actor         String
+  note          String?  @db.Text
+  createdAt     DateTime @default(now())
+
+  application MarketplaceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@map("application_audit_events")
 }

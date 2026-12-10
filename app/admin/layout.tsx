@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { requireAdmin } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { WAITING_STATUSES } from "@/lib/vetting";
 
 // Every request under /admin runs this layout first — requireAdmin() is the
 // actual security boundary (proxy.ts only does a coarse "are you logged in
@@ -11,6 +13,7 @@ import { requireAdmin } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 const NAV_LINKS = [
+  { href: "/admin/applications", label: "Applications" },
   { href: "/admin/sellers", label: "Sellers" },
   { href: "/admin/galleries", label: "Galleries" },
   { href: "/admin/trade", label: "Trade" },
@@ -24,6 +27,9 @@ const NAV_LINKS = [
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const admin = await requireAdmin();
+  const waiting = await prisma.marketplaceApplication.count({
+    where: { status: { in: [...WAITING_STATUSES] } },
+  });
 
   return (
     <div className="admin-layout">
@@ -35,7 +41,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <ul className="admin-nav">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
-              <Link href={link.href}>{link.label}</Link>
+              <Link href={link.href}>
+                {link.label}
+                {link.href === "/admin/applications" ? <span className="admin-nav-badge">{waiting}</span> : null}
+              </Link>
             </li>
           ))}
         </ul>

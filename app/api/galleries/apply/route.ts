@@ -5,8 +5,11 @@ import { getCurrentUser } from "@/lib/current-user";
 import { FOUNDING_GALLERY_CAP, isGalleryPlanId } from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
 import { clientIp, clientUserAgent } from "@/lib/request-meta";
+import { dispatchQueuedApplication, queueApplication } from "@/lib/application-pipeline";
+import { logError } from "@/lib/log";
 import { sendAudienceEmail } from "@/lib/audience-mail";
 import { slugify } from "@/lib/slug";
+import { disciplineLabel, linksFromSocial } from "@/lib/vetting";
 import { requiredTerms } from "@/lib/terms";
 import { validateGalleryApplication, type GalleryApplicationInput } from "@/lib/validation/pathApplications";
 
@@ -98,15 +101,29 @@ export async function POST(request: NextRequest) {
         signupPath: "GALLERY" as const,
       })),
     });
-    return gallery;
+    const links = linksFromSocial(gallery.websiteUrl, [gallery.instagramUrl]);
+    const applicationId = await queueApplication(tx, {
+      kind: "GALLERY",
+      galleryProfileId: gallery.id,
+      applicantName: gallery.galleryName,
+      email: user.email,
+      discipline: disciplineLabel(null, gallery.mediums),
+      ...links,
+    });
+    return { gallery, applicationId };
   });
 
   await sendAudienceEmail({
     id: "gallery-welcome",
     to: user.email,
     firstName: user.firstName ?? "there",
-    galleryName: created.galleryName,
+    galleryName: created.gallery.galleryName,
   });
+  try {
+    await dispatchQueuedApplication(created.applicationId);
+  } catch (err) {
+    logError("vetting.dispatch", err, { applicationId: created.applicationId });
+  }
 
-  return NextResponse.json({ id: created.id, foundingClaim }, { status: 201 });
+  return NextResponse.json({ id: created.gallery.id, foundingClaim }, { status: 201 });
 }

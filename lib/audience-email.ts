@@ -80,9 +80,9 @@ function dollars(cents: number): string {
 function artistPlanSentences(): string[] {
   const [top, featured, artist] = SELLER_PLANS;
   return [
-    `Top Artist, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, the Top Artist badge, and first consideration for Artist of the Week and our newsletter.`,
-    `Featured Artist, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, placement on category pages, the Featured Artist badge and basic sales stats.`,
-    `Artist, ${dollars(artist.monthlyPriceCents)} a month: a standard shop page with up to 15 listings, and the option to buy highlight spots.`,
+    `Top Artist, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, the Top Artist badge, one homepage week every month, and first consideration for Artist of the Week and our newsletter.`,
+    `Featured Artist, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, one subcategory highlight week every month, the Featured Artist badge and basic sales stats.`,
+    `Artist, ${dollars(artist.monthlyPriceCents)} a month: a standard shop page with up to 15 listings, and one category highlight week every month.`,
     `Every plan begins with a ${TRIAL_DAYS}-day free trial, and you can change plans at any time. At launch there is no UpSycle commission on your sales. Buyers pay shipping and a buyer service fee on top of your price. Your payout is the full price of the work. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.`,
   ];
 }
@@ -98,6 +98,7 @@ function galleryPlanSentences(): string[] {
       return `${plan.name}, ${plan.summary}: ${monthly} a month, or ${annual} a year.`;
     }),
     "Every gallery artist receives Featured Artist visibility. You can upgrade any artist to Top Artist for $12 a month. UpSycle takes no commission from the gallery on sales. Your payout is the full price of the work. Buyers pay shipping and a buyer service fee on top of the price. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.",
+    `Every gallery plan begins with a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually.`,
     `Our first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for the next ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. Annual billing is 10 times the monthly price, which includes two months. The founding offer applies to the plan, not to add-ons.`,
   ];
 }
@@ -193,6 +194,7 @@ export interface AudienceEmailInput {
   foundingArtist?: boolean;
   note?: string;
   prelaunch?: string | null;
+  reachOutUrl?: string;
 }
 
 function origin(input: AudienceEmailInput): string {
@@ -313,8 +315,8 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
         `Congratulations. After a careful review, ${shop} is approved for UpSycle Market. We selected you for the quality and authenticity of your work, and we are glad to have you.`,
         "Your storefront takes about 30 minutes. You can save your progress and return any time with the same link.",
         gallery
-          ? "1. Your story. Add your gallery profile and logo. 2. Your work. Invite your artists by email. Each artist is reviewed individually. 3. Your plan. Confirm your gallery plan. You can pay monthly or annually. Annual billing is 10 times the monthly price, which includes two months. Founding Galleries receive 3 months free. 4. Your payouts. Connect the gallery's bank account through Stripe, our payment partner. Use the gallery's business details. Payouts go to the gallery, for the full price of each work. UpSycle never sees or stores your bank details. 5. Publish. When your payout account is verified, your shop goes live."
-          : "1. Your story. Add a portrait, a photo of your studio and a few lines about your practice. 2. Your work. Upload your first listings. Each piece needs a clean main photo, a close-up, an in-room shot for scale, a side or back view and a process shot. 3. Your plan. Choose your plan and begin your 7-day free trial. 4. Your payouts. Connect your bank account through Stripe, our payment partner. Stripe will ask for your legal name, tax details and bank account. UpSycle never sees or stores them. Your payout is the full price of the work. 5. Publish. When your payout account is verified, your shop goes live.",
+          ? `1. Your story. Add your gallery profile and logo. 2. Your work. Invite your artists by email. Each artist is reviewed individually. 3. Your plan. Confirm your gallery plan and begin your ${TRIAL_DAYS}-day free trial. You can pay monthly or annually. Annual billing is 10 times the monthly price, which includes two months. Founding Galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. 4. Your payouts. Connect the gallery's bank account through Stripe, our payment partner. Use the gallery's business details. Payouts go to the gallery, for the full price of each work. UpSycle never sees or stores your bank details. 5. Publish. When your payout account is verified, your shop goes live.`
+          : `1. Your story. Add a portrait, a photo of your studio and a few lines about your practice. 2. Your work. Upload your first listings. Each piece needs a clean main photo, a close-up, an in-room shot for scale, a side or back view and a process shot. 3. Your plan. Choose your plan and begin your ${TRIAL_DAYS}-day free trial. 4. Your payouts. Connect your bank account through Stripe, our payment partner. Stripe will ask for your legal name, tax details and bank account. UpSycle never sees or stores them. Your payout is the full price of the work. 5. Publish. When your payout account is verified, your shop goes live.`,
         "Once you are live, our curators consider every artist for Artist of the Week, social spotlights and our newsletter.",
         "Questions at any step? Write to support@upsyclemarket.com and a person will answer.",
       ],
@@ -356,16 +358,20 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
     });
   }
 
+  const reachOut = input.reachOutUrl?.trim();
   return renderLetter({
     id: "application-rejected",
     logoUrl: logo(input),
     subject: "An update on your UpSycle Market application",
     preview: "Our decision after review.",
+    button: reachOut ? { label: "Reach out to Victoria", href: reachOut } : undefined,
     paragraphs: [
       `Hi ${first},`,
       "Thank you for the care you put into your application. After review, it is not a fit for the roster we are building right now.",
       input.note?.trim() || "This decision is about the current roster, not the quality of your practice.",
-      "You are welcome to write to support@upsyclemarket.com if you have a question.",
+      reachOut
+        ? "If you would like Victoria to look again, use the link in this letter. One message is enough."
+        : "You are welcome to write to support@upsyclemarket.com if you have a question.",
     ],
     footer: "You are receiving this because you applied at upsyclemarket.com.",
   });

@@ -20,6 +20,12 @@ import {
   type BillingInterval,
   type SellerTierId,
 } from "../lib/tiers";
+import {
+  PLACEMENT_LOOKUP_KEYS,
+  placementLookupKey,
+  placementSlotPriceCents,
+  type PlacementPage,
+} from "../lib/placement-terms";
 
 const PORTAL_METADATA_KEY = "upsycle_portal";
 const PORTAL_METADATA_VALUE = "seller_plans";
@@ -53,6 +59,15 @@ async function main() {
       const unitAmount = interval === "year" ? planAnnualPriceCents(plan.id) : plan.monthlyPriceCents;
       const priceId = await ensurePrice(stripe, product.id, lookupKey, unitAmount, interval);
       priceIds.set(lookupKey, priceId);
+    }
+  }
+
+  for (const pageType of Object.keys(PLACEMENT_LOOKUP_KEYS) as PlacementPage[]) {
+    for (const term of ["WEEK", "CYCLE"] as const) {
+      const lookupKey = placementLookupKey(pageType, term);
+      const pageName = pageType === "HOME" ? "Home" : pageType === "SUBCATEGORY" ? "Subcategory" : "Category";
+      const name = term === "CYCLE" ? `UpSycle ${pageName} highlight, 4 weeks` : `UpSycle ${pageName} highlight, one week`;
+      await ensureOneTimePrice(stripe, lookupKey, placementSlotPriceCents(pageType, term), name);
     }
   }
 
@@ -130,6 +145,63 @@ async function ensurePrice(
     resource: "price",
     id: created.id,
     detail: `${lookupKey} ${unitAmount} cents. Open subscriptions keep their current price until they change plans.`,
+  });
+  return created.id;
+}
+
+async function ensurePlacementProduct(stripe: Stripe, lookupKey: string, name: string): Promise<string> {
+  const found = await stripe.products.search({
+    query: `active:'true' AND metadata['upsycle_placement_key']:'${lookupKey}'`,
+    limit: 1,
+  });
+  const existing = found.data[0];
+  if (existing) {
+    if (existing.name !== name) {
+      const updated = await stripe.products.update(existing.id, { name, tax_code: SELLER_PLAN_TAX_CODE });
+      log({ action: "updated", resource: "product", id: updated.id, detail: name });
+      return updated.id;
+    }
+    log({ action: "unchanged", resource: "product", id: existing.id, detail: name });
+    return existing.id;
+  }
+  const created = await stripe.products.create({
+    name,
+    tax_code: SELLER_PLAN_TAX_CODE,
+    metadata: { upsycle_placement_key: lookupKey, upsycle_role: "placement" },
+  });
+  log({ action: "created", resource: "product", id: created.id, detail: name });
+  return created.id;
+}
+
+async function ensureOneTimePrice(stripe: Stripe, lookupKey: string, unitAmount: number, name: string): Promise<string> {
+  const productId = await ensurePlacementProduct(stripe, lookupKey, name);
+  const listed = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
+  const current = listed.data[0];
+  const matches =
+    current &&
+    current.unit_amount === unitAmount &&
+    current.currency === "usd" &&
+    current.tax_behavior === "exclusive" &&
+    !current.recurring &&
+    current.product === productId;
+  if (current && matches) {
+    log({ action: "unchanged", resource: "price", id: current.id, detail: lookupKey });
+    return current.id;
+  }
+  const created = await stripe.prices.create({
+    product: productId,
+    currency: "usd",
+    unit_amount: unitAmount,
+    tax_behavior: "exclusive",
+    lookup_key: lookupKey,
+    transfer_lookup_key: Boolean(current),
+    metadata: { lookup_key: lookupKey },
+  });
+  log({
+    action: current ? "replaced" : "created",
+    resource: "price",
+    id: created.id,
+    detail: `${lookupKey} ${unitAmount} cents, one time.`,
   });
   return created.id;
 }

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import BillingIntervalToggle from "@/components/billing/BillingIntervalToggle";
+import PlanBenefitList, { SocialFeaturesNote } from "@/components/plans/PlanBenefitList";
+import { artistPlanCard } from "@/lib/plan-benefits";
 import {
   COMPARISON_ROWS,
   SELLER_PLANS,
@@ -52,16 +54,9 @@ export default function PlanPricing() {
                   {formatTierPrice(priceCentsForInterval(plan.id, interval))}
                   <span className="ml-1 font-sans text-[0.95rem] text-[rgba(255,235,228,0.72)]">{cadence}</span>
                 </div>
-                <ul className="mt-5 mb-6 flex flex-1 list-none flex-col gap-[9px]">
-                  {plan.highlights.map((item) => (
-                    <li
-                      key={item}
-                      className="relative pl-[18px] text-[0.8rem] leading-snug text-[#FFEBE4] before:absolute before:top-[0.45em] before:left-0 before:h-[7px] before:w-[7px] before:bg-[#C78A6E]"
-                    >
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex-1">
+                  <PlanBenefitList card={artistPlanCard(plan.id)} />
+                </div>
                 <Link
                   href={sellerApplyHref(plan.id, interval)}
                   className={`${plan.popular ? "btn-primary" : "btn-secondary"} w-full text-center`}
@@ -71,6 +66,7 @@ export default function PlanPricing() {
               </article>
             ))}
           </div>
+          <SocialFeaturesNote />
         </div>
       </section>
 

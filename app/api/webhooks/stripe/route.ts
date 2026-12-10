@@ -20,7 +20,10 @@ import { getStripeClient, getStripeWebhookSecret } from "@/lib/stripe";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPlacementSlot } from "@/lib/placement-fulfillment";
-import { PAID_SLOT_COUNT, placementSlotPriceCents } from "@/lib/placement";
+import { placementSlotPriceCents } from "@/lib/placement";
+import { recordPaidPlacement } from "@/lib/placement-booking";
+import { addonCycleConfig } from "@/lib/addon-cycle";
+import { fourWeekWindow, isPaidPlacementTerm, weekKey, type PaidPlacementTerm } from "@/lib/placement-terms";
 import { parseStoredCartLines } from "@/lib/stored-cart";
 import { paymentIntentIdFromSession, refundStripePayment } from "@/lib/stripe-refund";
 import { checkoutEventShouldFulfill } from "@/lib/stripe-events";
@@ -264,12 +267,21 @@ async function handlePlacementSlotPurchase(
   const stripe = getStripeClient();
 
   try {
+    const term: PaidPlacementTerm = isPaidPlacementTerm(metadata.term) ? metadata.term : "WEEK";
     const result = await fulfillPlacementSlot({
       paymentStatus: session.payment_status,
       amountTotal: session.amount_total,
-      expectedPriceCents: placementSlotPriceCents(pageType),
-      findExisting: () => prisma.featuredSlotPurchase.findUnique({ where: { stripePaymentId }, select: { id: true } }),
-      assignSlot: () => assignPlacementSlot({ periodId, pageType, categoryId, sellerProfileId, stripePaymentId }),
+      expectedPriceCents: placementSlotPriceCents(pageType, term),
+      findExisting: async () => {
+        const booking = await prisma.placementBooking.findUnique({
+          where: { stripePaymentId },
+          select: { id: true },
+        });
+        if (booking) return booking;
+        return prisma.featuredSlotPurchase.findUnique({ where: { stripePaymentId }, select: { id: true } });
+      },
+      assignSlot: () =>
+        assignPlacementSlot({ periodId, pageType, categoryId, sellerProfileId, stripePaymentId, term }),
       refund: async (amountCents) => {
         if (!paymentIntentId) {
           throw new Error("Paid session is missing a payment intent, so it cannot be refunded.");
@@ -358,41 +370,21 @@ async function assignPlacementSlot(input: {
   categoryId: string | null;
   sellerProfileId: string;
   stripePaymentId: string;
+  term: PaidPlacementTerm;
 }): Promise<{ id: string } | null> {
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.stripePaymentId})::bigint)`;
-    const already = await tx.featuredSlotPurchase.findUnique({
-      where: { stripePaymentId: input.stripePaymentId },
-      select: { id: true },
-    });
-    if (already) return already;
-
-    const taken = await tx.featuredSlotPurchase.findMany({
-      where: { periodId: input.periodId, pageType: input.pageType, categoryId: input.categoryId },
-      select: { slotNumber: true },
-    });
-    const takenSet = new Set(taken.map((slot) => slot.slotNumber));
-    let slotNumber: number | null = null;
-    for (let n = 1; n <= PAID_SLOT_COUNT; n++) {
-      if (!takenSet.has(n)) {
-        slotNumber = n;
-        break;
-      }
-    }
-    if (slotNumber === null) return null;
-
-    return tx.featuredSlotPurchase.create({
-      data: {
-        periodId: input.periodId,
-        pageType: input.pageType,
-        categoryId: input.categoryId,
-        slotNumber,
-        sellerProfileId: input.sellerProfileId,
-        priceCents: placementSlotPriceCents(input.pageType),
-        isRandomFill: false,
-        stripePaymentId: input.stripePaymentId,
-      },
-      select: { id: true },
-    });
+  const period = await prisma.placementPeriod.findUnique({ where: { id: input.periodId } });
+  if (!period) return null;
+  const cycle = fourWeekWindow(period.startsAt, addonCycleConfig());
+  const weekStarts = input.term === "CYCLE" ? (cycle.open ? cycle.weekStarts : []) : [weekKey(period.startsAt)];
+  if (weekStarts.length === 0) return null;
+  return recordPaidPlacement({
+    periodId: input.periodId,
+    pageType: input.pageType,
+    categoryId: input.categoryId,
+    sellerProfileId: input.sellerProfileId,
+    stripePaymentId: input.stripePaymentId,
+    term: input.term,
+    priceCents: placementSlotPriceCents(input.pageType, input.term),
+    weekStarts,
   });
 }

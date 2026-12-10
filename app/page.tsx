@@ -6,11 +6,11 @@ import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placemen
 import { publicSellerWhere, publiclyListedProductWhere } from "@/lib/public-catalog";
 import { publicStockWhere } from "@/lib/sold-listing";
 import {
-  assignTopArtistWeeks,
   homepagePlacement,
   monthKeyFromDate,
   weeksInMonth,
 } from "@/lib/top-artist-rotation";
+import { planIncludedHomeWeeks } from "@/lib/included-highlight";
 import ProductCard from "@/components/ProductCard";
 import ViewAllLink from "@/components/ViewAllLink";
 import { productCardInclude } from "@/lib/browse";
@@ -161,7 +161,7 @@ export default async function Home() {
   const now = new Date();
   const { weekIndex, weekCount } = weeksInMonth(now);
   const monthKey = monthKeyFromDate(now);
-  const [topArtists, weekOverrides] = await Promise.all([
+  const [topArtists, weekOverrides, homeClaims] = await Promise.all([
     prisma.sellerProfile.findMany({
       where: { tier: "TIER_1", ...publicSellerWhere(now) },
       select: { id: true },
@@ -170,8 +170,19 @@ export default async function Home() {
       where: { kind: "TOP_ARTIST_WEEK", active: true, monthKey, weekIndex },
       orderBy: { position: "asc" },
     }),
+    prisma.placementBooking.findMany({
+      where: { term: "INCLUDED", pageType: "HOME", monthKey },
+      select: { sellerProfileId: true, weekIndex: true },
+    }),
   ]);
-  const automaticWeek = assignTopArtistWeeks(topArtists, weekCount)[weekIndex] ?? [];
+  const automaticWeek =
+    planIncludedHomeWeeks(
+      topArtists,
+      weekCount,
+      homeClaims.flatMap((claim) =>
+        claim.weekIndex === null ? [] : [{ sellerId: claim.sellerProfileId, weekIndex: claim.weekIndex }],
+      ),
+    ).weeks[weekIndex] ?? [];
   const scheduled = weekOverrides.some((row) => row.sellerProfileId)
     ? weekOverrides.flatMap((row) => (row.sellerProfileId ? [{ id: row.sellerProfileId }] : []))
     : automaticWeek;
