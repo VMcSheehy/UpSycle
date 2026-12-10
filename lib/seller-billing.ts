@@ -6,6 +6,7 @@ import type { SellerSubscriptionStatus } from "@prisma/client";
 import type Stripe from "stripe";
 import {
   FOUNDING_OFFER,
+  TRIAL_DAYS,
   type BillingInterval,
   type SellerTierId,
   tierFromLookupKey,
@@ -151,7 +152,7 @@ export function evaluateFoundingEligibility(input: {
 }
 
 export function trialDaysForCheckout(founder: boolean): number {
-  return founder ? FOUNDING_OFFER.trialDays : 7;
+  return founder ? FOUNDING_OFFER.trialDays : TRIAL_DAYS;
 }
 
 export function randomIntegrationSuffix(bytes = crypto.getRandomValues(new Uint8Array(8))): string {
@@ -390,7 +391,7 @@ export function billingBanner(
     return {
       tone: "info",
       message:
-        "Choose a plan to publish your shop. New sellers get a 7-day free trial. Founding Artist sellers get 90 days free, then 50% off for 9 months.",
+        `Choose a plan to publish your shop. New sellers get a ${TRIAL_DAYS}-day free trial. Founding Artist sellers get 90 days free, then 50% off for 9 months.`,
     };
   }
   if (record.status === "TRIALING" && record.trialEnd) {

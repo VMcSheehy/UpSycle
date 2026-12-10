@@ -3,7 +3,7 @@
 // includes two months. Studio $79, Collective $149, and Showcase $299 become
 // $790, $1,490, and $2,990 a year.
 
-import { ANNUAL_MONTHS_BILLED, annualPriceCents, type BillingInterval } from "@/lib/tiers";
+import { ANNUAL_MONTHS_BILLED, TRIAL_DAYS, annualPriceCents, type BillingInterval } from "@/lib/tiers";
 
 export type GalleryPlanId = "STUDIO" | "COLLECTIVE" | "SHOWCASE" | "ENTERPRISE";
 
@@ -55,6 +55,26 @@ export const FOUNDING_GALLERY_DISCOUNT_PERCENT = 25;
 export const FOUNDING_GALLERY_DISCOUNT_MONTHS = 9;
 
 export const GALLERY_ANNUAL_NOTE = `Annual billing is ${ANNUAL_MONTHS_BILLED} times the monthly price, which includes two months.`;
+
+/** Regular gallery subscriptions. Founding galleries keep FOUNDING_GALLERY_FREE_DAYS. */
+export function galleryTrialDays(founding: boolean): number {
+  return founding ? FOUNDING_GALLERY_FREE_DAYS : TRIAL_DAYS;
+}
+
+export interface GalleryFaqItem {
+  question: string;
+  answer: string;
+}
+
+/** Gallery FAQ copy. The trial length and founding offer come from this file. */
+export function galleryFaqItems(): GalleryFaqItem[] {
+  return [
+    {
+      question: "When does a gallery plan start billing?",
+      answer: `After a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually. ${GALLERY_ANNUAL_NOTE} The first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. That offer applies to the plan, not to add-ons.`,
+    },
+  ];
+}
 
 const BY_ID = new Map(GALLERY_PLANS.map((plan) => [plan.id, plan]));
 

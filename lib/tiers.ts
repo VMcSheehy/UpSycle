@@ -8,7 +8,8 @@
 // Add-on checkout is not in this release. Lookup keys are shaped so a later
 // add-on can bill a different price for each tier.
 
-export const TRIAL_DAYS = 7;
+/** Regular seller trial. Founding Artist keeps FOUNDING_OFFER.trialDays. */
+export const TRIAL_DAYS = 14;
 
 export const ANNUAL_MONTHS_BILLED = 10;
 
@@ -60,11 +61,11 @@ export const SELLER_PLANS: SellerPlan[] = [
     tierLabel: "Tier 1",
     name: "Top Artist",
     monthlyPriceCents: 3999,
-    audience: "For established sellers, about $2,000+ a month in sales.",
+    audience: "For established artists with about $2,000 or more a month in sales.",
     popular: false,
-    pickerSummary: "1 week on the homepage every month, best lottery odds, unlimited listings.",
+    pickerSummary: "One free highlight week a month on the home page, best lottery odds, unlimited listings.",
     highlights: [
-      "1 week on the homepage every month",
+      "One free highlight week a month on the home page",
       "Best weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Unlimited listings",
@@ -77,7 +78,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 30",
       photos: "Up to 15",
       lottery: "Best odds",
-      placement: "1 week on the homepage every month",
+      placement: "One free highlight week a month on the home page",
       search: "Highest",
       badge: "Top Artist",
       newsletter: "Monthly feature",
@@ -90,10 +91,11 @@ export const SELLER_PLANS: SellerPlan[] = [
     tierLabel: "Tier 2",
     name: "Featured Artist",
     monthlyPriceCents: 2499,
-    audience: "For growing sellers ready to be discovered on category pages.",
+    audience: "For artists ready to be discovered on category pages.",
     popular: true,
-    pickerSummary: "Most popular. Category featured spots and up to 50 listings.",
+    pickerSummary: "Most popular. One free highlight week a month on a subcategory page, and up to 50 listings.",
     highlights: [
+      "One free highlight week a month on a subcategory page",
       "Featured on category pages",
       "Medium weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
@@ -107,7 +109,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 20",
       photos: "Up to 10",
       lottery: "Medium odds",
-      placement: "Category pages",
+      placement: "One free highlight week a month on a subcategory page",
       search: "Above Tier 3",
       badge: "Featured Artist",
       newsletter: "Rotation",
@@ -120,10 +122,11 @@ export const SELLER_PLANS: SellerPlan[] = [
     tierLabel: "Tier 3",
     name: "Artist",
     monthlyPriceCents: 1499,
-    audience: "For new or small sellers, about $0 to $500 a month.",
+    audience: "For artists beginning on UpSycle, with sales up to about $500 a month.",
     popular: false,
-    pickerSummary: "A standard shop, a lottery entry, and the option to buy highlight spots.",
+    pickerSummary: "One free highlight week a month on a category page, a lottery entry, and paid highlight spots.",
     highlights: [
+      "One free highlight week a month on a category page",
       "A standard shop page",
       "An entry in the weekly spotlight lottery",
       "Sold pieces stay visible for 7 days",
@@ -136,7 +139,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 12",
       photos: "Up to 5",
       lottery: "Standard entry",
-      placement: "—",
+      placement: "One free highlight week a month on a category page",
       search: "Standard",
       badge: "—",
       newsletter: "—",

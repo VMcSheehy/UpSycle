@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: SubcategoryBrowseProps): Prom
   if (!subcategory?.parent) return { title: "Category not found — UpSycle Market" };
   return {
     title: `${subcategory.name} — ${subcategory.parent.name} — UpSycle Market`,
-    description: `Shop original ${subcategory.name} in ${subcategory.parent.name}.`,
+    description: `Shop original ${subcategory.name} in ${subcategory.parent.name} from independent artists on UpSycle Market.`,
   };
 }
 

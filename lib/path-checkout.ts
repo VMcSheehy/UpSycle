@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 
 import { prisma } from "@/lib/prisma";
-import { FOUNDING_GALLERY_FREE_DAYS, isGalleryPlanId } from "@/lib/gallery-plans";
+import { galleryTrialDays, isGalleryPlanId } from "@/lib/gallery-plans";
 
 function subscriptionId(session: Stripe.Checkout.Session): string | null {
   if (!session.subscription) return null;
@@ -43,14 +43,14 @@ export async function recordPathCheckout(session: Stripe.Checkout.Session): Prom
         session.metadata?.billingInterval === "year" || session.metadata?.billingInterval === "month"
           ? session.metadata.billingInterval
           : gallery.billingInterval;
-      const trialEndsAt = gallery.foundingClaim ? new Date(Date.now() + FOUNDING_GALLERY_FREE_DAYS * 24 * 60 * 60 * 1000) : null;
+      const trialEndsAt = new Date(Date.now() + galleryTrialDays(Boolean(gallery.foundingClaim)) * 24 * 60 * 60 * 1000);
       const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id ?? null;
       await prisma.galleryProfile.update({
         where: { id: galleryId },
         data: {
           plan,
           billingInterval,
-          billingStatus: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
+          billingStatus: "TRIALING",
           trialEndsAt,
           stripeSubscriptionId: incomingSubscriptionId,
           stripeCustomerId: customerId,
@@ -67,13 +67,13 @@ export async function recordPathCheckout(session: Stripe.Checkout.Session): Prom
             create: {
               sellerProfileId: gallery.sellerProfileId,
               tierPlanId: tierPlan.id,
-              status: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
+              status: "TRIALING",
               stripeSubscriptionId: incomingSubscriptionId,
               billingInterval,
               trialEnd: trialEndsAt,
             },
             update: {
-              status: gallery.foundingClaim ? "TRIALING" : "ACTIVE",
+              status: "TRIALING",
               billingInterval,
               trialEnd: trialEndsAt,
             },

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import BillingIntervalToggle from "@/components/billing/BillingIntervalToggle";
 import {
+  TRIAL_DAYS,
   formatTierPrice,
   priceCentsForInterval,
   type BillingInterval,
@@ -143,7 +144,7 @@ export default function SellerPlanPicker({
           ? "Switching plans is prorated. A Founding Artist discount stays on the plan."
           : foundingOffer
             ? "An admin has marked your shop for the Founding Artist offer: 90 days free, then 50% off for 9 months."
-            : "Enter FOUNDING50 if you have it. The first 50 sellers get 90 days free, then 50% off for 9 months. Everyone else gets a 7-day trial."}
+            : `Enter FOUNDING50 if you have it. The first 50 sellers get 90 days free, then 50% off for 9 months. Everyone else gets a ${TRIAL_DAYS}-day trial.`}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" className="btn-primary" onClick={startCheckout} disabled={pending !== null || samePlan}>
