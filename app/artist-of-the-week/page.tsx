@@ -14,7 +14,7 @@ export default async function ArtistOfTheWeekPage({ searchParams }: { searchPara
     <ArtistListing
       eyebrow="This month"
       title="Top Artist weeks"
-      intro="Each Top Artist is scheduled for one week on the homepage. This is the full list those weeks are drawn from."
+      intro="Each Top Artist plan includes one homepage week a month. This is the list those weeks are drawn from. Paid highlights are separate."
       {...result}
       hrefFor={(next) => `/artist-of-the-week?page=${next}`}
     />

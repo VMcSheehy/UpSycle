@@ -22,6 +22,9 @@ import {
 import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
 import { monthKeyFromDate, weeksInMonth } from "../lib/top-artist-rotation";
 import { planById } from "../lib/tiers";
+import { addonCycleConfig, upcomingAddonCycle } from "../lib/addon-cycle";
+import { PAID_SLOT_CYCLE_PRICE_CENTS } from "../lib/placement-terms";
+import { monthWeeks } from "../lib/included-highlight";
 
 loadEnv();
 
@@ -331,6 +334,7 @@ async function clearDemo() {
     await prisma.orderItem.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.shipment.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.featuredSlotPurchase.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
+    await prisma.placementBooking.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.lotteryWinner.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
   }
   if (userIds.length > 0) {
@@ -935,18 +939,19 @@ async function main() {
     }
   }
 
+  const activeStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - now.getUTCDay()));
   const period = await prisma.placementPeriod.create({
     data: {
-      startsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - now.getUTCDay())),
-      endsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 7)),
+      startsAt: activeStart,
+      endsAt: new Date(activeStart.getTime() + 7 * 24 * 60 * 60 * 1000),
       status: "ACTIVE",
     },
   });
-  const purchaseWindowStart = new Date(period.endsAt);
-  await prisma.placementPeriod.create({
+  const nextCycle = upcomingAddonCycle(now, addonCycleConfig({}));
+  const pendingPeriod = await prisma.placementPeriod.create({
     data: {
-      startsAt: purchaseWindowStart,
-      endsAt: new Date(purchaseWindowStart.getTime() + 7 * 24 * 60 * 60 * 1000),
+      startsAt: nextCycle.cycleStart,
+      endsAt: new Date(nextCycle.cycleStart.getTime() + 7 * 24 * 60 * 60 * 1000),
       status: "PENDING",
     },
   });
@@ -974,6 +979,98 @@ async function main() {
         featuredProductId: spot.productId,
         priceCents: 999,
         stripePaymentId: `demo_slot_${index + 1}`,
+        term: "WEEK",
+      },
+    });
+  }
+
+  const monthWeeksThisMonth = monthWeeks(monthKey);
+  const claimWeek = monthWeeksThisMonth.find((week) => week.sunday && week.sunday.getTime() + 7 * 24 * 60 * 60 * 1000 > now.getTime()) ?? monthWeeksThisMonth[0];
+  const jonah = sellerIds.get("jonah-reed");
+  const sofia = sellerIds.get("sofia-berg");
+  const aisha = sellerIds.get("aisha-rahman");
+  const woodworking = categoryBySlug.get("woodworking");
+  const glass = categoryBySlug.get("glass");
+  if (jonah && woodworking && claimWeek?.sunday) {
+    const included = await prisma.placementBooking.create({
+      data: {
+        sellerProfileId: jonah,
+        pageType: "SUBCATEGORY",
+        categoryId: woodworking,
+        term: "INCLUDED",
+        startsAt: claimWeek.sunday,
+        weekCount: 1,
+        priceCents: 0,
+        monthKey,
+        weekIndex: claimWeek.weekIndex,
+      },
+    });
+    if (claimWeek.sunday.getTime() === period.startsAt.getTime()) {
+      await prisma.featuredSlotPurchase.create({
+        data: {
+          periodId: period.id,
+          pageType: "SUBCATEGORY",
+          categoryId: woodworking,
+          slotNumber: 1,
+          sellerProfileId: jonah,
+          priceCents: 0,
+          term: "INCLUDED",
+          bookingId: included.id,
+        },
+      });
+    }
+  }
+  if (sofia && glass && claimWeek?.sunday) {
+    const included = await prisma.placementBooking.create({
+      data: {
+        sellerProfileId: sofia,
+        pageType: "CATEGORY",
+        categoryId: glass,
+        term: "INCLUDED",
+        startsAt: claimWeek.sunday,
+        weekCount: 1,
+        priceCents: 0,
+        monthKey,
+        weekIndex: claimWeek.weekIndex,
+      },
+    });
+    if (claimWeek.sunday.getTime() === period.startsAt.getTime()) {
+      await prisma.featuredSlotPurchase.create({
+        data: {
+          periodId: period.id,
+          pageType: "CATEGORY",
+          categoryId: glass,
+          slotNumber: 1,
+          sellerProfileId: sofia,
+          priceCents: 0,
+          term: "INCLUDED",
+          bookingId: included.id,
+        },
+      });
+    }
+  }
+  if (aisha) {
+    const cycleBooking = await prisma.placementBooking.create({
+      data: {
+        sellerProfileId: aisha,
+        pageType: "HOME",
+        term: "CYCLE",
+        startsAt: pendingPeriod.startsAt,
+        weekCount: 4,
+        priceCents: PAID_SLOT_CYCLE_PRICE_CENTS.HOME,
+        stripePaymentId: "demo_cycle_aisha",
+      },
+    });
+    await prisma.featuredSlotPurchase.create({
+      data: {
+        periodId: pendingPeriod.id,
+        pageType: "HOME",
+        slotNumber: 1,
+        sellerProfileId: aisha,
+        priceCents: PAID_SLOT_CYCLE_PRICE_CENTS.HOME,
+        term: "CYCLE",
+        bookingId: cycleBooking.id,
+        stripePaymentId: "demo_cycle_aisha_week",
       },
     });
   }

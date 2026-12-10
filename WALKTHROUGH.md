@@ -27,7 +27,7 @@ Open http://localhost:3000. The black bar at the top is the role switcher. It si
 - Sold badges, still inside the 7-day window: Desert Collar, After the Fire, Smoke Vessel, Walnut Bench.
 - Northlight Gallery is approved on the Showcase plan, billed annually. Atelier Sol is a pending Collective application.
 - Elena Voss is the approved trade account (Voss Studio). Maya Chen is the collector. The Admin role opens the review screens.
-- This month’s Top Artist weeks are filled in. Four paid Highlighted spots are filled by Featured Artist shops.
+- This month’s Top Artist weeks are filled in. Four paid Highlighted spots are filled by Featured Artist shops. Jonah has this month’s included subcategory week, Sofia has the included category week, and Aisha has a four-week homepage spot on the next cycle. Paid spots are extra.
 
 ## Click path
 

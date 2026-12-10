@@ -88,7 +88,7 @@ export function addonWindowLetter(input: {
     ? `This is a last invitation to choose placement for the cycle that begins ${starts}. The window closes at 12:00 a.m. UTC on ${closes}.`
     : `The window is open for the cycle that runs from ${starts} through ${ends}. You may choose from ${opens} until 12:00 a.m. UTC on ${closes}.`;
   const note =
-    "Highlighted spots are priced per week. The weekly spotlight lottery continues with your plan. Open your marketing page to choose a spot while a purchase window is live.";
+    "Every plan includes one highlight week each month, and an unused week does not roll over. You can also buy one week or all 4 weeks of the cycle. Open your marketing page to claim the included week or buy a spot while a purchase window is live.";
   const textLines = [
     subject,
     "",

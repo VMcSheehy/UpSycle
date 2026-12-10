@@ -50,11 +50,15 @@ describe("add-on selection window", () => {
   it("lists the live highlight prices", () => {
     const names = addonOfferings().map((offering) => `${offering.name} ${offering.priceLabel}`);
     expect(names).toEqual([
-      "Home highlight $9.99 a week",
-      "Subcategory highlight $7.99 a week",
-      "Category highlight $5.99 a week",
+      "Home highlight $9.99 a week, or $34.99 for 4 weeks",
+      "Subcategory highlight $7.99 a week, or $27.99 for 4 weeks",
+      "Category highlight $5.99 a week, or $20.99 for 4 weeks",
+      "Included highlight Included with your plan",
       "Weekly spotlight Included with your plan",
     ]);
+    const open = addonOfferings().map((offering) => offering.detail).join(" ");
+    expect(open).toContain("does not roll over");
+    expect(open).toContain("Save $4.97");
   });
 });
 
@@ -74,6 +78,12 @@ describe("campaign letters", () => {
       "A last invitation, before the window closes",
       "This week on UpSycle",
     ]);
+    expect(previews[0]?.letter.text).toContain("$34.99");
+    expect(previews[0]?.letter.text).toContain("$9.99");
+    expect(previews[0]?.letter.text).toContain("does not roll over");
+    expect(previews[1]?.letter.text).toContain("$27.99");
+    expect(previews[1]?.letter.text).toContain("$20.99");
+    expect(previews[1]?.letter.text).toContain("does not roll over");
     for (const preview of previews) {
       const colors = preview.letter.html.match(/#[0-9A-Fa-f]{3,8}/g) ?? [];
       for (const color of colors) {

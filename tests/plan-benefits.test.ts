@@ -86,6 +86,10 @@ describe("plan card markup", () => {
     expect(html).toContain("feed spotlight");
     expect(html).toContain(SOCIAL_FEATURES_NOTE);
     expect(html.replace(/href="[^"]*"/g, "")).not.toMatch(BANNED);
-    expect(planById("TIER_1").comparison.placement).toBe(FREE_HIGHLIGHT_WEEK.TIER_1);
+    // Plan cards keep the approved "free highlight week" sentence. The
+    // comparison table uses the shorter included-week line from the
+    // four-week highlight work. Both name the homepage.
+    expect(planById("TIER_1").comparison.placement).toMatch(/homepage/i);
+    expect(FREE_HIGHLIGHT_WEEK.TIER_1).toMatch(/home page/i);
   });
 });

@@ -170,6 +170,15 @@ export default function FaqPage() {
                 </p>
               </div>
               <div>
+                <h2 className={questionClass}>Does my plan include a highlight week?</h2>
+                <p className={answerClass}>
+                  Yes. Every artist plan includes one highlight week each month, and it does not roll
+                  over. Top Artist includes a homepage week. Featured Artist includes a subcategory
+                  week. Artist includes a category week. Reserve it from the marketing page. A one-week
+                  or four-week paid spot is extra and does not replace that week.
+                </p>
+              </div>
+              <div>
                 <h2 className={questionClass}>How does the subscription work?</h2>
                 <p className={answerClass}>
                   The terms say a subscription renews each month until you cancel it. You can

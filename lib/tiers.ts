@@ -5,8 +5,10 @@
 // Annual prices are 10x the monthly price (two months included).
 // Gallery plans and Trade Pro are not in this catalog.
 //
-// Add-on checkout is not in this release. Lookup keys are shaped so a later
-// add-on can bill a different price for each tier.
+// Highlight prices are in lib/placement-terms.ts. A later tier-priced add-on
+// can still use upsycle_addon_<name>_t1, _t2, and _t3.
+
+import { placementSlotPriceCents } from "@/lib/placement-terms";
 
 /** Regular seller trial. Founding Artist keeps FOUNDING_OFFER.trialDays. */
 export const TRIAL_DAYS = 14;
@@ -63,9 +65,10 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 3999,
     audience: "For established artists with about $2,000 or more a month in sales.",
     popular: false,
-    pickerSummary: "One free highlight week a month on the home page, best lottery odds, unlimited listings.",
+    pickerSummary: "One free homepage week every month, best lottery odds, unlimited listings.",
     highlights: [
-      "One free highlight week a month on the home page",
+      "1 homepage week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "Best weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Unlimited listings",
@@ -78,12 +81,12 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 30",
       photos: "Up to 15",
       lottery: "Best odds",
-      placement: "One free highlight week a month on the home page",
+      placement: "1 homepage week every month",
       search: "Highest",
       badge: "Top Artist",
       newsletter: "Monthly feature",
       analytics: "Full sales & traffic",
-      paidHighlights: "Optional",
+      paidHighlights: "Extra",
     },
   },
   {
@@ -93,9 +96,10 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 2499,
     audience: "For artists ready to be discovered on category pages.",
     popular: true,
-    pickerSummary: "Most popular. One free highlight week a month on a subcategory page, and up to 50 listings.",
+    pickerSummary: "Most popular. One free subcategory week every month and up to 50 listings.",
     highlights: [
-      "One free highlight week a month on a subcategory page",
+      "1 subcategory week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "Featured on category pages",
       "Medium weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
@@ -109,12 +113,12 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 20",
       photos: "Up to 10",
       lottery: "Medium odds",
-      placement: "One free highlight week a month on a subcategory page",
+      placement: "1 subcategory week every month",
       search: "Above Tier 3",
       badge: "Featured Artist",
       newsletter: "Rotation",
       analytics: "Basic stats",
-      paidHighlights: "Optional",
+      paidHighlights: "Extra",
     },
   },
   {
@@ -124,27 +128,27 @@ export const SELLER_PLANS: SellerPlan[] = [
     monthlyPriceCents: 1499,
     audience: "For artists beginning on UpSycle, with sales up to about $500 a month.",
     popular: false,
-    pickerSummary: "One free highlight week a month on a category page, a lottery entry, and paid highlight spots.",
+    pickerSummary: "A standard shop, one free category week every month, and a lottery entry.",
     highlights: [
-      "One free highlight week a month on a category page",
+      "1 category week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "A standard shop page",
       "An entry in the weekly spotlight lottery",
       "Sold pieces stay visible for 7 days",
       "Up to 15 listings",
       "Up to 12 works on the artist page",
-      "Buy paid highlight spots anytime",
     ],
     comparison: {
       listings: "Up to 15",
       shopProducts: "Up to 12",
       photos: "Up to 5",
       lottery: "Standard entry",
-      placement: "One free highlight week a month on a category page",
+      placement: "1 category week every month",
       search: "Standard",
       badge: "—",
       newsletter: "—",
       analytics: "—",
-      paidHighlights: "Available",
+      paidHighlights: "Extra",
     },
   },
 ];
@@ -314,6 +318,10 @@ export interface SellerFaqItem {
 /** Seller FAQ copy. Prices and the trial length are filled from this file. */
 export function sellerFaqItems(): SellerFaqItem[] {
   return [
+    {
+      question: "What highlight week is included?",
+      answer: `Every plan includes one highlight week each month, and it does not roll over. Top Artist includes a homepage week. Featured Artist includes a subcategory week. Artist includes a category week. Reserve it from your marketing page. Paid spots are extra: one week is ${formatTierPrice(placementSlotPriceCents("HOME"))} on the homepage, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY"))} on a subcategory, and ${formatTierPrice(placementSlotPriceCents("CATEGORY"))} on a category. All 4 weeks of a cycle are ${formatTierPrice(placementSlotPriceCents("HOME", "CYCLE"))}, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY", "CYCLE"))}, and ${formatTierPrice(placementSlotPriceCents("CATEGORY", "CYCLE"))}.`,
+    },
     {
       question: "Can I change plans later?",
       answer:

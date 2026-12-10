@@ -6,7 +6,7 @@
 // length are config, with a four-week cycle and a seven-day window as the
 // defaults. Highlight prices come from lib/placement.ts.
 
-import { PAID_SLOT_PRICE_CENTS } from "@/lib/placement";
+import { PAID_SLOT_CYCLE_PRICE_CENTS, PAID_SLOT_PRICE_CENTS, placementCycleSavingsCents } from "@/lib/placement-terms";
 import { formatTierPrice } from "@/lib/tiers";
 
 export interface AddonCycleConfig {
@@ -120,23 +120,31 @@ export function formatCycleDate(date: Date): string {
   }).format(date);
 }
 
-/** What an artist can choose. Prices are the live highlight prices, per week. */
+/** What an artist can choose. Weekly prices, the four-week cycle price, and the included week. */
 export function addonOfferings(): AddonOffering[] {
+  const homeSave = formatTierPrice(placementCycleSavingsCents("HOME"));
+  const subSave = formatTierPrice(placementCycleSavingsCents("SUBCATEGORY"));
+  const categorySave = formatTierPrice(placementCycleSavingsCents("CATEGORY"));
   return [
     {
       name: "Home highlight",
-      priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.HOME)} a week`,
-      detail: "A highlighted place on the homepage.",
+      priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.HOME)} a week, or ${formatTierPrice(PAID_SLOT_CYCLE_PRICE_CENTS.HOME)} for 4 weeks`,
+      detail: `One week, or every week of the cycle. Save ${homeSave} against four separate weeks. Top Artist already includes one homepage week each month. Paid spots are extra.`,
     },
     {
       name: "Subcategory highlight",
-      priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.SUBCATEGORY)} a week`,
-      detail: "A highlighted place on a subcategory page.",
+      priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.SUBCATEGORY)} a week, or ${formatTierPrice(PAID_SLOT_CYCLE_PRICE_CENTS.SUBCATEGORY)} for 4 weeks`,
+      detail: `One week, or every week of the cycle. Save ${subSave}. Featured Artist already includes one subcategory week each month.`,
     },
     {
       name: "Category highlight",
-      priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.CATEGORY)} a week`,
-      detail: "A highlighted place on a category page.",
+      priceLabel: `${formatTierPrice(PAID_SLOT_PRICE_CENTS.CATEGORY)} a week, or ${formatTierPrice(PAID_SLOT_CYCLE_PRICE_CENTS.CATEGORY)} for 4 weeks`,
+      detail: `One week, or every week of the cycle. Save ${categorySave}. Artist already includes one category week each month.`,
+    },
+    {
+      name: "Included highlight",
+      priceLabel: "Included with your plan",
+      detail: "One highlight week each month. Top Artist: homepage. Featured Artist: a subcategory. Artist: a category. Claim it from your dashboard. It does not roll over.",
     },
     {
       name: "Weekly spotlight",
