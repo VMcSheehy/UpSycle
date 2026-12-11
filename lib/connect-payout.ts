@@ -4,7 +4,7 @@ import { connectTransferDecision, connectTransfersBySeller } from "@/lib/platfor
 import { sellerDeliveryConfirmed } from "@/lib/shipping";
 import { prisma } from "@/lib/prisma";
 import { getStripeClient } from "@/lib/stripe";
-import { stripeKeyMode } from "@/lib/stripe-mode";
+import { connectMutationsAllowed, stripeKeyMode } from "@/lib/stripe-mode";
 import { logInfo } from "@/lib/log";
 
 function chargeIdFromPaymentIntent(paymentIntent: Stripe.PaymentIntent): string | null {
@@ -14,9 +14,9 @@ function chargeIdFromPaymentIntent(paymentIntent: Stripe.PaymentIntent): string 
 }
 
 /**
- * Sends one test-mode transfer per seller for the item price only.
+ * Sends one transfer per seller for the item price only.
  * A second delivery of the same order does not transfer again.
- * Live keys and missing payout accounts are recorded as skipped.
+ * Live keys, a turned-off Connect flag, and missing payout accounts are recorded as skipped.
  */
 export async function sendConnectTransfersForOrder(orderId: string): Promise<void> {
   const order = await prisma.order.findUnique({
@@ -35,7 +35,8 @@ export async function sendConnectTransfersForOrder(orderId: string): Promise<voi
   });
   if (!order?.stripePaymentId) return;
 
-  const mode = stripeKeyMode();
+  const connectOn = connectMutationsAllowed();
+  const mode = connectOn ? "test" : stripeKeyMode() === "live" ? "live" : "missing";
   const transfers = connectTransfersBySeller(order.items);
   const sellers = await prisma.sellerProfile.findMany({
     where: { id: { in: transfers.map((transfer) => transfer.sellerProfileId) } },
@@ -44,7 +45,7 @@ export async function sendConnectTransfersForOrder(orderId: string): Promise<voi
   const byId = new Map(sellers.map((seller) => [seller.id, seller]));
 
   let chargeId: string | null = null;
-  if (mode === "test" && order.stripePaymentId.startsWith("pi_")) {
+  if (connectOn && order.stripePaymentId.startsWith("pi_")) {
     const paymentIntent = await getStripeClient().paymentIntents.retrieve(order.stripePaymentId);
     chargeId = chargeIdFromPaymentIntent(paymentIntent);
   }

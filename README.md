@@ -21,11 +21,14 @@ Copy `.env.example` to `.env`.
 
 - `STRIPE_SECRET_KEY` — test secret or, preferably, a restricted test key (`rk_test_...`). The setup script refuses `sk_live_` and `rk_live_`.
 - `STRIPE_WEBHOOK_SECRET` — signing secret for `/api/webhooks/stripe`.
+- `STRIPE_CONNECT_ENABLED` — set to `true` to create Connect accounts and send transfers. It defaults off in production. A live key is never used, even when this is true. Test mode only.
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` — test publishable key. Hosted Checkout does not need it in the browser.
 - `SITE_URL` — origin used for Checkout and portal return URLs, for example `http://localhost:3000`.
 - `BILLING_GRACE_DAYS` — optional, default 7.
 
 In production, keep the secret key and webhook secret in AWS Secrets Manager (`upsycle/stripe/secret-key` and `upsycle/stripe/webhook-secret`). Do not put them in the repo.
+
+`vercel.json` turns on Vercel deployments for the `main` branch, which is the preview.
 
 A restricted key for the app needs Checkout Sessions, Customer Portal sessions, Customers, Subscriptions, Subscription Schedules, Prices (read), and Invoices (read). The setup script also needs Products, Prices (write), Coupons, Promotion Codes, and Portal configurations. Use a separate restricted key for that script.
 

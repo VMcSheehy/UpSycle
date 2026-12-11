@@ -52,8 +52,7 @@ async function main() {
 
   const priceIds = new Map<string, string>();
   for (const plan of SELLER_PLANS) {
-    const tierNumber = plan.id === "TIER_1" ? "1" : plan.id === "TIER_2" ? "2" : "3";
-    const product = await ensureProduct(stripe, plan.id, `UpSycle Tier ${tierNumber}`, plan.name);
+    const product = await ensureProduct(stripe, plan.id, plan.name, plan.name);
     for (const interval of ["month", "year"] as const) {
       const lookupKey = sellerPlanLookupKey(plan.id, interval);
       const unitAmount = interval === "year" ? planAnnualPriceCents(plan.id) : plan.monthlyPriceCents;

@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/site-url";
 import { ensureExpressAccount, expressOnboardingUrl } from "@/lib/stripe-connect";
-import { stripeKeyMode } from "@/lib/stripe-mode";
+import { connectMutationsAllowed, stripeKeyMode } from "@/lib/stripe-mode";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,12 @@ export async function POST() {
   if (stripeKeyMode() !== "test") {
     return NextResponse.json(
       { error: "Bank onboarding runs in Stripe test mode only. UpSycle never sees or stores bank details." },
+      { status: 503 },
+    );
+  }
+  if (!connectMutationsAllowed()) {
+    return NextResponse.json(
+      { error: "Payout setup is turned off. Set STRIPE_CONNECT_ENABLED=true to open it in test mode." },
       { status: 503 },
     );
   }
