@@ -44,6 +44,7 @@ import { breakdownFromLines } from "@/lib/trade-pricing";
 import { syncConnectAccount } from "@/lib/connect-account-sync";
 import { ensureOrderThreads } from "@/lib/messages/threads";
 import { fulfillCommissionDeposit } from "@/lib/messages/commission";
+import { recordTradeApprovalHold } from "@/lib/trade-hold";
 
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("stripe-signature");
@@ -192,11 +193,26 @@ async function handleCartCheckout(
 
   const paymentIntentId = paymentIntentIdFromSession(session.payment_intent);
   const stripe = getStripeClient();
+  const lines = parseStoredCartLines(pending.linesJson);
+  let holdAuthorized = false;
+  let holdCaptured = false;
+  if (metadata.tradeHold === "true") {
+    if (!paymentIntentId) {
+      return NextResponse.json({ error: "Trade hold is missing a payment intent." }, { status: 500 });
+    }
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    holdAuthorized = paymentIntent.status === "requires_capture" || paymentIntent.status === "succeeded";
+    holdCaptured = paymentIntent.status === "succeeded";
+    if (!holdAuthorized) {
+      return NextResponse.json({ received: true, ignored: "hold_not_authorized" });
+    }
+  }
 
   try {
     const result = await fulfillPaidCart({
       paymentStatus: session.payment_status,
       amountTotal: session.amount_total,
+      holdAuthorized,
       stripePaymentId,
       pending: {
         buyerId: pending.buyerId,
@@ -206,7 +222,7 @@ async function handleCartCheckout(
         tradeOrder: pending.tradeOrder,
         conciergeProjectId: pending.conciergeProjectId,
         conciergeFeeCents: pending.conciergeFeeCents,
-        lines: parseStoredCartLines(pending.linesJson),
+        lines,
         status: pending.status,
         stripePaymentId: pending.stripePaymentId,
         refundDueCents: pending.refundDueCents,
@@ -232,6 +248,16 @@ async function handleCartCheckout(
       if (result.orderId) {
         await attachOrderShipments(result.orderId, pending.shipmentsJson);
         await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
+        if (metadata.tradeHold === "true" && paymentIntentId) {
+          await recordTradeApprovalHold({
+            orderId: result.orderId,
+            buyerId: pending.buyerId,
+            paymentIntentId,
+            amountCents: pending.totalAmountCents,
+            shippingCents: lines?.reduce((sum, line) => sum + line.shippingCostCents, 0) ?? 0,
+            captured: holdCaptured,
+          });
+        }
       }
       return NextResponse.json({ received: true, orderId: result.orderId });
     }
@@ -240,8 +266,21 @@ async function handleCartCheckout(
     }
     await attachOrderShipments(result.orderId, pending.shipmentsJson);
     await recordReceipt(stripe, session, stripePaymentId, result.orderId);
-    await sendConnectTransfersForOrder(result.orderId);
     await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
+    if (metadata.tradeHold === "true" && paymentIntentId) {
+      await recordTradeApprovalHold({
+        orderId: result.orderId,
+        buyerId: pending.buyerId,
+        paymentIntentId,
+        amountCents: pending.totalAmountCents,
+        shippingCents: lines?.reduce((sum, line) => sum + line.shippingCostCents, 0) ?? 0,
+        captured: holdCaptured,
+      });
+      if (!holdCaptured) {
+        return NextResponse.json({ received: true, orderId: result.orderId, hold: true });
+      }
+    }
+    await sendConnectTransfersForOrder(result.orderId);
     await notifyOrderPlaced(result.orderId, result.refundedCents);
     await notifySellersOfTradeOrder(result.orderId);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });

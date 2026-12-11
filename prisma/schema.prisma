@@ -752,6 +752,7 @@ model Order {
   // First-touch and last-touch social attribution copied from checkout.
   attribution      Json?
   messageThreads   MessageThread[]
+  tradeApprovalHold TradeApprovalHold?
 
   @@index([conciergeProjectId])
 
@@ -1242,8 +1243,39 @@ model TradeProfile {
 
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   conciergeProjects ConciergeProject[]
+  approvalHolds     TradeApprovalHold[]
 
   @@map("trade_profiles")
+}
+
+enum TradeHoldStatus {
+  HELD
+  CAPTURED
+  RELEASED
+}
+
+// A 7-day card authorization on a Trade Pro order. The charge is the full
+// amount, including carrier shipping. It is captured on approval and cancelled
+// if the hold expires or an admin releases it. Nothing ships before capture.
+model TradeApprovalHold {
+  id                     String          @id @default(uuid())
+  orderId                String          @unique
+  tradeProfileId         String
+  stripePaymentIntentId  String          @unique
+  amountCents            Int
+  shippingCents          Int
+  status                 TradeHoldStatus @default(HELD)
+  expiresAt              DateTime
+  capturedAt             DateTime?
+  releasedAt             DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tradeProfile TradeProfile @relation(fields: [tradeProfileId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@map("trade_approval_holds")
 }
 
 enum ConciergeProjectStatus {

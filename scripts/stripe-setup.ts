@@ -26,6 +26,7 @@ import {
   placementSlotPriceCents,
   type PlacementPage,
 } from "../lib/placement-terms";
+import { TRADE_PRO_ANNUAL_CENTS, TRADE_PRO_LOOKUP_KEY } from "../lib/trade-program";
 
 const PORTAL_METADATA_KEY = "upsycle_portal";
 const PORTAL_METADATA_VALUE = "seller_plans";
@@ -71,6 +72,7 @@ async function main() {
     }
   }
 
+  await ensureTradeProPrice(stripe);
   const couponId = await ensureFoundingCoupon(stripe);
   await ensureFoundingPromo(stripe, couponId);
   await ensurePortal(stripe, priceIds);
@@ -286,6 +288,56 @@ async function ensurePortal(stripe: Stripe, priceIds: Map<string, string>) {
     business_profile: { headline: "Manage your UpSycle shop plan" },
   });
   log({ action: "created", resource: "portal_configuration", id: created.id });
+}
+
+async function ensureTradeProPrice(stripe: Stripe): Promise<void> {
+  const found = await stripe.products.search({
+    query: `active:'true' AND metadata['upsycle_role']:'trade_pro'`,
+    limit: 1,
+  });
+  let productId = found.data[0]?.id;
+  if (!productId) {
+    const created = await stripe.products.create({
+      name: "Trade Pro",
+      description: "Annual Trade Pro membership for interior designers.",
+      metadata: { upsycle_role: "trade_pro" },
+    });
+    productId = created.id;
+    log({ action: "created", resource: "product", id: created.id, detail: "Trade Pro" });
+  } else if (found.data[0]?.name !== "Trade Pro") {
+    const updated = await stripe.products.update(productId, { name: "Trade Pro" });
+    log({ action: "updated", resource: "product", id: updated.id, detail: "Trade Pro" });
+  } else {
+    log({ action: "unchanged", resource: "product", id: productId, detail: "Trade Pro" });
+  }
+
+  const listed = await stripe.prices.list({ lookup_keys: [TRADE_PRO_LOOKUP_KEY], limit: 1 });
+  const current = listed.data[0];
+  const matches =
+    current &&
+    current.unit_amount === TRADE_PRO_ANNUAL_CENTS &&
+    current.currency === "usd" &&
+    current.recurring?.interval === "year" &&
+    current.product === productId;
+  if (current && matches) {
+    log({ action: "unchanged", resource: "price", id: current.id, detail: TRADE_PRO_LOOKUP_KEY });
+    return;
+  }
+  const created = await stripe.prices.create({
+    product: productId,
+    currency: "usd",
+    unit_amount: TRADE_PRO_ANNUAL_CENTS,
+    lookup_key: TRADE_PRO_LOOKUP_KEY,
+    transfer_lookup_key: Boolean(current),
+    recurring: { interval: "year" },
+    metadata: { lookup_key: TRADE_PRO_LOOKUP_KEY },
+  });
+  log({
+    action: current ? "replaced" : "created",
+    resource: "price",
+    id: created.id,
+    detail: `${TRADE_PRO_LOOKUP_KEY} ${TRADE_PRO_ANNUAL_CENTS} cents a year.`,
+  });
 }
 
 function isMissing(err: unknown): boolean {
