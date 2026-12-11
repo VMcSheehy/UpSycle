@@ -81,6 +81,11 @@ export const GALLERY_ADDONS: GalleryAddon[] = [
 
 const BY_KEY = new Map(GALLERY_ADDONS.map((addon) => [addon.key, addon]));
 
+/** One catalog price per add-on. Founding discounts do not apply. */
+export function galleryAddonLookupKey(key: string): string {
+  return `upsycle_gallery_addon_${key}`;
+}
+
 export function galleryAddonByKey(key: string | null | undefined): GalleryAddon | null {
   if (!key) return null;
   return BY_KEY.get(key) ?? null;

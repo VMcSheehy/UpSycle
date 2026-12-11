@@ -1,7 +1,8 @@
 import type Stripe from "stripe";
 
 import { prisma } from "@/lib/prisma";
-import { galleryTrialDays, isGalleryPlanId } from "@/lib/gallery-plans";
+import { scheduleFoundingGalleryCoupon } from "@/lib/gallery-schedule";
+import { FOUNDING_GALLERY_METADATA_KEY, galleryTrialDays, isGalleryPlanId } from "@/lib/gallery-plans";
 
 function subscriptionId(session: Stripe.Checkout.Session): string | null {
   if (!session.subscription) return null;
@@ -58,6 +59,14 @@ export async function recordPathCheckout(session: Stripe.Checkout.Session): Prom
       });
       if (customerId) {
         await prisma.user.update({ where: { id: gallery.userId }, data: { stripeCustomerId: customerId } });
+      }
+      const founding =
+        gallery.foundingClaim || session.metadata?.[FOUNDING_GALLERY_METADATA_KEY] === "true";
+      if (founding) {
+        if (!incomingSubscriptionId) {
+          throw new Error("Founding gallery checkout is missing a subscription, so the discount was not scheduled.");
+        }
+        await scheduleFoundingGalleryCoupon(incomingSubscriptionId);
       }
       if (gallery.sellerProfileId) {
         const tierPlan = await prisma.tierPlan.findUnique({ where: { tier: "TIER_2" } });

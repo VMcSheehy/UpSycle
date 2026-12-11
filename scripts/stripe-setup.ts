@@ -26,6 +26,18 @@ import {
   placementSlotPriceCents,
   type PlacementPage,
 } from "../lib/placement-terms";
+import { GALLERY_ADDONS, galleryAddonLookupKey } from "../lib/gallery-addons";
+import {
+  FOUNDING_GALLERY_CAP,
+  FOUNDING_GALLERY_COUPON_ID,
+  FOUNDING_GALLERY_DISCOUNT_MONTHS,
+  FOUNDING_GALLERY_DISCOUNT_PERCENT,
+  GALLERY_PLANS,
+  galleryBasePriceCents,
+  galleryExtraArtistLookupKey,
+  galleryExtraArtistPriceCents,
+  galleryPlanLookupKey,
+} from "../lib/gallery-plans";
 
 const PORTAL_METADATA_KEY = "upsycle_portal";
 const PORTAL_METADATA_VALUE = "seller_plans";
@@ -71,6 +83,7 @@ async function main() {
     }
   }
 
+  await ensureGalleryCatalog(stripe);
   const couponId = await ensureFoundingCoupon(stripe);
   await ensureFoundingPromo(stripe, couponId);
   await ensurePortal(stripe, priceIds);
@@ -286,6 +299,167 @@ async function ensurePortal(stripe: Stripe, priceIds: Map<string, string>) {
     business_profile: { headline: "Manage your UpSycle shop plan" },
   });
   log({ action: "created", resource: "portal_configuration", id: created.id });
+}
+
+async function ensureGalleryCatalog(stripe: Stripe): Promise<void> {
+  for (const plan of GALLERY_PLANS) {
+    const productId = await ensureCatalogProduct(
+      stripe,
+      "upsycle_gallery_plan",
+      plan.id.toLowerCase(),
+      plan.name,
+      `${plan.name} gallery plan. ${plan.summary}.`,
+    );
+    for (const interval of ["month", "year"] as const) {
+      await ensureCatalogPrice(
+        stripe,
+        productId,
+        galleryPlanLookupKey(plan.id, interval),
+        galleryBasePriceCents(plan.id, interval),
+        { interval },
+      );
+    }
+  }
+
+  const extraProductId = await ensureCatalogProduct(
+    stripe,
+    "upsycle_gallery_plan",
+    "enterprise_extra",
+    "Additional represented artist",
+    "Each artist past 30 on an Enterprise gallery plan.",
+  );
+  for (const interval of ["month", "year"] as const) {
+    await ensureCatalogPrice(
+      stripe,
+      extraProductId,
+      galleryExtraArtistLookupKey(interval),
+      galleryExtraArtistPriceCents("ENTERPRISE", interval),
+      { interval },
+    );
+  }
+
+  for (const addon of GALLERY_ADDONS) {
+    const productId = await ensureCatalogProduct(
+      stripe,
+      "upsycle_gallery_addon",
+      addon.key,
+      addon.name,
+      addon.description,
+    );
+    await ensureCatalogPrice(
+      stripe,
+      productId,
+      galleryAddonLookupKey(addon.key),
+      addon.priceCents,
+      addon.interval === "month" ? { interval: "month" } : null,
+    );
+  }
+
+  await ensureGalleryFoundingCoupon(stripe);
+}
+
+async function ensureCatalogProduct(
+  stripe: Stripe,
+  metadataKey: string,
+  metadataValue: string,
+  name: string,
+  description: string,
+): Promise<string> {
+  const found = await stripe.products.search({
+    query: `active:'true' AND metadata['${metadataKey}']:'${metadataValue}'`,
+    limit: 1,
+  });
+  const existing = found.data[0];
+  if (existing) {
+    if (existing.name !== name || existing.description !== description) {
+      const updated = await stripe.products.update(existing.id, { name, description });
+      log({ action: "updated", resource: "product", id: updated.id, detail: name });
+      return updated.id;
+    }
+    log({ action: "unchanged", resource: "product", id: existing.id, detail: name });
+    return existing.id;
+  }
+  const created = await stripe.products.create({
+    name,
+    description,
+    metadata: { [metadataKey]: metadataValue, upsycle_role: metadataKey },
+  });
+  log({ action: "created", resource: "product", id: created.id, detail: name });
+  return created.id;
+}
+
+async function ensureCatalogPrice(
+  stripe: Stripe,
+  productId: string,
+  lookupKey: string,
+  unitAmount: number,
+  recurring: { interval: "month" | "year"; interval_count?: number } | null,
+): Promise<string> {
+  const listed = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
+  const current = listed.data[0];
+  const intervalCount = recurring?.interval_count ?? 1;
+  const matches =
+    current &&
+    current.unit_amount === unitAmount &&
+    current.currency === "usd" &&
+    current.product === productId &&
+    (recurring
+      ? current.recurring?.interval === recurring.interval && (current.recurring.interval_count ?? 1) === intervalCount
+      : !current.recurring);
+  if (current && matches) {
+    log({ action: "unchanged", resource: "price", id: current.id, detail: lookupKey });
+    return current.id;
+  }
+  const created = await stripe.prices.create({
+    product: productId,
+    currency: "usd",
+    unit_amount: unitAmount,
+    lookup_key: lookupKey,
+    transfer_lookup_key: Boolean(current),
+    ...(recurring ? { recurring: { interval: recurring.interval, interval_count: intervalCount } } : {}),
+    metadata: { lookup_key: lookupKey },
+  });
+  log({
+    action: current ? "replaced" : "created",
+    resource: "price",
+    id: created.id,
+    detail: `${lookupKey} ${unitAmount} cents${recurring ? "" : ", one time"}.`,
+  });
+  return created.id;
+}
+
+async function ensureGalleryFoundingCoupon(stripe: Stripe): Promise<void> {
+  try {
+    const existing = await stripe.coupons.retrieve(FOUNDING_GALLERY_COUPON_ID);
+    if (
+      existing.percent_off !== FOUNDING_GALLERY_DISCOUNT_PERCENT ||
+      existing.duration !== "repeating" ||
+      existing.duration_in_months !== FOUNDING_GALLERY_DISCOUNT_MONTHS
+    ) {
+      throw new Error(
+        `Coupon ${FOUNDING_GALLERY_COUPON_ID} already exists with different terms. Create a new coupon id instead of editing it.`,
+      );
+    }
+    log({ action: "unchanged", resource: "coupon", id: existing.id });
+    return;
+  } catch (err) {
+    if (!isMissing(err)) throw err;
+  }
+  const created = await stripe.coupons.create({
+    id: FOUNDING_GALLERY_COUPON_ID,
+    name: "Founding Gallery 25% off for 9 months",
+    percent_off: FOUNDING_GALLERY_DISCOUNT_PERCENT,
+    duration: "repeating",
+    duration_in_months: FOUNDING_GALLERY_DISCOUNT_MONTHS,
+    max_redemptions: FOUNDING_GALLERY_CAP,
+    metadata: { upsycle: "founding_gallery" },
+  });
+  log({
+    action: "created",
+    resource: "coupon",
+    id: created.id,
+    detail: "25% off for 9 months after the 90-day trial, first 20 galleries",
+  });
 }
 
 function isMissing(err: unknown): boolean {
