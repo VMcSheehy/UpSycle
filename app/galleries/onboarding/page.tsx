@@ -33,7 +33,8 @@ export default async function GalleryOnboardingPage() {
       <TradeDisclosurePanel acknowledged={acknowledged} />
       <p className="mb-6 text-[var(--muted2)]">
         {approvedArtists} of {gallery.artists.length} artists are approved. The shop publishes only after payouts are verified and the gallery plan is active.
-        Billing is {gallery.billingStatus.toLowerCase()}. Plan: {gallery.plan}, {gallery.billingInterval === "year" ? "annual" : "monthly"}.
+        Billing is {gallery.billingStatus.toLowerCase()}. Plan: {gallery.plan},{" "}
+        {gallery.billingInterval === "year" ? "annual" : gallery.billingInterval === "quarter" ? "every 3 months" : "monthly"}.
       </p>
       <div className="mb-8 flex flex-wrap gap-3">
         <Link href="/galleries/addons" className="btn-secondary">Gallery add-ons</Link>

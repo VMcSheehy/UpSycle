@@ -26,6 +26,13 @@ import {
   placementSlotPriceCents,
   type PlacementPage,
 } from "../lib/placement-terms";
+import {
+  SHOWCASE_QUARTER_INTERVAL_COUNT,
+  galleryPlanById,
+  galleryStripeRecurring,
+  showcasePriceLookupKey,
+  showcaseQuarterlyPriceCents,
+} from "../lib/gallery-plans";
 
 const PORTAL_METADATA_KEY = "upsycle_portal";
 const PORTAL_METADATA_VALUE = "seller_plans";
@@ -71,6 +78,7 @@ async function main() {
     }
   }
 
+  await ensureShowcaseCadence(stripe);
   const couponId = await ensureFoundingCoupon(stripe);
   await ensureFoundingPromo(stripe, couponId);
   await ensurePortal(stripe, priceIds);
@@ -286,6 +294,84 @@ async function ensurePortal(stripe: Stripe, priceIds: Map<string, string>) {
     business_profile: { headline: "Manage your UpSycle shop plan" },
   });
   log({ action: "created", resource: "portal_configuration", id: created.id });
+}
+
+async function ensureShowcaseCadence(stripe: Stripe): Promise<void> {
+  const plan = galleryPlanById("SHOWCASE");
+  // TODO(pricing): plan.monthlyPriceCents is still a placeholder. Do not invent a replacement.
+  const productId = await ensureShowcaseProduct(stripe, plan.name);
+  await ensureShowcasePrice(stripe, productId, showcasePriceLookupKey("month"), plan.monthlyPriceCents, galleryStripeRecurring("month"));
+  await ensureShowcasePrice(
+    stripe,
+    productId,
+    showcasePriceLookupKey("quarter"),
+    showcaseQuarterlyPriceCents(),
+    galleryStripeRecurring("quarter"),
+  );
+  if (galleryStripeRecurring("quarter").interval_count !== SHOWCASE_QUARTER_INTERVAL_COUNT) {
+    throw new Error("Showcase quarterly billing must use interval_count 3.");
+  }
+}
+
+async function ensureShowcaseProduct(stripe: Stripe, name: string): Promise<string> {
+  const found = await stripe.products.search({
+    query: `active:'true' AND metadata['upsycle_gallery_plan']:'showcase'`,
+    limit: 1,
+  });
+  const existing = found.data[0];
+  if (existing) {
+    if (existing.name !== name) {
+      const updated = await stripe.products.update(existing.id, { name, description: "Showcase gallery plan." });
+      log({ action: "updated", resource: "product", id: updated.id, detail: name });
+      return updated.id;
+    }
+    log({ action: "unchanged", resource: "product", id: existing.id, detail: name });
+    return existing.id;
+  }
+  const created = await stripe.products.create({
+    name,
+    description: "Showcase gallery plan.",
+    metadata: { upsycle_gallery_plan: "showcase", upsycle_role: "gallery_plan" },
+  });
+  log({ action: "created", resource: "product", id: created.id, detail: name });
+  return created.id;
+}
+
+async function ensureShowcasePrice(
+  stripe: Stripe,
+  productId: string,
+  lookupKey: string,
+  unitAmount: number,
+  recurring: { interval: "month" | "year"; interval_count: number },
+): Promise<void> {
+  const listed = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
+  const current = listed.data[0];
+  const matches =
+    current &&
+    current.unit_amount === unitAmount &&
+    current.currency === "usd" &&
+    current.product === productId &&
+    current.recurring?.interval === recurring.interval &&
+    (current.recurring.interval_count ?? 1) === recurring.interval_count;
+  if (current && matches) {
+    log({ action: "unchanged", resource: "price", id: current.id, detail: lookupKey });
+    return;
+  }
+  const created = await stripe.prices.create({
+    product: productId,
+    currency: "usd",
+    unit_amount: unitAmount,
+    lookup_key: lookupKey,
+    transfer_lookup_key: Boolean(current),
+    recurring,
+    metadata: { lookup_key: lookupKey },
+  });
+  log({
+    action: current ? "replaced" : "created",
+    resource: "price",
+    id: created.id,
+    detail: `${lookupKey} ${unitAmount} cents, every ${recurring.interval_count} ${recurring.interval}(s).`,
+  });
 }
 
 function isMissing(err: unknown): boolean {

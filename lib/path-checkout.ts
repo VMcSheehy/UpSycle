@@ -40,7 +40,9 @@ export async function recordPathCheckout(session: Stripe.Checkout.Session): Prom
     if (!live) {
       const plan = isGalleryPlanId(session.metadata?.plan) ? session.metadata.plan : gallery.plan;
       const billingInterval =
-        session.metadata?.billingInterval === "year" || session.metadata?.billingInterval === "month"
+        session.metadata?.billingInterval === "year" ||
+        session.metadata?.billingInterval === "month" ||
+        session.metadata?.billingInterval === "quarter"
           ? session.metadata.billingInterval
           : gallery.billingInterval;
       const trialEndsAt = new Date(Date.now() + galleryTrialDays(Boolean(gallery.foundingClaim)) * 24 * 60 * 60 * 1000);
