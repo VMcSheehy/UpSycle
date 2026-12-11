@@ -735,6 +735,13 @@ model Order {
   // Receipt details. Tax is zero while Stripe Tax is not collecting.
   taxCents   Int     @default(0)
   cardLast4  String?
+  // Set from charge.refunded. Separate from a seller cancel, which stores
+  // the refund on the line. chargeRefundedCents is the amount Stripe reports.
+  refundedAt          DateTime?
+  chargeRefundedCents Int       @default(0)
+  stripeDisputeId     String?
+  disputedAt          DateTime?
+  disputeStatus       String?
   // Unique so a retried Stripe webhook cannot insert a second order for the
   // same charge. Nulls stay allowed (Postgres unique indexes permit them).
   stripePaymentId  String? @unique
@@ -1117,6 +1124,14 @@ enum GalleryBillingStatus {
   COMPED
 }
 
+enum TradeBillingStatus {
+  NONE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
 model GalleryProfile {
   id     String @id @default(uuid())
   userId String @unique
@@ -1237,6 +1252,7 @@ model TradeProfile {
   reviewNote           String?
   stripeCustomerId     String?
   stripeSubscriptionId String?              @unique
+  billingStatus        TradeBillingStatus   @default(NONE)
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
