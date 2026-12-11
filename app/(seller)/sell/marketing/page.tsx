@@ -277,7 +277,7 @@ export default async function SellerMarketingPage() {
                   key={w.id}
                   className="border border-[var(--border)] bg-[var(--panel2)] px-4 py-3 text-[0.85rem] text-[var(--cream)]"
                 >
-                  You&rsquo;re a <strong className="grad-text">Featured Artist</strong> on{" "}
+                  You&rsquo;re featured on{" "}
                   {placeName(w.pageType, w.category)} this week
                   {period?.status === "ACTIVE" ? " — live now!" : " (goes live Sunday)!"}
                 </li>

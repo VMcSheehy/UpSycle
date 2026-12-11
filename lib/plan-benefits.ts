@@ -25,6 +25,29 @@ export const GALLERY_ROUNDUP_LINE = "Roster artists are eligible for themed coll
 
 export const GALLERY_FEATURE_LINE = "Up to one gallery feature a quarter.";
 
+/**
+ * Monthly homepage gallery feature for Showcase and Enterprise, beside the
+ * included quarterly feature.
+ *
+ * TODO(pricing): no price for the monthly cadence is defined in this repo.
+ * Leave GALLERY_FEATURE_MONTHLY_CENTS unset until Victoria approves one.
+ * Do not invent a dollar amount. A number in that env var is cents.
+ */
+export function galleryFeatureMonthlyCents(
+  env: string | undefined = process.env.GALLERY_FEATURE_MONTHLY_CENTS,
+): number | null {
+  const raw = env?.trim();
+  if (!raw) return null;
+  const cents = Number(raw);
+  if (!Number.isInteger(cents) || cents < 0) return null;
+  return cents;
+}
+
+export function galleryFeatureMonthlyLine(cents: number | null = galleryFeatureMonthlyCents()): string {
+  if (cents == null) return "A monthly gallery feature is also available. Its price is not set yet.";
+  return `A monthly gallery feature is ${wholeDollars(cents)} a month.`;
+}
+
 const GALLERY_FEATURE_PLANS = new Set<GalleryPlanId>(["SHOWCASE", "ENTERPRISE"]);
 
 export interface PlanCardCopy {
@@ -80,10 +103,12 @@ export function galleryPlanCard(id: GalleryPlanId): PlanCardCopy {
   const plan = galleryPlanById(id);
   const bullets = [
     "One plan for the roster. Each artist is reviewed individually.",
-    "Featured Artist visibility for every artist, and no commission on sales.",
-    `Move any artist to Top Artist visibility for ${wholeDollars(TOP_ARTIST_UPGRADE_MONTHLY_CENTS)} a month.`,
+    "Exhibition visibility for every artist, and no commission on sales.",
+    `Move any artist to Masterwork visibility for ${wholeDollars(TOP_ARTIST_UPGRADE_MONTHLY_CENTS)} a month.`,
     GALLERY_ROUNDUP_LINE,
   ];
-  if (GALLERY_FEATURE_PLANS.has(id)) bullets.push(GALLERY_FEATURE_LINE);
+  if (GALLERY_FEATURE_PLANS.has(id)) {
+    bullets.push(`${GALLERY_FEATURE_LINE} ${galleryFeatureMonthlyLine()}`);
+  }
   return { intro: `For a gallery of ${plan.summary}.`, bullets };
 }

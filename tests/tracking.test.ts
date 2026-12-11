@@ -192,7 +192,7 @@ describe("shipped email", () => {
       trackingUrl: "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223344556677",
       estimatedDelivery: "December 8, 2026",
     });
-    expect(content.subject).toBe("Your piece has shipped");
+    expect(content.subject).toBe("Your piece is on its way, order-12");
     expect(content.text).toContain("Artist: Ada Maker");
     expect(content.text).toContain("Pieces: Bowl, Cup");
     expect(content.text).toContain("Carrier: USPS");

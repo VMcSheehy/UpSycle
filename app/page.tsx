@@ -503,7 +503,7 @@ export default async function Home() {
               {artistPreview.map((artist) => (
                 <Link key={artist.id} href={`/sellers/${artist.slug}`} className="border border-[#C78A6E] p-5 text-[#FFEBE4] no-underline">
                   <p className="text-[0.6rem] uppercase tracking-[0.14em] text-[#C78A6E]">
-                    {artist.tier === "TIER_1" ? "Top Artist" : artist.tier === "TIER_2" ? "Featured Artist" : "Artist"}
+                    {artist.tier === "TIER_1" ? "Masterwork" : artist.tier === "TIER_2" ? "Exhibition" : "Atelier"}
                   </p>
                   <p className="mt-2 font-serif text-2xl">
                     {[artist.user.firstName, artist.user.lastName].filter(Boolean).join(" ")}

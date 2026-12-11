@@ -61,7 +61,7 @@ export const SELLER_PLANS: SellerPlan[] = [
   {
     id: "TIER_1",
     tierLabel: "Tier 1",
-    name: "Top Artist",
+    name: "Masterwork",
     monthlyPriceCents: 3999,
     audience: "For established artists with about $2,000 or more a month in sales.",
     popular: false,
@@ -74,7 +74,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       "Unlimited listings",
       "Up to 30 works on the artist page",
       "Top search ranking",
-      "Top Artist badge",
+      "Masterwork badge",
     ],
     comparison: {
       listings: "Unlimited",
@@ -83,7 +83,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       lottery: "Best odds",
       placement: "1 homepage week every month",
       search: "Highest",
-      badge: "Top Artist",
+      badge: "Masterwork",
       newsletter: "Monthly feature",
       analytics: "Full sales & traffic",
       paidHighlights: "Extra",
@@ -92,7 +92,7 @@ export const SELLER_PLANS: SellerPlan[] = [
   {
     id: "TIER_2",
     tierLabel: "Tier 2",
-    name: "Featured Artist",
+    name: "Exhibition",
     monthlyPriceCents: 2499,
     audience: "For artists ready to be discovered on category pages.",
     popular: true,
@@ -105,7 +105,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       "Sold pieces stay visible for 7 days",
       "Up to 50 listings",
       "Up to 20 works on the artist page",
-      "Featured Artist badge",
+      "Exhibition badge",
       "Basic sales stats",
     ],
     comparison: {
@@ -115,7 +115,7 @@ export const SELLER_PLANS: SellerPlan[] = [
       lottery: "Medium odds",
       placement: "1 subcategory week every month",
       search: "Above Tier 3",
-      badge: "Featured Artist",
+      badge: "Exhibition",
       newsletter: "Rotation",
       analytics: "Basic stats",
       paidHighlights: "Extra",
@@ -124,7 +124,7 @@ export const SELLER_PLANS: SellerPlan[] = [
   {
     id: "TIER_3",
     tierLabel: "Tier 3",
-    name: "Artist",
+    name: "Atelier",
     monthlyPriceCents: 1499,
     audience: "For artists beginning on UpSycle, with sales up to about $500 a month.",
     popular: false,
@@ -208,6 +208,11 @@ const TIER_SUFFIX: Record<SellerTierId, "t1" | "t2" | "t3"> = {
 
 export function isSellerTierId(value: string | undefined | null): value is SellerTierId {
   return value === "TIER_1" || value === "TIER_2" || value === "TIER_3";
+}
+
+/** Public plan name. Stripe lookup keys and the SellerTier enum stay TIER_1, TIER_2, and TIER_3. */
+export function planDisplayName(id: SellerTierId): string {
+  return planById(id).name;
 }
 
 export function parseBillingInterval(value: unknown): BillingInterval | null {
@@ -320,7 +325,7 @@ export function sellerFaqItems(): SellerFaqItem[] {
   return [
     {
       question: "What highlight week is included?",
-      answer: `Every plan includes one highlight week each month, and it does not roll over. Top Artist includes a homepage week. Featured Artist includes a subcategory week. Artist includes a category week. Reserve it from your marketing page. Paid spots are extra: one week is ${formatTierPrice(placementSlotPriceCents("HOME"))} on the homepage, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY"))} on a subcategory, and ${formatTierPrice(placementSlotPriceCents("CATEGORY"))} on a category. All 4 weeks of a cycle are ${formatTierPrice(placementSlotPriceCents("HOME", "CYCLE"))}, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY", "CYCLE"))}, and ${formatTierPrice(placementSlotPriceCents("CATEGORY", "CYCLE"))}.`,
+      answer: `Every plan includes one highlight week each month, and it does not roll over. Masterwork includes a homepage week. Exhibition includes a subcategory week. Atelier includes a category week. Reserve it from your marketing page. Paid spots are extra: one week is ${formatTierPrice(placementSlotPriceCents("HOME"))} on the homepage, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY"))} on a subcategory, and ${formatTierPrice(placementSlotPriceCents("CATEGORY"))} on a category. All 4 weeks of a cycle are ${formatTierPrice(placementSlotPriceCents("HOME", "CYCLE"))}, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY", "CYCLE"))}, and ${formatTierPrice(placementSlotPriceCents("CATEGORY", "CYCLE"))}.`,
     },
     {
       question: "Can I change plans later?",

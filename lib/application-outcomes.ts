@@ -37,7 +37,7 @@ export async function settleSellerReview(input: {
   const seller = await prisma.sellerProfile.findUnique({
     where: { id: input.sellerProfileId },
     include: {
-      user: { select: { email: true, firstName: true } },
+      user: { select: { email: true, firstName: true, lastName: true } },
       marketplaceApplication: { select: { appealToken: true, appealedAt: true } },
     },
   });
@@ -81,7 +81,7 @@ export async function settleSellerReview(input: {
       id: "seller-approved",
       to: seller.user.email,
       firstName,
-      shopName: seller.user.firstName ?? seller.slug,
+      shopName: [seller.user.firstName, seller.user.lastName].filter(Boolean).join(" ") || seller.slug,
       audience: "artist",
     });
   } else if (input.action === "reject") {

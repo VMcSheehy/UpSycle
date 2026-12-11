@@ -4,6 +4,12 @@
 
 import { SELLER_PLANS, TRIAL_DAYS } from "@/lib/tiers";
 import {
+  GALLERY_AGREEMENT_VERSION,
+  SELLER_AGREEMENT_VERSION,
+  TERMS_VERSION,
+  TRADE_TERMS_VERSION,
+} from "@/lib/terms";
+import {
   FOUNDING_GALLERY_CAP,
   FOUNDING_GALLERY_DISCOUNT_MONTHS,
   FOUNDING_GALLERY_DISCOUNT_PERCENT,
@@ -16,9 +22,9 @@ import {
   TRADE_DISCOUNT_MAX_PERCENT,
   TRADE_DISCOUNT_MIN_PERCENT,
   TRADE_PRO_ANNUAL_CENTS,
+  TRADE_PRO_PAYMENT_TERMS,
   TRADE_PRO_SPEND_WAIVER_CENTS,
   conciergeEmail,
-  conciergeName,
 } from "@/lib/trade-program";
 import { BUYER_FEE_BANDS, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
 
@@ -41,6 +47,7 @@ export type AudienceEmailId =
   | "designer-welcome"
   | "collector-welcome"
   | "seller-approved"
+  | "gallery-artist-approved"
   | "trade-verified"
   | "application-rejected"
   | "application-needs-info";
@@ -80,26 +87,30 @@ function dollars(cents: number): string {
 function artistPlanSentences(): string[] {
   const [top, featured, artist] = SELLER_PLANS;
   return [
-    `Top Artist, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, the Top Artist badge, one homepage week every month, and first consideration for Artist of the Week and our newsletter.`,
-    `Featured Artist, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, one subcategory highlight week every month, the Featured Artist badge and basic sales stats.`,
-    `Artist, ${dollars(artist.monthlyPriceCents)} a month: a standard shop page with up to 15 listings, and one category highlight week every month.`,
-    `Every plan begins with a ${TRIAL_DAYS}-day free trial, and you can change plans at any time. At launch there is no UpSycle commission on your sales. Buyers pay shipping and a buyer service fee on top of your price. Your payout is the full price of the work. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.`,
+    `Plans, each with a ${TRIAL_DAYS}-day free trial (change any time)`,
+    `• ${top.name}, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, ${top.name} badge, first consideration for Artist of the Week.`,
+    `• ${featured.name}, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, category placement, sales stats.`,
+    `• ${artist.name}, ${dollars(artist.monthlyPriceCents)} a month: up to 15 listings, optional highlight spots.`,
+    "• No commission at launch. You set your prices and receive the full price of the work; buyers pay shipping and a service fee.",
   ];
 }
 
 function galleryPlanSentences(): string[] {
   return [
+    "Plans (annual = 10 times monthly, two months included)",
     ...GALLERY_PLANS.map((plan) => {
       const monthly = dollars(galleryPriceCents(plan.id, "month", 30));
       const annual = dollars(galleryPriceCents(plan.id, "year", 30));
       if (plan.id === "ENTERPRISE") {
-        return `Enterprise, 31 or more artists: ${monthly} a month, or ${annual} a year, plus ${dollars(plan.extraArtistMonthlyCents)} a month (${dollars(galleryPriceCents("ENTERPRISE", "year", 31) - galleryPriceCents("ENTERPRISE", "year", 30))} a year) for each artist over 30.`;
+        return `• Enterprise, 31 or more artists: ${monthly} a month / ${annual} a year, plus ${dollars(plan.extraArtistMonthlyCents)} a month (${dollars(galleryPriceCents("ENTERPRISE", "year", 31) - galleryPriceCents("ENTERPRISE", "year", 30))} a year) per artist over 30.`;
       }
-      return `${plan.name}, ${plan.summary}: ${monthly} a month, or ${annual} a year.`;
+      return `• ${plan.name}, ${plan.summary}: ${monthly} a month / ${annual} a year.`;
     }),
-    "Every gallery artist receives Featured Artist visibility. You can upgrade any artist to Top Artist for $12 a month. UpSycle takes no commission from the gallery on sales. Your payout is the full price of the work. Buyers pay shipping and a buyer service fee on top of the price. UpSycle keeps shipping and insurance, and absorbs card processing fees from the buyer service fee.",
-    `Every gallery plan begins with a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually.`,
-    `Our first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for the next ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. Annual billing is 10 times the monthly price, which includes two months. The founding offer applies to the plan, not to add-ons.`,
+    "Included",
+    "• Exhibition visibility for every artist; Masterwork upgrade $12 a month.",
+    "• No commission. Payouts go to your gallery at the full price of the work; you settle with your artists.",
+    `• Founding Galleries (first ${FOUNDING_GALLERY_CAP}): 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months, plan only.`,
+    `• Every gallery plan begins with a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually.`,
   ];
 }
 
@@ -208,7 +219,7 @@ function logo(input: AudienceEmailInput): string {
 export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
   const first = input.firstName.trim() || "there";
   const site = origin(input);
-  const version = input.termsVersion ?? "2026-08-25";
+  const version = input.termsVersion ?? TERMS_VERSION;
   const launch = input.prelaunch === undefined ? prelaunchLine() : input.prelaunch;
   const launchParagraphs = launch ? [launch] : [];
   const shop = input.shopName?.trim() || input.galleryName?.trim() || "your studio";
@@ -220,22 +231,22 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       id: input.id,
       logoUrl: logo(input),
       subject: `Welcome to UpSycle Market, ${first}: your application is in`,
-      preview: "What happens next, and the plans for independent artists.",
+      preview: "What happens next, and your plan options.",
       button: { label: "View your application", href: `${site}/sell/pending` },
       paragraphs: [
         `Hi ${first},`,
-        "Thank you for applying to UpSycle Market. We are a curated marketplace for independent fine artists working in jewelry, painting, photography, glass and woodworking, and for the collectors and interior designers who look for original work. Every artist is reviewed by hand, so everything on the site earns its place.",
-        "Curated, never crowded. A juried roster in five art forms, with no mass-produced goods. Presented like a gallery. Large photography, your story and your studio, in a setting that matches the work. Serious buyers. We are building our audience around collectors and high-end interior designers, with a trade program that brings designers to your work. Your name on your work. You set your prices and run your own shop.",
+        "Thank you for applying to UpSycle Market, the curated home for original fine art in jewelry, painting, photography, glass and woodworking. Every application is personally reviewed.",
+        "What happens next",
+        "• Review: your sample photos and links, usually within a few business days.",
+        "• Approval: an email with a link to build your storefront.",
+        "• Storefront: add your story and listings, choose a plan, and connect payouts through Stripe. UpSycle never sees your bank details.",
         ...artistPlanSentences(),
         ...(input.foundingArtist
-          ? [
-              "As a Founding Artist you receive 90 days free, then 50% off for 9 months, then the full price.",
-            ]
+          ? ["You receive 90 days free, then 50% off for 9 months."]
           : []),
-        "Review. Our team looks at your five sample photos and your website or social links. Most applications are reviewed within a few business days. Approval. You will receive an email with a private link to build your storefront. Build your storefront. Add your story and portrait, your first listings, choose your plan, and connect your bank account through Stripe, our payment partner, so you are paid directly. UpSycle never sees or stores your bank details. Be seen. Approved artists are eligible for Artist of the Week, social spotlights and our newsletter, all chosen by our curators.",
         ...launchParagraphs,
       ],
-      footer: `You are receiving this because you applied at upsyclemarket.com and accepted our Terms & Conditions (version ${version}) and Privacy Policy. support@upsyclemarket.com`,
+      footer: `You accepted our Terms & Conditions (version ${version}), Seller Agreement (version ${SELLER_AGREEMENT_VERSION}) and Privacy Policy when you applied at upsyclemarket.com. support@upsyclemarket.com`,
     });
   }
 
@@ -248,13 +259,16 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       button: { label: "View your gallery application", href: `${site}/galleries/pending` },
       paragraphs: [
         `Hi ${first},`,
-        `Thank you for applying on behalf of ${gallery}. UpSycle Market is a curated marketplace for independent fine artists in jewelry, painting, photography, glass and woodworking, and for the collectors and interior designers who buy original work. We built a gallery plan so your whole roster can join under one subscription, with your gallery's name beside every artist you represent.`,
-        "One subscription, one storefront. Your gallery pays one monthly or annual plan instead of every artist paying separately. Curated company. Every artist on the site passes the same review, in the same five art forms. Designers at the door. Our trade program brings interior designers looking for original work to your roster. You stay at the center. Sales are paid to your gallery's account, and you settle with your artists.",
+        `Thank you for applying on behalf of ${gallery}. One subscription brings your whole roster to UpSycle Market, with your gallery's name beside every artist.`,
         ...galleryPlanSentences(),
-        "Review. We look at your gallery, your website and the representative works you shared. Most applications are reviewed within a few business days. Approval. You will receive an email with a private link to build your gallery storefront. Build your storefront. Add your gallery profile, invite your artists by email, upload listings, and connect your payout account through Stripe, our payment partner. UpSycle never sees or stores your bank details. Artist review. Each artist is reviewed individually, and you confirm you hold a consignment agreement with each. Be seen. Gallery artists are eligible for Artist of the Week, social spotlights and our newsletter, chosen by our curators.",
+        "Next steps",
+        "• Review, usually within a few business days.",
+        "• Approval email with a link to build your storefront.",
+        "• Invite your artists, each personally reviewed under your consignment agreement, and connect payouts through Stripe.",
+        "• Buyers pay shipping and the service fee; our trade program brings designers to your roster.",
         ...launchParagraphs,
       ],
-      footer: `You are receiving this because you applied at upsyclemarket.com and accepted our Terms & Conditions and Gallery Agreement (version ${version}) and Privacy Policy. support@upsyclemarket.com`,
+      footer: `You accepted our Terms & Conditions (version ${version}), Gallery Agreement (version ${GALLERY_AGREEMENT_VERSION}) and Privacy Policy when you applied at upsyclemarket.com. support@upsyclemarket.com`,
     });
   }
 
@@ -269,13 +283,19 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       button: { label: "Complete trade verification", href: `${site}/trade/verify` },
       paragraphs: [
         `Hi ${first},`,
-        "Welcome to UpSycle Market. We are a curated marketplace for original work by independent fine artists, in jewelry, painting, photography, glass and woodworking, built so designers can source art without chasing the artist, the framer, the shipper and the installer separately.",
-        "Original, juried work. Every artist is reviewed by hand. No mass-produced goods and no prints on demand. One trusted source. One account, one invoice and a named art concierge for your projects. Made for specifying. Exact sizes, mediums and lead times, so a piece fits the wall you are designing for.",
-        `Free to join. There is no fee to hold a trade account. Trade pricing. Artists opt in to trade pricing, typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off, set by each artist between ${TRADE_DISCOUNT_MIN_PERCENT}% and ${TRADE_DISCOUNT_MAX_PERCENT}%. Trade prices are visible when you are signed in. No buyer service fee on trade orders. Trade Pro, ${pro} a year, adds priority proposals, memo and net-30 terms for approved firms. It is waived once your firm has spent ${waiver}. Founding designers receive Trade Pro free for the first ${FOUNDING_TRADE_PRO_MONTHS} months. Shipping is always paid by the buyer. White-glove delivery and installation are quoted at cost and shown before you commit.`,
-        "Trade verification. Upload your resale certificate and share your firm website or portfolio. We aim to review within 1 business day. Approval. Your trade prices unlock when you sign in. Meet your concierge. A named art advisor responds to your project brief with curated proposals from our artists. Source with ease. Hold pieces while your client decides, keep project boards, and receive one invoice.",
+        "Welcome to UpSycle Trade: original, personally reviewed fine art in jewelry, painting, photography, glass and woodworking, with one account, one invoice and a named art concierge.",
+        "Your trade account",
+        `• Free, with trade pricing typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off (artists set ${TRADE_DISCOUNT_MIN_PERCENT}–${TRADE_DISCOUNT_MAX_PERCENT}%), visible when signed in.`,
+        "• No buyer service fee on trade orders.",
+        `• Trade Pro, ${pro} a year: priority proposals, ${TRADE_PRO_PAYMENT_TERMS}. Waived after ${waiver} spent; free for ${FOUNDING_TRADE_PRO_MONTHS} months for founding designers.`,
+        "• Buyer pays shipping; white-glove delivery and installation quoted at cost.",
+        "Next steps",
+        "• Upload your resale certificate and firm website or portfolio. We aim to review within 1 business day.",
+        "• Once approved, trade prices unlock and your concierge answers project briefs with curated proposals.",
+        "• Hold pieces while clients decide, keep project boards and receive one invoice.",
         ...launchParagraphs,
       ],
-      footer: `You are receiving this because you applied at upsyclemarket.com and accepted our Terms & Conditions and Trade Terms (version ${version}) and Privacy Policy. support@upsyclemarket.com`,
+      footer: `You accepted our Terms & Conditions (version ${version}), Trade Terms (version ${TRADE_TERMS_VERSION}) and Privacy Policy when you applied at upsyclemarket.com. support@upsyclemarket.com`,
     });
   }
 
@@ -288,55 +308,89 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       button: { label: "Explore the collection", href: `${site}/browse` },
       paragraphs: [
         `Hi ${first},`,
-        "Welcome to UpSycle Market, a curated marketplace for original work by independent fine artists: jewelry, painting, photography, glass and woodworking. Every artist is reviewed by hand, so you can shop with confidence.",
-        `Shipping is calculated for each piece and shown before you pay. ${buyerFeeSentence()}`,
-        "Meet the artist. Every piece comes with the artist's story, studio and process.",
-        "Are you an interior designer? Apply for a free trade account with trade pricing and a personal art concierge.",
+        "Welcome to UpSycle Market, the curated home for original fine art. Every artist is personally reviewed, so you can collect with confidence.",
+        "• Every piece comes with the artist's story and studio.",
+        "• Shipping is shown before you pay, and the buyer pays it.",
+        `• ${buyerFeeSentence()}`,
+        "• Interior designer? Ask about a free trade account with trade pricing.",
         ...launchParagraphs,
       ],
-      footer:
-        "You are receiving this because you created an account at upsyclemarket.com and accepted our Terms & Conditions and Privacy Policy. support@upsyclemarket.com",
+      footer: `You accepted our Terms & Conditions (version ${version}) and Privacy Policy at upsyclemarket.com. support@upsyclemarket.com`,
     });
   }
 
   if (input.id === "seller-approved") {
-    const gallery = input.audience === "gallery";
+    const isGallery = input.audience === "gallery";
     return renderLetter({
       id: input.id,
       logoUrl: logo(input),
-      subject: "You're approved: build your UpSycle storefront",
-      preview: "Your private link, and the five steps to go live.",
+      subject: isGallery
+        ? "You're approved: build your UpSycle gallery storefront"
+        : "You're approved: build your UpSycle storefront",
+      preview: isGallery ? "Five steps to bring your gallery live." : "Five steps to go live.",
       button: {
-        label: "Build your storefront",
-        href: gallery ? `${site}/galleries/onboarding` : `${site}/sell/onboarding`,
+        label: isGallery ? "Build your gallery storefront" : "Build your storefront",
+        href: isGallery ? `${site}/galleries/onboarding` : `${site}/sell/onboarding`,
       },
+      paragraphs: isGallery
+        ? [
+            `Hi ${first},`,
+            `Congratulations: ${gallery} is approved for UpSycle Market. We are delighted to welcome you.`,
+            "Your gallery storefront takes about 30 minutes; sign in any time to continue.",
+            "1. Your story: gallery profile and logo.",
+            "2. Your artists: invite them by email; each is personally reviewed.",
+            `3. Your plan: monthly or annual (10 times monthly). Begin your ${TRIAL_DAYS}-day free trial. Founding Galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months.`,
+            "4. Payouts: connect the gallery's bank through Stripe with its business details. Payouts go to the gallery at the full price of the work.",
+            "5. Publish: you go live once payouts are verified.",
+            "Once live, your artists are considered for Artist of the Week and our newsletter. Questions? support@upsyclemarket.com",
+          ]
+        : [
+            `Hi ${first},`,
+            `Congratulations: ${shop} is approved for UpSycle Market, selected for the quality of your work. We are delighted to welcome you.`,
+            "Your storefront takes about 30 minutes; sign in any time to continue.",
+            "1. Your story: portrait, studio photo, a few lines on your practice.",
+            "2. Your work: first listings, each with main, close-up, in-room, side or back, and process photos.",
+            `3. Your plan: choose one and start your ${TRIAL_DAYS}-day free trial.`,
+            "4. Payouts: connect your bank through Stripe. UpSycle never sees your details; you receive the full price of the work.",
+            "5. Publish: you go live once payouts are verified.",
+            "Once live, you are considered for Artist of the Week and our newsletter. Questions? support@upsyclemarket.com",
+          ],
+      footer: "UpSycle Market",
+    });
+  }
+
+  if (input.id === "gallery-artist-approved") {
+    return renderLetter({
+      id: input.id,
+      logoUrl: logo(input),
+      subject: `You're approved: welcome to UpSycle Market with ${gallery}`,
+      preview: `You are now part of ${gallery}'s roster on UpSycle.`,
       paragraphs: [
         `Hi ${first},`,
-        `Congratulations. After a careful review, ${shop} is approved for UpSycle Market. We selected you for the quality and authenticity of your work, and we are glad to have you.`,
-        "Your storefront takes about 30 minutes. You can save your progress and return any time with the same link.",
-        gallery
-          ? `1. Your story. Add your gallery profile and logo. 2. Your work. Invite your artists by email. Each artist is reviewed individually. 3. Your plan. Confirm your gallery plan and begin your ${TRIAL_DAYS}-day free trial. You can pay monthly or annually. Annual billing is 10 times the monthly price, which includes two months. Founding Galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. 4. Your payouts. Connect the gallery's bank account through Stripe, our payment partner. Use the gallery's business details. Payouts go to the gallery, for the full price of each work. UpSycle never sees or stores your bank details. 5. Publish. When your payout account is verified, your shop goes live.`
-          : `1. Your story. Add a portrait, a photo of your studio and a few lines about your practice. 2. Your work. Upload your first listings. Each piece needs a clean main photo, a close-up, an in-room shot for scale, a side or back view and a process shot. 3. Your plan. Choose your plan and begin your ${TRIAL_DAYS}-day free trial. 4. Your payouts. Connect your bank account through Stripe, our payment partner. Stripe will ask for your legal name, tax details and bank account. UpSycle never sees or stores them. Your payout is the full price of the work. 5. Publish. When your payout account is verified, your shop goes live.`,
-        "Once you are live, our curators consider every artist for Artist of the Week, social spotlights and our newsletter.",
-        "Questions at any step? Write to support@upsyclemarket.com and a person will answer.",
+        `Congratulations: you are approved to show on UpSycle Market with ${gallery}.`,
+        `• You appear with ${gallery} beside your name, with Exhibition visibility.`,
+        `• ${gallery} manages your listings and receives payment, settling with you under your consignment agreement.`,
+        "• Our curators consider you for Artist of the Week and our newsletter.",
+        `Questions about listings? Ask ${gallery}. Anything else: support@upsyclemarket.com`,
       ],
       footer: "UpSycle Market",
     });
   }
 
   if (input.id === "trade-verified") {
-    const name = conciergeName();
     const mailbox = conciergeEmail();
     return renderLetter({
       id: input.id,
       logoUrl: logo(input),
       subject: "Your UpSycle Trade account is verified",
-      preview: "Trade pricing is now unlocked, and your concierge is ready.",
+      preview: "Trade pricing is unlocked, and your concierge is ready.",
       button: { label: "See trade pricing", href: `${site}/browse` },
       paragraphs: [
         `Hi ${first},`,
-        `Your trade account for ${firm} is verified. Trade pricing is now visible whenever you sign in, and trade orders carry no buyer service fee.`,
-        `Your art concierge is ${name}. Send a brief, with your wall sizes, palette, budget and timeline, to ${mailbox}, and expect curated proposals from our artists.`,
+        `${firm} is verified. Welcome to UpSycle Trade.`,
+        "• Trade pricing shows whenever you sign in.",
+        "• No buyer service fee on trade orders.",
+        `• Send project briefs (sizes, palette, budget, timeline) to ${mailbox} for curated proposals.`,
       ],
       footer: "UpSycle Market",
     });
@@ -347,12 +401,12 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       id: input.id,
       logoUrl: logo(input),
       subject: "We need a little more to review your UpSycle application",
-      preview: "A note from the review, and how to reply.",
+      preview: "A note from the review, and where to send it.",
       paragraphs: [
         `Hi ${first},`,
-        "Thank you for your application. We need a little more before we can finish the review.",
-        input.note?.trim() || "Please reply to this letter with the detail we asked for.",
-        "Reply to support@upsyclemarket.com and a person will continue the review.",
+        "Thank you for applying. To finish our review, we need a little more:",
+        input.note?.trim() || "Please share the detail we asked for.",
+        "Reply or write to support@upsyclemarket.com and a person will continue.",
       ],
       footer: "You are receiving this because you applied at upsyclemarket.com.",
     });
@@ -396,6 +450,12 @@ export function sampleAudienceEmails(logoUrl = "https://upsyclemarket.com/brand/
       firstName: "Elena",
       shopName: "Elena Voss Studio",
       audience: "artist",
+    }),
+    buildAudienceEmail({
+      ...shared,
+      id: "gallery-artist-approved",
+      firstName: "Elena",
+      galleryName: "North Room",
     }),
     buildAudienceEmail({
       ...shared,
