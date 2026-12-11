@@ -58,7 +58,6 @@ export function orderEmailContent(input: {
   tradeBreakdown?: OrderMoneyBreakdown | null;
 }): { subject: string; text: string } {
   const shortId = input.orderId.slice(0, 8);
-  const item = input.productTitle ? ` (${input.productTitle})` : "";
   const refund =
     input.refundCents && input.refundCents > 0
       ? ` A refund of $${(input.refundCents / 100).toFixed(2)} is on its way to the card used at checkout.`
@@ -69,15 +68,28 @@ export function orderEmailContent(input: {
   switch (input.kind) {
     case "placed": {
       const receipt = input.tradeBreakdown
-        ? ` ${tradeReceiptSentences(input.tradeBreakdown)} Total ${money(input.totalAmountCents ?? 0)}.`
+        ? [
+            "Your receipt",
+            `• Order: ${input.orderId}`,
+            `• ${tradeReceiptSentences(input.tradeBreakdown)}`,
+            `• Total: ${money(input.totalAmountCents ?? 0)}`,
+          ].join("\n")
         : input.buyerServiceFeeCents != null
-          ? ` Item subtotal ${money(input.itemSubtotalCents ?? 0)}. Buyer service fee ${money(input.buyerServiceFeeCents)}. Shipping and insurance ${money(input.shippingCents ?? 0)}. Total ${money(input.totalAmountCents ?? 0)}.`
-          : "";
+          ? [
+              "Your receipt",
+              `• Order: ${input.orderId}`,
+              `• Pieces: ${money(input.itemSubtotalCents ?? 0)}`,
+              `• Buyer service fee: ${money(input.buyerServiceFeeCents)}`,
+              `• Shipping and insurance: ${money(input.shippingCents ?? 0)}. The buyer pays shipping.`,
+              `• Total: ${money(input.totalAmountCents ?? 0)}`,
+            ].join("\n")
+          : `Order: ${input.orderId}`;
+      const refundLine = refund ? `\n•${refund}` : "";
       return {
-        subject: `UpSycle Market order ${shortId}`,
-        text: `We received your UpSycle Market order ${input.orderId}.${receipt}${refund} Each seller ships their own items. You can review the order in your account.${
-          input.invoiceUrl ? ` Your invoice: ${input.invoiceUrl}` : ""
-        }`,
+        subject: `Thank you for your order, ${shortId}`,
+        text: `Thank you for your order. Each artist ships their own piece, and we will write as soon as it is on its way.\n\n${receipt}${refundLine}${
+          input.invoiceUrl ? `\n\nView your invoice: ${input.invoiceUrl}` : ""
+        }\n\nYour orders: https://upsyclemarket.com/account/orders`,
       };
     }
     case "shipped": {
@@ -85,32 +97,33 @@ export function orderEmailContent(input: {
         input.pieceNames && input.pieceNames.length > 0
           ? input.pieceNames.join(", ")
           : input.productTitle ?? "your piece";
+      const artist = input.artistName ?? "the artist";
       const lines = [
-        "Your piece has shipped.",
-        `Artist: ${input.artistName ?? "the artist"}`,
+        `Your piece from ${artist} has shipped.`,
+        `Artist: ${artist}`,
         `Pieces: ${pieces}`,
-        `Carrier: ${input.carrier ?? "not available"}`,
-        `Tracking number: ${input.trackingNumber ?? "not available"}`,
-        input.trackingUrl ? `Track: ${input.trackingUrl}` : "Track: not available yet",
-        `Estimated delivery: ${input.estimatedDelivery ?? "not available yet"}`,
+        input.carrier ? `Carrier: ${input.carrier}` : "",
+        input.trackingNumber ? `Tracking number: ${input.trackingNumber}` : "",
+        input.trackingUrl ? `Track your piece: ${input.trackingUrl}` : "",
+        input.estimatedDelivery ? `Estimated delivery: ${input.estimatedDelivery}` : "",
         `Order: ${input.orderId}`,
-      ].filter((line): line is string => Boolean(line));
-      return { subject: "Your piece has shipped", text: lines.join("\n") };
+      ].filter((line) => line.length > 0);
+      return { subject: `Your piece is on its way, ${shortId}`, text: lines.join("\n") };
     }
     case "delivered":
       return {
-        subject: `Your UpSycle Market order ${shortId} was delivered`,
-        text: `An item in order ${input.orderId}${item} was delivered.${track}`,
+        subject: `Delivered: your UpSycle order ${shortId}`,
+        text: `${input.productTitle ?? "Your piece"} from order ${input.orderId} has been delivered.${track}`,
       };
     case "exception":
       return {
-        subject: `A shipment in order ${shortId} needs attention`,
-        text: `An item in order ${input.orderId}${item} has a delivery problem.${detail}${track}`,
+        subject: `A delivery update on your order ${shortId}`,
+        text: `The carrier reported a problem delivering ${input.productTitle ?? "your piece"} from order ${input.orderId}.${detail}${track} We are working with the artist and the carrier, and will update you.`,
       };
     case "cancelled":
       return {
-        subject: `An item in UpSycle Market order ${shortId} was cancelled`,
-        text: `An item in order ${input.orderId}${item} was cancelled.${refund}`,
+        subject: `An update on your order ${shortId}`,
+        text: `We are sorry to share that ${input.productTitle ?? "an item"} in order ${input.orderId} has been cancelled.${refund} The rest of your order is unaffected.`,
       };
   }
 }

@@ -11,9 +11,9 @@ export const SELLER_TIER_OPTIONS: {
   monthlyPrice: string;
 }[] = SELLER_PLANS.map((plan) => ({
   value: plan.id,
-  label: plan.tierLabel,
+  label: plan.name,
   monthlyPrice: formatTierPrice(plan.monthlyPriceCents),
 }));
 
 export const SELLER_TIER_VISIBILITY_COPY =
-  "Higher tiers get more visibility in search and featured placements.";
+  "Every plan includes one highlight week a month. Masterwork is on the homepage, Exhibition on a subcategory, and Atelier on a category. Paid weekly and four-week spots are extra. Higher tiers also rank higher in search.";

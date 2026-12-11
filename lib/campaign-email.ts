@@ -4,6 +4,7 @@ import {
   addonCycleConfig,
   addonOfferings,
   formatCycleDate,
+  formatPacificDateTime,
   upcomingAddonCycle,
   type AddonCycleWindow,
   type AddonEmailKind,
@@ -77,18 +78,21 @@ export function addonWindowLetter(input: {
   preferencesUrl: string;
   logoUrl: string;
 }): CampaignLetter {
-  const opens = formatCycleDate(input.cycle.windowOpens);
-  const closes = formatCycleDate(input.cycle.windowCloses);
+  const opens = formatPacificDateTime(input.cycle.windowOpens);
+  const closes = formatPacificDateTime(input.cycle.windowCloses);
+  const closesDay = formatCycleDate(input.cycle.windowCloses);
   const starts = formatCycleDate(input.cycle.cycleStart);
   const ends = formatCycleDate(new Date(input.cycle.cycleEnd.getTime() - 24 * 60 * 60 * 1000));
   const lastChance = input.kind === "last_chance";
-  const subject = lastChance ? "A last invitation, before the window closes" : "The selection window is open";
+  const subject = lastChance
+    ? `A last invitation: the selection window closes ${closesDay}`
+    : "The selection window is open";
   const title = lastChance ? "Before the window closes" : "The window is open";
   const intro = lastChance
-    ? `This is a last invitation to choose placement for the cycle that begins ${starts}. The window closes at 12:00 a.m. UTC on ${closes}.`
-    : `The window is open for the cycle that runs from ${starts} through ${ends}. You may choose from ${opens} until 12:00 a.m. UTC on ${closes}.`;
+    ? `A last invitation to choose your highlights for the cycle beginning ${starts}. The window closes ${closes} Pacific Time. The cycle runs through ${ends}.`
+    : `The selection window is open for our next four-week cycle, ${starts} through ${ends}. Window opens ${opens} Pacific Time. Window closes ${closes} Pacific Time.`;
   const note =
-    "Highlighted spots are priced per week. The weekly spotlight lottery continues with your plan. Open your marketing page to choose a spot while a purchase window is live.";
+    "Every plan includes one highlight week each month, and an unused week does not roll over. You can also buy one week or all 4 weeks of the cycle. Open your marketing page to claim the included week or buy a spot while a purchase window is live.";
   const textLines = [
     subject,
     "",
@@ -185,14 +189,14 @@ export function sampleCampaignPreviews(
   };
   const ada: FeaturedSellerCard = {
     name: "Ada Voss",
-    blurb: "Hammered brass earrings cut from salvaged horn bells. Each pair is finished by hand in a small Nashville studio.",
+    blurb: "Large-format oil paintings of the Pacific coastline, built in layered glazes over many months.",
     href: `${siteUrl}/sellers/ada-voss`,
     imageUrl: null,
     place: "Homepage spotlight",
   };
   const lena: FeaturedSellerCard = {
     name: "Lena Ortiz",
-    blurb: "Stoneware bowls thrown from reclaimed clay, glazed with wood ash gathered from a shared kiln.",
+    blurb: "Blown-glass vessels in deep cobalt, each signed and numbered.",
     href: `${siteUrl}/sellers/lena-ortiz`,
     imageUrl: null,
     place: "Category highlight",

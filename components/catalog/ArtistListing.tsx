@@ -3,11 +3,12 @@ import Link from "next/link";
 import ListingPager from "@/components/catalog/ListingPager";
 import { sellerDisplayName } from "@/lib/format";
 import type { ArtistCard } from "@/lib/catalog-lists";
+import { planDisplayName } from "@/lib/tiers";
 
 const TIER_LABEL = {
-  TIER_1: "Top Artist",
-  TIER_2: "Featured Artist",
-  TIER_3: "Artist",
+  TIER_1: planDisplayName("TIER_1"),
+  TIER_2: planDisplayName("TIER_2"),
+  TIER_3: planDisplayName("TIER_3"),
 } as const;
 
 export default function ArtistListing({

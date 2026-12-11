@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Cormorant_Garamond, Montserrat } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import AttributionCapture from "@/components/AttributionCapture";
 import { isDemoMode } from "@/lib/demo-mode";
 import "./globals.css";
 
@@ -21,7 +23,7 @@ const montserrat = Montserrat({
 });
 
 const description =
-  "A marketplace for handmade and upcycled goods. Discover one-of-a-kind pieces from independent artists, or open your own shop.";
+  "A curated fine-art marketplace for original work by independent artists. Jewelry, painting, photography, glass, and woodworking. Discover one-of-a-kind pieces, or open your own shop.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.upsyclemarket.com"),
@@ -56,20 +58,24 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const path = (await headers()).get("x-upsycle-path") ?? "";
+  const bare = path === "/shop-the-feed";
+
   return (
     <html
       lang="en"
       className={`${cormorant.variable} ${montserrat.variable} h-full antialiased`}
     >
       <body className={`min-h-full flex flex-col${isDemoMode() ? " demo-mode" : ""}`}>
-        <Header />
+        <AttributionCapture />
+        {bare ? null : <Header />}
         <main className="flex-1">{children}</main>
-        <Footer />
+        {bare ? null : <Footer />}
       </body>
     </html>
   );

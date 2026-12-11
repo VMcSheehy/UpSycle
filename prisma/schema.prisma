@@ -4,9 +4,9 @@
 // Scope: Phase 0 (issue #4) + Phase 1 field-level detail from mvp-build-plan.md.
 // Deliberately NOT modeled (Phase 2 backlog, do not block adding later):
 //   - subscription tiers (seller featured-placement ranking)
-//   - private buyer<->seller messaging (public product Q&A is modeled below —
-//     ProductQuestion — but a private DM channel is a separate, deferred scope)
 //   - buyer reviews on purchased items
+// Private buyer<->artist threads live at the bottom of this file (MessageThread).
+// Public product Q&A remains ProductQuestion.
 //   - "recommended items" personalization state
 //   - admin analytics dashboard aggregates (derivable from Order/Product/User via queries)
 //
@@ -82,6 +82,19 @@ model User {
   termsAcceptances TermsAcceptance[]
   galleryProfile   GalleryProfile?
   tradeProfile     TradeProfile?
+  // First-touch and last-touch social attribution captured at signup.
+  attribution      Json?
+
+  threadsAsBuyer        MessageThread[]  @relation("ThreadBuyer")
+  threadsAsCounterparty MessageThread[]  @relation("ThreadCounterparty")
+  messagesSent          Message[]        @relation("MessageSender")
+  blocksMade            UserBlock[]      @relation("Blocker")
+  blocksReceived        UserBlock[]      @relation("Blocked")
+  messageReports        MessageReport[]  @relation("MessageReporter")
+  flagsReported         MessageFlag[]    @relation("FlagReporter")
+  flagsResolved         MessageFlag[]    @relation("FlagResolver")
+  adminAuditLogs        AdminAuditLog[]
+  commissionOffersBought CommissionOffer[] @relation("CommissionBuyer")
 
   @@map("users")
 }
@@ -387,10 +400,18 @@ model SellerProfile {
   tierChanges    SellerTierChange[]
   lotteryWins   LotteryWinner[]
   slotPurchases FeaturedSlotPurchase[]
+  placementBookings PlacementBooking[]
   shipments     Shipment[]
   freightRequests ShippingQuoteRequest[]
   connectTransfers ConnectTransfer[]
   galleryShop      GalleryProfile?
+  // First-touch and last-touch social attribution captured with the application.
+  attribution      Json?
+  socialFeedPosts  SocialFeedPost[]
+  socialLinks      SocialLink[]
+  messageThreads   MessageThread[]
+  commissionOffers CommissionOffer[]
+  marketplaceApplication MarketplaceApplication?
 
   @@map("seller_profiles")
 }
@@ -465,6 +486,7 @@ model Category {
   products       Product[]
   lotteryWinners LotteryWinner[]
   slotPurchases  FeaturedSlotPurchase[]
+  placementBookings PlacementBooking[]
 
   @@map("categories")
 }
@@ -545,6 +567,9 @@ model Product {
   orderItems      OrderItem[]
   questions       ProductQuestion[]
   freightRequests ShippingQuoteRequest[]
+  socialFeedPosts SocialFeedPost[]
+  socialLinks     SocialLink[]
+  messageThreads  MessageThread[]
 
   @@unique([sellerProfileId, marketingPriority])
   @@map("products")
@@ -662,6 +687,9 @@ model Order {
   items            OrderItem[]
   shipments        Shipment[]
   connectTransfers ConnectTransfer[]
+  // First-touch and last-touch social attribution copied from checkout.
+  attribution      Json?
+  messageThreads   MessageThread[]
 
   @@index([conciergeProjectId])
 
@@ -698,6 +726,8 @@ model PendingCheckout {
   refundDueCents      Int                   @default(0)
   refundedAmountCents Int                   @default(0)
   shipmentsJson       Json?
+  // Copied onto the order when the payment is recorded. The webhook has no browser cookie.
+  attribution         Json?
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
 
@@ -871,6 +901,14 @@ enum PlacementPeriodStatus {
   ARCHIVED // superseded by a newer ACTIVE period
 }
 
+// WEEK is one placement week. CYCLE is every week of the 28-day cycle.
+// INCLUDED is the one highlight week that comes with the seller's plan.
+enum PlacementTerm {
+  WEEK
+  CYCLE
+  INCLUDED
+}
+
 model PlacementPeriod {
   id       String                @id @default(uuid())
   startsAt DateTime // Sunday 00:00 this period goes/went live
@@ -908,10 +946,37 @@ model LotteryWinner {
   @@map("lottery_winners")
 }
 
-// One paid (or random-filled) slot for one page/category in one period.
-// `slotNumber` is a dense 1..SLOT_COUNT draw position within
+// One paid purchase or included-week claim. A CYCLE row covers four
+// consecutive weeks starting at startsAt. An INCLUDED row is the single
+// week that comes with the plan for monthKey, and it does not roll over.
+model PlacementBooking {
+  id              String            @id @default(uuid())
+  sellerProfileId String
+  pageType        PlacementPageType
+  categoryId      String?
+  term            PlacementTerm
+  startsAt        DateTime
+  weekCount       Int
+  priceCents      Int
+  stripePaymentId String?           @unique
+  monthKey        String?
+  weekIndex       Int?
+  createdAt       DateTime          @default(now())
+
+  sellerProfile SellerProfile          @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  category      Category?              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  slots         FeaturedSlotPurchase[]
+
+  @@index([sellerProfileId, monthKey])
+  @@index([pageType, categoryId, startsAt])
+  @@map("placement_bookings")
+}
+
+// One paid (or random-filled, or included) slot for one page/category in one
+// period. `slotNumber` is a dense 1..SLOT_COUNT draw position within
 // (period, pageType, categoryId) — see lib/placement.ts for the slot-count
-// constant and purchase/fill logic.
+// constant and purchase/fill logic. A four-week purchase keeps the price on
+// the first week and writes the later weeks at $0, linked by bookingId.
 model FeaturedSlotPurchase {
   id                String            @id @default(uuid())
   periodId          String
@@ -923,14 +988,18 @@ model FeaturedSlotPurchase {
   isRandomFill      Boolean           @default(false) // true = system auto-filled an unsold slot at Sunday finalize, not a real purchase
   featuredProductId String? // cascade-assigned product when isRandomFill and the seller holds other placements this period; null = use their #1 marketingPriority product
   stripePaymentId   String?           @unique // null when isRandomFill; unique so a retried webhook cannot insert two slots for one charge
+  term              PlacementTerm     @default(WEEK)
+  bookingId         String?
   purchasedAt       DateTime          @default(now())
 
-  period        PlacementPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  sellerProfile SellerProfile   @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
-  category      Category?       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  period        PlacementPeriod   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  sellerProfile SellerProfile     @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  category      Category?         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  booking       PlacementBooking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@unique([periodId, pageType, categoryId, slotNumber])
   @@index([periodId, pageType, categoryId])
+  @@index([bookingId])
   @@map("featured_slot_purchases")
 }
 
@@ -1014,6 +1083,8 @@ model GalleryProfile {
   artists       GalleryArtist[]
   addonPurchases GalleryAddonPurchase[]
   samplePhotos  GallerySamplePhoto[]
+  messageThreads MessageThread[]
+  marketplaceApplication MarketplaceApplication?
 
   @@map("gallery_profiles")
 }
@@ -1136,4 +1207,365 @@ model ConnectTransfer {
 
   @@unique([orderId, sellerProfileId])
   @@map("connect_transfers")
+}
+
+// ---------------------------------------------------------------------------
+// Social landing
+// ---------------------------------------------------------------------------
+
+enum SocialPlatform {
+  INSTAGRAM
+  TIKTOK
+  PINTEREST
+  FACEBOOK
+}
+
+enum SocialTargetType {
+  LISTING
+  ARTIST
+  CATEGORY
+  URL
+  HOME
+}
+
+// One tile on /shop-the-feed. A social post points at a listing, an artist
+// shop, a category, the homepage, or another URL.
+model SocialFeedPost {
+  id              String           @id @default(uuid())
+  imageUrl        String
+  platform        SocialPlatform
+  targetType      SocialTargetType
+  productId       String?
+  sellerProfileId String?
+  categorySlug    String?
+  targetUrl       String?
+  sortOrder       Int              @default(0)
+  pinned          Boolean          @default(false)
+  hidden          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sellerProfile SellerProfile? @relation(fields: [sellerProfileId], references: [id], onDelete: SetNull)
+
+  @@index([hidden, pinned, sortOrder, createdAt])
+  @@map("social_feed_posts")
+}
+
+// Short link /l/<code> that redirects to a page with UTM parameters.
+model SocialLink {
+  id              String           @id @default(uuid())
+  code            String           @unique
+  targetType      SocialTargetType
+  productId       String?
+  sellerProfileId String?
+  categorySlug    String?
+  targetPath      String
+  platform        String
+  medium          String           @default("social")
+  campaign        String
+  content         String?
+  createdAt       DateTime         @default(now())
+
+  product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sellerProfile SellerProfile? @relation(fields: [sellerProfileId], references: [id], onDelete: SetNull)
+
+  @@index([targetPath, platform, campaign])
+  @@map("social_links")
+}
+
+// First-party visit row. Written by this app when a landing carries UTM
+// parameters. No third-party pixel is involved.
+model SocialVisit {
+  id        String   @id @default(uuid())
+  visitorId String
+  path      String
+  source    String?
+  medium    String?
+  campaign  String?
+  content   String?
+  referrer  String?
+  createdAt DateTime @default(now())
+
+  @@index([source, campaign])
+  @@index([createdAt])
+  @@map("social_visits")
+}
+
+// ---------------------------------------------------------------------------
+// Buyer–artist messaging
+// ---------------------------------------------------------------------------
+// One listing thread per buyer and work ("Ask the artist"). Gallery-listed
+// works set counterpartyUserId to the gallery, not the studio. One order
+// thread per paid order and fulfilling party. scopeKey is the idempotency
+// key. originalBody is stored only when masking changed the text, and only
+// admin views select it.
+
+enum MessageThreadKind {
+  LISTING
+  ORDER
+}
+
+enum MessageFlagKind {
+  CONTACT
+  OFF_PLATFORM
+  REPORT
+}
+
+enum MessageFlagStatus {
+  OPEN
+  RESOLVED
+}
+
+enum CommissionOfferStatus {
+  OFFERED
+  PAID
+  CANCELED
+}
+
+model MessageThread {
+  id                 String            @id @default(uuid())
+  scopeKey           String            @unique
+  kind               MessageThreadKind
+  productId          String?
+  orderId            String?
+  buyerId            String
+  counterpartyUserId String
+  sellerProfileId    String?
+  galleryProfileId   String?
+  tradeMember        Boolean           @default(false)
+  lastMessageAt      DateTime          @default(now())
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  product        Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  buyer          User            @relation("ThreadBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  counterparty   User            @relation("ThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: Cascade)
+  sellerProfile  SellerProfile?  @relation(fields: [sellerProfileId], references: [id], onDelete: SetNull)
+  galleryProfile GalleryProfile? @relation(fields: [galleryProfileId], references: [id], onDelete: SetNull)
+  messages       Message[]
+  flags          MessageFlag[]
+  offers         CommissionOffer[]
+
+  @@index([buyerId, lastMessageAt])
+  @@index([counterpartyUserId, lastMessageAt])
+  @@index([orderId])
+  @@map("message_threads")
+}
+
+model Message {
+  id           String   @id @default(uuid())
+  threadId     String
+  senderId     String
+  staffPost    Boolean  @default(false)
+  body         String
+  // Present only when body was masked. Admin review only — never selected for participants.
+  originalBody String?
+  masked       Boolean  @default(false)
+  maskNotice   String?
+  createdAt    DateTime @default(now())
+
+  thread      MessageThread       @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender      User                @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  attachments MessageAttachment[]
+  flags       MessageFlag[]
+  reports     MessageReport[]
+
+  @@index([threadId, createdAt])
+  @@map("messages")
+}
+
+model MessageAttachment {
+  id          String   @id @default(uuid())
+  messageId   String
+  storageKey  String
+  contentType String
+  createdAt   DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("message_attachments")
+}
+
+model MessageFlag {
+  id           String            @id @default(uuid())
+  threadId     String
+  messageId    String
+  kind         MessageFlagKind
+  status       MessageFlagStatus @default(OPEN)
+  detail       String?
+  reporterId   String?
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+
+  thread     MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  message    Message       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter   User?         @relation("FlagReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolvedBy User?         @relation("FlagResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([threadId, status])
+  @@map("message_flags")
+}
+
+model MessageReport {
+  id         String   @id @default(uuid())
+  messageId  String
+  reporterId String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User    @relation("MessageReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, reporterId])
+  @@map("message_reports")
+}
+
+model UserBlock {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  adminId    String
+  action     String
+  targetType String
+  targetId   String
+  detail     String?
+  createdAt  DateTime @default(now())
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+model CommissionOffer {
+  id                      String                @id @default(uuid())
+  threadId                String
+  sellerProfileId         String
+  buyerId                 String
+  title                   String
+  description             String
+  depositCents            Int
+  buyerFeeCents           Int                   @default(0)
+  status                  CommissionOfferStatus @default(OFFERED)
+  stripeCheckoutSessionId String?               @unique
+  stripePaymentId         String?               @unique
+  stripeTransferId        String?               @unique
+  transferStatus          String?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  paidAt                  DateTime?
+
+  thread        MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  buyer         User          @relation("CommissionBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("commission_offers")
+}
+
+// ---------------------------------------------------------------------------
+// Application queue
+// Artist and gallery applications move SUBMITTED -> VETTING, then to one of
+// AUTO_APPROVED, NEEDS_REVIEW, or AUTO_DECLINED. An applicant who was not
+// accepted may appeal once. The owner then records APPROVED or DECLINED.
+// SellerProfile.approvalStatus and GalleryProfile.applicationStatus stay the
+// storefront gate. This table is the review the owner and Vivian share.
+// ---------------------------------------------------------------------------
+
+enum ApplicationKind {
+  ARTIST
+  GALLERY
+}
+
+enum ApplicationPipelineStatus {
+  SUBMITTED
+  VETTING
+  AUTO_APPROVED
+  NEEDS_REVIEW
+  AUTO_DECLINED
+  APPEALED
+  APPROVED
+  DECLINED
+}
+
+enum VettingVerdict {
+  PASS
+  REVIEW
+  FAIL
+}
+
+enum VettingConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model MarketplaceApplication {
+  id               String                    @id @default(uuid())
+  kind             ApplicationKind
+  sellerProfileId  String?                   @unique
+  galleryProfileId String?                   @unique
+  status           ApplicationPipelineStatus @default(SUBMITTED)
+  appealToken      String                    @unique
+
+  applicantName String
+  email         String
+  discipline    String?
+  websiteUrl    String?
+  instagramUrl  String?
+  portfolioUrl  String?
+
+  verdict     VettingVerdict?
+  confidence  VettingConfidence?
+  summary     String?           @db.Text
+  findings    Json?
+  rulesFailed String[]          @default([])
+  checkedAt   DateTime?
+  checkedBy   String?
+
+  appealMessage String?   @db.Text
+  appealLinks   String[]  @default([])
+  appealedAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sellerProfile  SellerProfile?          @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  galleryProfile GalleryProfile?         @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
+  events         ApplicationAuditEvent[]
+
+  @@index([status, createdAt])
+  @@map("marketplace_applications")
+}
+
+model ApplicationAuditEvent {
+  id            String   @id @default(uuid())
+  applicationId String
+  action        String
+  actor         String
+  note          String?  @db.Text
+  createdAt     DateTime @default(now())
+
+  application MarketplaceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@map("application_audit_events")
 }

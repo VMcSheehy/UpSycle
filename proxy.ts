@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { nextAttributionCookie, ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE_SECONDS } from "@/lib/attribution";
 import { ACCESS_TOKEN_COOKIE, DEMO_ROLE_COOKIE, ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/auth-constants";
 import { refreshCognitoTokens } from "@/lib/cognito-refresh";
 import { isDemoRole } from "@/lib/demo-mode";
@@ -23,6 +24,7 @@ const PROTECTED_PREFIXES = [
   "/sell/sales",
   "/cart",
   "/checkout",
+  "/inbox",
 ];
 
 const REFRESH_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -37,12 +39,38 @@ function cookieOptions(maxAge: number) {
   };
 }
 
+function requestHeaders(request: NextRequest): Headers {
+  const headers = new Headers(request.headers);
+  headers.set("x-upsycle-path", request.nextUrl.pathname);
+  return headers;
+}
+
+function stampAttribution(request: NextRequest, response: NextResponse): NextResponse {
+  // /l/<code> attaches the campaign itself. Doing it here as well would lock
+  // a referrer-only first touch before the short link's UTM parameters exist.
+  if (request.nextUrl.pathname.startsWith("/l/")) return response;
+  const next = nextAttributionCookie(
+    request.cookies.get(ATTRIBUTION_COOKIE)?.value,
+    request.nextUrl.searchParams,
+    request.headers.get("referer"),
+    request.headers.get("host"),
+  );
+  if (next) {
+    response.cookies.set(ATTRIBUTION_COOKIE, next, cookieOptions(ATTRIBUTION_MAX_AGE_SECONDS));
+  }
+  return response;
+}
+
+function continueWith(request: NextRequest): NextResponse {
+  return stampAttribution(request, NextResponse.next({ request: { headers: requestHeaders(request) } }));
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (process.env.DEMO_MODE === "true") {
     const role = request.cookies.get(DEMO_ROLE_COOKIE)?.value;
-    if (isDemoRole(role)) return NextResponse.next();
+    if (isDemoRole(role)) return continueWith(request);
   }
 
   const isProtected = PROTECTED_PREFIXES.some(
@@ -51,7 +79,7 @@ export async function proxy(request: NextRequest) {
 
   const idToken = request.cookies.get(ID_TOKEN_COOKIE)?.value;
   if (idToken && !isJwtExpired(idToken)) {
-    return NextResponse.next();
+    return continueWith(request);
   }
 
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
@@ -62,23 +90,26 @@ export async function proxy(request: NextRequest) {
       request.cookies.set(ID_TOKEN_COOKIE, tokens.idToken);
       request.cookies.set(ACCESS_TOKEN_COOKIE, tokens.accessToken);
       request.cookies.set(REFRESH_TOKEN_COOKIE, nextRefresh);
-      const response = NextResponse.next({ request });
+      const headers = requestHeaders(request);
+      const cookie = request.headers.get("cookie");
+      if (cookie) headers.set("cookie", cookie);
+      const response = NextResponse.next({ request: { headers } });
       response.cookies.set(ID_TOKEN_COOKIE, tokens.idToken, cookieOptions(tokens.expiresIn));
       response.cookies.set(ACCESS_TOKEN_COOKIE, tokens.accessToken, cookieOptions(tokens.expiresIn));
       response.cookies.set(REFRESH_TOKEN_COOKIE, nextRefresh, cookieOptions(REFRESH_TOKEN_MAX_AGE_SECONDS));
-      return response;
+      return stampAttribution(request, response);
     } catch (err) {
       console.error("Session refresh failed", err);
     }
   }
 
   if (!isProtected) {
-    return NextResponse.next();
+    return continueWith(request);
   }
 
   const loginUrl = new URL("/login", request.url);
   loginUrl.searchParams.set("redirectTo", pathname);
-  return NextResponse.redirect(loginUrl);
+  return stampAttribution(request, NextResponse.redirect(loginUrl));
 }
 
 export const config = {

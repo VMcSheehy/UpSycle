@@ -643,8 +643,8 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
           Proof of Handcrafted <span className="text-[var(--rg-core)]">*</span>
         </h2>
         <p className="mb-4 text-[0.78rem] font-light text-[var(--muted2)]">
-          A photo of you making this piece — for example, mid-process,
-          in your workspace. Not shown to buyers; used for listing verification.
+          A photo of the piece in progress, in your studio. Not shown to buyers; used
+          for listing verification.
         </p>
         <div className="relative aspect-video w-full max-w-sm overflow-hidden border border-dashed border-[var(--border)] bg-[var(--panel2)] transition-colors hover:border-[var(--rg-core)]">
           {proof.previewUrl ? (

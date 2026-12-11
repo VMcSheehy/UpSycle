@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Social feed uploads written by the admin. Seeded tiles use /demo/works.
+/public/uploads/

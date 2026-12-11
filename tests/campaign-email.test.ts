@@ -50,11 +50,15 @@ describe("add-on selection window", () => {
   it("lists the live highlight prices", () => {
     const names = addonOfferings().map((offering) => `${offering.name} ${offering.priceLabel}`);
     expect(names).toEqual([
-      "Home highlight $9.99 a week",
-      "Subcategory highlight $7.99 a week",
-      "Category highlight $5.99 a week",
+      "Home highlight $9.99 a week, or $34.99 for 4 weeks",
+      "Subcategory highlight $7.99 a week, or $27.99 for 4 weeks",
+      "Category highlight $5.99 a week, or $20.99 for 4 weeks",
+      "Included highlight Included with your plan",
       "Weekly spotlight Included with your plan",
     ]);
+    const open = addonOfferings().map((offering) => offering.detail).join(" ");
+    expect(open).toContain("does not roll over");
+    expect(open).toContain("Save $4.97");
   });
 });
 
@@ -69,11 +73,16 @@ describe("campaign letters", () => {
     expect(cycle.cycleStart.getTime()).toBeGreaterThan(sampleNow.getTime());
     expect(previews[0]?.letter.text).toContain(`through ${cycleEndLabel}`);
     expect(previews[2]?.letter.text).toContain("Monday, December 7, 2026");
-    expect(previews.map((preview) => preview.letter.subject)).toEqual([
-      "The selection window is open",
-      "A last invitation, before the window closes",
-      "This week on UpSycle",
-    ]);
+    expect(previews[0]?.letter.subject).toBe("The selection window is open");
+    expect(previews[1]?.letter.subject).toMatch(/^A last invitation: the selection window closes /);
+    expect(previews[1]?.letter.text).toContain("Pacific Time");
+    expect(previews[2]?.letter.subject).toBe("This week on UpSycle");
+    expect(previews[0]?.letter.text).toContain("$34.99");
+    expect(previews[0]?.letter.text).toContain("$9.99");
+    expect(previews[0]?.letter.text).toContain("does not roll over");
+    expect(previews[1]?.letter.text).toContain("$27.99");
+    expect(previews[1]?.letter.text).toContain("$20.99");
+    expect(previews[1]?.letter.text).toContain("does not roll over");
     for (const preview of previews) {
       const colors = preview.letter.html.match(/#[0-9A-Fa-f]{3,8}/g) ?? [];
       for (const color of colors) {
@@ -185,7 +194,7 @@ describe("newsletter opt-in", () => {
   });
 
   it("shortens a long shop story on a word", () => {
-    const long = `${"Handmade ".repeat(40)}end`;
+    const long = `${"Original ".repeat(40)}end`;
     const short = shortenBlurb(long);
     expect(short.endsWith("…")).toBe(true);
     expect(short.length).toBeLessThanOrEqual(181);

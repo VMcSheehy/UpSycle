@@ -6,11 +6,11 @@ import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placemen
 import { publicSellerWhere, publiclyListedProductWhere } from "@/lib/public-catalog";
 import { publicStockWhere } from "@/lib/sold-listing";
 import {
-  assignTopArtistWeeks,
   homepagePlacement,
   monthKeyFromDate,
   weeksInMonth,
 } from "@/lib/top-artist-rotation";
+import { planIncludedHomeWeeks } from "@/lib/included-highlight";
 import ProductCard from "@/components/ProductCard";
 import ViewAllLink from "@/components/ViewAllLink";
 import { productCardInclude } from "@/lib/browse";
@@ -161,7 +161,7 @@ export default async function Home() {
   const now = new Date();
   const { weekIndex, weekCount } = weeksInMonth(now);
   const monthKey = monthKeyFromDate(now);
-  const [topArtists, weekOverrides] = await Promise.all([
+  const [topArtists, weekOverrides, homeClaims] = await Promise.all([
     prisma.sellerProfile.findMany({
       where: { tier: "TIER_1", ...publicSellerWhere(now) },
       select: { id: true },
@@ -170,8 +170,19 @@ export default async function Home() {
       where: { kind: "TOP_ARTIST_WEEK", active: true, monthKey, weekIndex },
       orderBy: { position: "asc" },
     }),
+    prisma.placementBooking.findMany({
+      where: { term: "INCLUDED", pageType: "HOME", monthKey },
+      select: { sellerProfileId: true, weekIndex: true },
+    }),
   ]);
-  const automaticWeek = assignTopArtistWeeks(topArtists, weekCount)[weekIndex] ?? [];
+  const automaticWeek =
+    planIncludedHomeWeeks(
+      topArtists,
+      weekCount,
+      homeClaims.flatMap((claim) =>
+        claim.weekIndex === null ? [] : [{ sellerId: claim.sellerProfileId, weekIndex: claim.weekIndex }],
+      ),
+    ).weeks[weekIndex] ?? [];
   const scheduled = weekOverrides.some((row) => row.sellerProfileId)
     ? weekOverrides.flatMap((row) => (row.sellerProfileId ? [{ id: row.sellerProfileId }] : []))
     : automaticWeek;
@@ -492,7 +503,7 @@ export default async function Home() {
               {artistPreview.map((artist) => (
                 <Link key={artist.id} href={`/sellers/${artist.slug}`} className="border border-[#C78A6E] p-5 text-[#FFEBE4] no-underline">
                   <p className="text-[0.6rem] uppercase tracking-[0.14em] text-[#C78A6E]">
-                    {artist.tier === "TIER_1" ? "Top Artist" : artist.tier === "TIER_2" ? "Featured Artist" : "Artist"}
+                    {artist.tier === "TIER_1" ? "Masterwork" : artist.tier === "TIER_2" ? "Exhibition" : "Atelier"}
                   </p>
                   <p className="mt-2 font-serif text-2xl">
                     {[artist.user.firstName, artist.user.lastName].filter(Boolean).join(" ")}

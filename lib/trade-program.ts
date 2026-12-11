@@ -1,4 +1,11 @@
 export const TRADE_PRO_ANNUAL_CENTS = 79500;
+
+/**
+ * Trade Pro payment terms. Copy only: the card hold is not built yet.
+ * Payment is in full before shipping. There are no net-30 terms.
+ */
+export const TRADE_PRO_PAYMENT_TERMS =
+  "a 7-day approval period on eligible works, secured by a card hold; payment in full before shipping";
 export const TRADE_PRO_SPEND_WAIVER_CENTS = 2_000_000;
 export const FOUNDING_TRADE_PRO_MONTHS = 12;
 export const TRADE_DISCOUNT_DEFAULT_PERCENT = 15;

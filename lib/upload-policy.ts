@@ -7,7 +7,13 @@ export const IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as 
 // rather than a photo. The public product-photo bucket stays images only.
 export const VETTING_CONTENT_TYPES = [...IMAGE_CONTENT_TYPES, "application/pdf"] as const;
 
-export const UPLOAD_PREFIXES = ["seller-sample-photos", "product-photos", "proof-of-handcrafted", "trade-documents"] as const;
+export const UPLOAD_PREFIXES = [
+  "seller-sample-photos",
+  "product-photos",
+  "proof-of-handcrafted",
+  "trade-documents",
+  "message-images",
+] as const;
 
 export type UploadPrefix = (typeof UPLOAD_PREFIXES)[number];
 
@@ -23,11 +29,17 @@ export function isUploadPrefix(value: string): value is UploadPrefix {
 }
 
 export function isVettingPrefix(prefix: UploadPrefix): boolean {
-  return prefix === "seller-sample-photos" || prefix === "proof-of-handcrafted" || prefix === "trade-documents";
+  return (
+    prefix === "seller-sample-photos" ||
+    prefix === "proof-of-handcrafted" ||
+    prefix === "trade-documents" ||
+    prefix === "message-images"
+  );
 }
 
 export function allowedContentTypes(prefix: UploadPrefix): readonly string[] {
-  return prefix === "product-photos" ? IMAGE_CONTENT_TYPES : VETTING_CONTENT_TYPES;
+  if (prefix === "product-photos" || prefix === "message-images") return IMAGE_CONTENT_TYPES;
+  return VETTING_CONTENT_TYPES;
 }
 
 export function extensionForContentType(contentType: string): string | null {

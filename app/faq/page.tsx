@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buyerFeeScheduleSentence, buyerServiceFeeCents } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
+import { galleryFaqItems } from "@/lib/gallery-plans";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
 import {
@@ -190,6 +191,15 @@ export default function FaqPage() {
                 </p>
               </div>
               <div>
+                <h2 className={questionClass}>Does my plan include a highlight week?</h2>
+                <p className={answerClass}>
+                  Yes. Every artist plan includes one highlight week each month, and it does not roll
+                  over. Masterwork includes a homepage week. Exhibition includes a subcategory
+                  week. Atelier includes a category week. Reserve it from the marketing page. A one-week
+                  or four-week paid spot is extra and does not replace that week.
+                </p>
+              </div>
+              <div>
                 <h2 className={questionClass}>How does the subscription work?</h2>
                 <p className={answerClass}>
                   The terms say a subscription renews each month until you cancel it. You can
@@ -242,6 +252,25 @@ export default function FaqPage() {
             <p className="mt-7 text-[0.8rem] text-[var(--muted)]">
               <Link href="/trade" className="text-[var(--rg-light)] underline">
                 UpSycle Trade
+              </Link>
+            </p>
+          </section>
+
+          <section id="galleries" className={sectionClass}>
+            <div className="mb-6 text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-[var(--rg-core)]">
+              Gallery plans
+            </div>
+            <div className="flex flex-col gap-7">
+              {galleryFaqItems().map((item) => (
+                <div key={item.question}>
+                  <h2 className={questionClass}>{item.question}</h2>
+                  <p className={answerClass}>{item.answer}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-7 text-[0.8rem] text-[var(--muted)]">
+              <Link href="/galleries" className="text-[var(--rg-light)] underline">
+                Gallery plans
               </Link>
             </p>
           </section>

@@ -54,8 +54,17 @@ export async function POST(request: NextRequest) {
 
   await sendTextEmail({
     to: product.sellerProfile.user.email,
-    subject: `Shipping quote requested for ${product.title}`,
-    text: `${buyerName} (${buyerEmail}) asked for a freight quote on "${product.title}" to ZIP ${postalCode}.${message ? ` Message: ${message}` : ""}`,
+    subject: `Freight quote requested: ${product.title}`,
+    text: [
+      `A collector would like a freight quote for "${product.title}".`,
+      `• Name: ${buyerName}`,
+      `• Email: ${buyerEmail}`,
+      `• Delivery ZIP code: ${postalCode}`,
+      message ? `• Message: ${message}` : "",
+      "Please reply to the collector with your quote. The buyer pays shipping.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
   });
 
   return NextResponse.json({ ok: true });

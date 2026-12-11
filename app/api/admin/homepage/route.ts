@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   if (kind === "TOP_ARTIST_WEEK" && Number.isInteger(weekIndex)) {
     const sellerProfileId = String(form.get("sellerProfileId") ?? "") || null;
     if (!sellerProfileId) {
-      return NextResponse.json({ error: "Choose a Top Artist." }, { status: 400 });
+      return NextResponse.json({ error: "Choose a Masterwork artist." }, { status: 400 });
     }
     await prisma.homepageCuration.create({
       data: { kind, sellerProfileId, monthKey, weekIndex, active: true },

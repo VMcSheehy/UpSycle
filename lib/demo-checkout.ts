@@ -1,5 +1,7 @@
+import { attributionFromUnknown } from "@/lib/attribution";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
+import { ensureOrderThreads } from "@/lib/messages/threads";
 import { sendOrderEmail } from "@/lib/order-email";
 import { notifySellersOfTradeOrder } from "@/lib/seller-trade-email";
 import { prisma } from "@/lib/prisma";
@@ -32,6 +34,7 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
       stripePaymentId: pending.stripePaymentId,
       refundDueCents: pending.refundDueCents,
       refundedAmountCents: pending.refundedAmountCents,
+      attribution: attributionFromUnknown(pending.attribution),
     },
     store: createPrismaCheckoutStore(pending.id),
     refund: async () => {},
@@ -80,5 +83,6 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
     });
   }
 
+  await ensureOrderThreads(result.orderId);
   return result.orderId;
 }
