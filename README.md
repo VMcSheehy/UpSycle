@@ -20,7 +20,8 @@ Past-due, unpaid, and canceled shops stay visible for `BILLING_GRACE_DAYS` (defa
 Copy `.env.example` to `.env`.
 
 - `STRIPE_SECRET_KEY` — test secret or, preferably, a restricted test key (`rk_test_...`). The setup script refuses `sk_live_` and `rk_live_`.
-- `STRIPE_WEBHOOK_SECRET` — signing secret for `/api/webhooks/stripe`.
+- `STRIPE_WEBHOOK_SECRET` — signing secret for platform events on `/api/webhooks/stripe`.
+- `STRIPE_CONNECT_WEBHOOK_SECRET` — signing secret for the Connect endpoint (`account.updated`). The handler tries each secret. Test mode only.
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` — test publishable key. Hosted Checkout does not need it in the browser.
 - `SITE_URL` — origin used for Checkout and portal return URLs, for example `http://localhost:3000`.
 - `BILLING_GRACE_DAYS` — optional, default 7.
@@ -58,8 +59,13 @@ Send these events:
 - `customer.subscription.trial_will_end`
 - `invoice.paid`
 - `invoice.payment_failed`
+- `account.updated` on the Connect endpoint
+- `charge.refunded`
+- `charge.dispute.created`
 
-Before going live, also subscribe to `charge.dispute.created`, `charge.refunded`, and `radar.early_fraud_warning.created` if you want a person to review disputes. This app does not cancel a shop from those events. If Stripe itself cancels the subscription, `customer.subscription.deleted` updates the shop.
+Gallery plans, gallery add-ons, and Trade Pro use the same subscription and invoice events. The handler reads `metadata.kind` and updates that billing status. An event whose kind is not a shop, gallery, add-on, or Trade Pro subscription is logged and acknowledged, so Stripe does not retry it.
+
+`charge.refunded` and `charge.dispute.created` are written onto the order and emailed to the admin address. They do not cancel a shop. If Stripe itself cancels a subscription, `customer.subscription.deleted` updates the shop. `radar.early_fraud_warning.created` is not handled yet.
 
 ### Tax
 
