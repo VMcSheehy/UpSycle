@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { PlacementPageType } from "@prisma/client";
+import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import PlanPricing from "@/components/sell/PlanPricing";
-import { PAID_SLOT_PRICE_CENTS } from "@/lib/placement";
+import { PAID_SLOT_PRICE_CENTS, placementCycleSavingsCents, placementSlotPriceCents } from "@/lib/placement";
 import { TRIAL_DAYS, formatTierPrice, sellerApplyHref, sellerFaqItems, startingPlan } from "@/lib/tiers";
 
 const fromPrice = formatTierPrice(startingPlan().monthlyPriceCents);
@@ -55,17 +56,17 @@ const highlightSlots: { pageType: PlacementPageType; name: string; detail: strin
   {
     pageType: "HOME",
     name: "Home",
-    detail: "A paid add-on spot. Separate from the Top Artist's one homepage week each month.",
+    detail: "Extra. Masterwork already includes one homepage week each month.",
   },
   {
     pageType: "SUBCATEGORY",
     name: "Subcategory",
-    detail: "A highlighted spot on a subcategory page for one week.",
+    detail: "Extra. Exhibition already includes one subcategory week each month.",
   },
   {
     pageType: "CATEGORY",
     name: "Category",
-    detail: "A highlighted spot on a category page for one week.",
+    detail: "Extra. Atelier already includes one category week each month.",
   },
 ];
 
@@ -141,7 +142,7 @@ export default function SellPage() {
           </ul>
           <p className="mt-6 max-w-2xl text-[0.95rem] leading-relaxed text-[#FFEBE4]">
             Take the link to Instagram, Facebook, Pinterest, TikTok, your own website, or a card at
-            a craft fair. A buyer opens it and shops. UpSycle ships within the United States, and
+            your studio. A buyer opens it and shops. UpSycle ships within the United States, and
             the shipping rate is on the listing.
           </p>
         </div>
@@ -149,13 +150,19 @@ export default function SellPage() {
 
       <PlanPricing />
 
+      <section className="px-6 pb-16 md:px-14">
+        <div className="sec-max">
+          <AnnualCostComparison />
+        </div>
+      </section>
+
       <section id="highlights" className="px-6 pb-16 md:px-14">
         <div className="sec-max">
           <div className="eyebrow">Optional add-on</div>
-          <h2 className="sec-title">Highlighted Artist slots</h2>
+          <h2 className="sec-title">Highlighted spots</h2>
           <p className="mb-8 max-w-2xl text-[0.95rem] leading-relaxed text-[rgba(255,235,228,0.72)]">
-            Any plan can buy a weekly Highlighted Artist slot. These prices are per week and sit on
-            top of the monthly plan.
+            Every plan includes one highlight week a month. These prices are extra: one week, or all
+            4 weeks of a cycle.
           </p>
           <div className="grid grid-cols-1 gap-px bg-[rgba(199,138,110,0.4)] sm:grid-cols-3">
             {highlightSlots.map((slot) => (
@@ -167,6 +174,13 @@ export default function SellPage() {
                   {formatTierPrice(PAID_SLOT_PRICE_CENTS[slot.pageType])}
                   <span className="ml-1 font-sans text-[0.9rem] text-[rgba(255,235,228,0.72)]">/week</span>
                 </div>
+                <div className="mt-2 font-serif text-[1.35rem] leading-none text-[#FFEBE4]">
+                  {formatTierPrice(placementSlotPriceCents(slot.pageType, "CYCLE"))}
+                  <span className="ml-1 font-sans text-[0.85rem] text-[rgba(255,235,228,0.72)]">for 4 weeks</span>
+                </div>
+                <p className="mt-2 text-[0.78rem] text-[#D9A188]">
+                  Save {formatTierPrice(placementCycleSavingsCents(slot.pageType))} compared with four separate weeks.
+                </p>
                 <p className="mt-3 text-[0.82rem] leading-relaxed text-[rgba(255,235,228,0.72)]">
                   {slot.detail}
                 </p>

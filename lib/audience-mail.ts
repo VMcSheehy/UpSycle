@@ -45,6 +45,7 @@ export async function sendAudienceEmail(
     await sesClient().send(
       new SendEmailCommand({
         FromEmailAddress: AUDIENCE_FROM_EMAIL,
+        ReplyToAddresses: ["support@upsyclemarket.com"],
         Destination: { ToAddresses: [input.to] },
         Content: {
           Simple: {

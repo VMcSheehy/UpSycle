@@ -5,10 +5,13 @@
 // Annual prices are 10x the monthly price (two months included).
 // Gallery plans and Trade Pro are not in this catalog.
 //
-// Add-on checkout is not in this release. Lookup keys are shaped so a later
-// add-on can bill a different price for each tier.
+// Highlight prices are in lib/placement-terms.ts. A later tier-priced add-on
+// can still use upsycle_addon_<name>_t1, _t2, and _t3.
 
-export const TRIAL_DAYS = 7;
+import { placementSlotPriceCents } from "@/lib/placement-terms";
+
+/** Regular seller trial. Founding Artist keeps FOUNDING_OFFER.trialDays. */
+export const TRIAL_DAYS = 14;
 
 export const ANNUAL_MONTHS_BILLED = 10;
 
@@ -58,48 +61,51 @@ export const SELLER_PLANS: SellerPlan[] = [
   {
     id: "TIER_1",
     tierLabel: "Tier 1",
-    name: "Top Artist",
+    name: "Masterwork",
     monthlyPriceCents: 3999,
-    audience: "For established sellers, about $2,000+ a month in sales.",
+    audience: "For established artists with about $2,000 or more a month in sales.",
     popular: false,
-    pickerSummary: "1 week on the homepage every month, best lottery odds, unlimited listings.",
+    pickerSummary: "One free homepage week every month, best lottery odds, unlimited listings.",
     highlights: [
-      "1 week on the homepage every month",
+      "1 homepage week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "Best weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Unlimited listings",
       "Up to 30 works on the artist page",
       "Top search ranking",
-      "Top Artist badge",
+      "Masterwork badge",
     ],
     comparison: {
       listings: "Unlimited",
       shopProducts: "Up to 30",
       photos: "Up to 15",
       lottery: "Best odds",
-      placement: "1 week on the homepage every month",
+      placement: "1 homepage week every month",
       search: "Highest",
-      badge: "Top Artist",
+      badge: "Masterwork",
       newsletter: "Monthly feature",
       analytics: "Full sales & traffic",
-      paidHighlights: "Optional",
+      paidHighlights: "Extra",
     },
   },
   {
     id: "TIER_2",
     tierLabel: "Tier 2",
-    name: "Featured Artist",
+    name: "Exhibition",
     monthlyPriceCents: 2499,
-    audience: "For growing sellers ready to be discovered on category pages.",
+    audience: "For artists ready to be discovered on category pages.",
     popular: true,
-    pickerSummary: "Most popular. Category featured spots and up to 50 listings.",
+    pickerSummary: "Most popular. One free subcategory week every month and up to 50 listings.",
     highlights: [
+      "1 subcategory week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "Featured on category pages",
       "Medium weekly spotlight lottery odds",
       "Sold pieces stay visible for 7 days",
       "Up to 50 listings",
       "Up to 20 works on the artist page",
-      "Featured Artist badge",
+      "Exhibition badge",
       "Basic sales stats",
     ],
     comparison: {
@@ -107,41 +113,42 @@ export const SELLER_PLANS: SellerPlan[] = [
       shopProducts: "Up to 20",
       photos: "Up to 10",
       lottery: "Medium odds",
-      placement: "Category pages",
+      placement: "1 subcategory week every month",
       search: "Above Tier 3",
-      badge: "Featured Artist",
+      badge: "Exhibition",
       newsletter: "Rotation",
       analytics: "Basic stats",
-      paidHighlights: "Optional",
+      paidHighlights: "Extra",
     },
   },
   {
     id: "TIER_3",
     tierLabel: "Tier 3",
-    name: "Artist",
+    name: "Atelier",
     monthlyPriceCents: 1499,
-    audience: "For new or small sellers, about $0 to $500 a month.",
+    audience: "For artists beginning on UpSycle, with sales up to about $500 a month.",
     popular: false,
-    pickerSummary: "A standard shop, a lottery entry, and the option to buy highlight spots.",
+    pickerSummary: "A standard shop, one free category week every month, and a lottery entry.",
     highlights: [
+      "1 category week every month, included",
+      "Paid weekly and 4-week spots are extra",
       "A standard shop page",
       "An entry in the weekly spotlight lottery",
       "Sold pieces stay visible for 7 days",
       "Up to 15 listings",
       "Up to 12 works on the artist page",
-      "Buy paid highlight spots anytime",
     ],
     comparison: {
       listings: "Up to 15",
       shopProducts: "Up to 12",
       photos: "Up to 5",
       lottery: "Standard entry",
-      placement: "—",
+      placement: "1 category week every month",
       search: "Standard",
       badge: "—",
       newsletter: "—",
       analytics: "—",
-      paidHighlights: "Available",
+      paidHighlights: "Extra",
     },
   },
 ];
@@ -201,6 +208,11 @@ const TIER_SUFFIX: Record<SellerTierId, "t1" | "t2" | "t3"> = {
 
 export function isSellerTierId(value: string | undefined | null): value is SellerTierId {
   return value === "TIER_1" || value === "TIER_2" || value === "TIER_3";
+}
+
+/** Public plan name. Stripe lookup keys and the SellerTier enum stay TIER_1, TIER_2, and TIER_3. */
+export function planDisplayName(id: SellerTierId): string {
+  return planById(id).name;
 }
 
 export function parseBillingInterval(value: unknown): BillingInterval | null {
@@ -311,6 +323,10 @@ export interface SellerFaqItem {
 /** Seller FAQ copy. Prices and the trial length are filled from this file. */
 export function sellerFaqItems(): SellerFaqItem[] {
   return [
+    {
+      question: "What highlight week is included?",
+      answer: `Every plan includes one highlight week each month, and it does not roll over. Masterwork includes a homepage week. Exhibition includes a subcategory week. Atelier includes a category week. Reserve it from your marketing page. Paid spots are extra: one week is ${formatTierPrice(placementSlotPriceCents("HOME"))} on the homepage, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY"))} on a subcategory, and ${formatTierPrice(placementSlotPriceCents("CATEGORY"))} on a category. All 4 weeks of a cycle are ${formatTierPrice(placementSlotPriceCents("HOME", "CYCLE"))}, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY", "CYCLE"))}, and ${formatTierPrice(placementSlotPriceCents("CATEGORY", "CYCLE"))}.`,
+    },
     {
       question: "Can I change plans later?",
       answer:

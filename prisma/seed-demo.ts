@@ -6,6 +6,8 @@ import { config as loadEnv } from "dotenv";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+  ApplicationKind,
+  ApplicationPipelineStatus,
   PrismaClient,
   Role,
   SellerApprovalStatus,
@@ -15,12 +17,22 @@ import {
   ShippingQuoteStatus,
   ShippingServiceLevel,
   SignupPath,
+  SocialPlatform,
+  SocialTargetType,
   TierChangeReason,
+  VettingConfidence,
+  VettingVerdict,
 } from "@prisma/client";
 
+import { buyerServiceFeeCents } from "../lib/buyer-fee";
 import { DEMO_EMAIL_DOMAIN, DEMO_PERSONAS } from "../lib/demo-mode";
+import { listingScopeKey, orderScopeKey } from "../lib/messages/keys";
+import { maskMessage } from "../lib/messages/mask";
 import { monthKeyFromDate, weeksInMonth } from "../lib/top-artist-rotation";
 import { planById } from "../lib/tiers";
+import { addonCycleConfig, upcomingAddonCycle } from "../lib/addon-cycle";
+import { PAID_SLOT_CYCLE_PRICE_CENTS } from "../lib/placement-terms";
+import { monthWeeks } from "../lib/included-highlight";
 
 loadEnv();
 
@@ -319,6 +331,9 @@ function writePlaceholders(files: string[]) {
 }
 
 async function clearDemo() {
+  await prisma.socialFeedPost.deleteMany({ where: { imageUrl: { startsWith: "/demo/" } } });
+  await prisma.socialLink.deleteMany({ where: { code: { startsWith: "demo" } } });
+  await prisma.socialVisit.deleteMany({ where: { visitorId: { startsWith: "demo-" } } });
   const users = await prisma.user.findMany({
     where: { email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } },
     select: { id: true, sellerProfile: { select: { id: true } } },
@@ -330,9 +345,16 @@ async function clearDemo() {
     await prisma.orderItem.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.shipment.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.featuredSlotPurchase.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
+    await prisma.placementBooking.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.lotteryWinner.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
   }
   if (userIds.length > 0) {
+    await prisma.messageThread.deleteMany({
+      where: { OR: [{ buyerId: { in: userIds } }, { counterpartyUserId: { in: userIds } }] },
+    });
+    await prisma.userBlock.deleteMany({
+      where: { OR: [{ blockerId: { in: userIds } }, { blockedId: { in: userIds } }] },
+    });
     await prisma.order.deleteMany({ where: { buyerId: { in: userIds } } });
     await prisma.pendingCheckout.deleteMany({ where: { buyerId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
@@ -367,6 +389,409 @@ async function seedCategories() {
       update: { name },
       create: { slug, name },
     });
+  }
+}
+
+async function seedApplicationQueue() {
+  const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  async function ensureArtist(input: {
+    cognitoSub: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    slug: string;
+    form: string;
+    story: string;
+    city: string;
+    state: string;
+    status: SellerApprovalStatus;
+    websiteUrl: string;
+    instagramUrl: string;
+    portfolioUrl?: string;
+  }) {
+    const existing = await prisma.sellerProfile.findUnique({ where: { slug: input.slug } });
+    if (existing) return existing;
+    const user = await prisma.user.create({
+      data: {
+        cognitoSub: input.cognitoSub,
+        email: input.email,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        signupPath: SignupPath.ARTIST,
+        roles: { create: { role: Role.SELLER } },
+        sellerProfile: {
+          create: {
+            slug: input.slug,
+            story: input.story,
+            approvalStatus: input.status,
+            requestedTier: SellerTier.TIER_3,
+            tier: SellerTier.TIER_3,
+            primaryArtForm: input.form,
+            websiteUrl: input.websiteUrl,
+            socialMediaUrls: [input.instagramUrl, input.portfolioUrl].filter((url): url is string => Boolean(url)),
+            shipFromCity: input.city,
+            shipFromState: input.state,
+            shipFromLine1: "18 Studio Lane",
+            shipFromPostalCode: "00000",
+          },
+        },
+      },
+      include: { sellerProfile: true },
+    });
+    if (!user.sellerProfile) throw new Error(`Missing seller profile for ${input.slug}`);
+    return user.sellerProfile;
+  }
+
+  const river = await prisma.sellerProfile.findUnique({ where: { slug: "river-quinn" }, include: { user: true } });
+  const amara = await prisma.sellerProfile.findUnique({ where: { slug: "amara-okonkwo" }, include: { user: true } });
+  const northlight = await prisma.galleryProfile.findUnique({ where: { slug: "northlight" }, include: { user: true } });
+  const atelier = await prisma.galleryProfile.findUnique({ where: { slug: "atelier-sol" }, include: { user: true } });
+  if (!river?.user || !amara?.user || !northlight?.user || !atelier?.user) {
+    throw new Error("Demo profiles were not created before the application queue.");
+  }
+
+  const noor = await ensureArtist({
+    cognitoSub: "demo:artist:noor-elamin",
+    email: `noor.elamin@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Noor",
+    lastName: "Elamin",
+    slug: "noor-elamin",
+    form: "photography",
+    story: "Noor prints photographs of desert rooms from a studio in Marfa.",
+    city: "Marfa",
+    state: "TX",
+    status: SellerApprovalStatus.PENDING,
+    websiteUrl: "https://noor.example",
+    instagramUrl: "https://instagram.com/noor.example",
+  });
+  const soren = await ensureArtist({
+    cognitoSub: "demo:artist:soren-blake",
+    email: `soren.blake@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Soren",
+    lastName: "Blake",
+    slug: "soren-blake",
+    form: "painting",
+    story: "Soren paints small panels from a studio above a bookstore in Hudson.",
+    city: "Hudson",
+    state: "NY",
+    status: SellerApprovalStatus.PENDING,
+    websiteUrl: "https://sorenblake.example",
+    instagramUrl: "https://instagram.com/sorenblake.example",
+    portfolioUrl: "https://sorenblake.example/works",
+  });
+  const tess = await ensureArtist({
+    cognitoSub: "demo:artist:tess-calder",
+    email: `tess.calder@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Tess",
+    lastName: "Calder",
+    slug: "tess-calder",
+    form: "jewelry",
+    story: "Tess applied with a jewelry line that did not match an independent studio.",
+    city: "Providence",
+    state: "RI",
+    status: SellerApprovalStatus.REJECTED,
+    websiteUrl: "https://tessline.example",
+    instagramUrl: "https://instagram.com/tessline.example",
+  });
+  const ida = await ensureArtist({
+    cognitoSub: "demo:artist:ida-pell",
+    email: `ida.pell@${DEMO_EMAIL_DOMAIN}`,
+    firstName: "Ida",
+    lastName: "Pell",
+    slug: "ida-pell",
+    form: "glass",
+    story: "Ida blows glass in a shared hot shop and wrote after the first decision.",
+    city: "Corning",
+    state: "NY",
+    status: SellerApprovalStatus.REJECTED,
+    websiteUrl: "https://idapell.example",
+    instagramUrl: "https://instagram.com/idapell.example",
+  });
+
+  const lane = await prisma.user.create({
+    data: {
+      cognitoSub: "demo:gallery:lane-house",
+      email: `lane.house@${DEMO_EMAIL_DOMAIN}`,
+      firstName: "Lane",
+      lastName: "House",
+      signupPath: SignupPath.GALLERY,
+      roles: { create: { role: Role.GALLERY } },
+      galleryProfile: {
+        create: {
+          slug: "lane-house",
+          galleryName: "Lane House",
+          legalEntity: "Lane House LLC",
+          line1: "8 Gallery Street",
+          city: "Hudson",
+          state: "NY",
+          postalCode: "12534",
+          websiteUrl: "https://lanehouse.example",
+          instagramUrl: "https://instagram.com/lanehouse.example",
+          yearsOperating: 2,
+          artistCount: 6,
+          mediums: ["painting"],
+          consignmentConfirmed: true,
+          plan: "STUDIO",
+          applicationStatus: SellerApprovalStatus.REJECTED,
+          story: "Lane House applied with a painting program that is not on the roster.",
+        },
+      },
+    },
+    include: { galleryProfile: true },
+  });
+  if (!lane.galleryProfile) throw new Error("Missing Lane House gallery.");
+
+  const rows: Array<{
+    id?: string;
+    kind: ApplicationKind;
+    sellerProfileId?: string;
+    galleryProfileId?: string;
+    status: ApplicationPipelineStatus;
+    appealToken: string;
+    applicantName: string;
+    email: string;
+    discipline: string;
+    websiteUrl: string;
+    instagramUrl: string;
+    portfolioUrl?: string;
+    createdAt: Date;
+    verdict?: VettingVerdict;
+    confidence?: VettingConfidence;
+    summary?: string;
+    findings?: { rule: string; detail: string; url?: string }[];
+    rulesFailed?: string[];
+    checkedAt?: Date;
+    appealMessage?: string;
+    appealLinks?: string[];
+    appealedAt?: Date;
+    events: { action: string; actor: string; note?: string; createdAt: Date }[];
+  }> = [
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: river.id,
+      status: ApplicationPipelineStatus.SUBMITTED,
+      appealToken: "demo-river-reach",
+      applicantName: "River Quinn",
+      email: river.user.email,
+      discipline: "Woodworking",
+      websiteUrl: "https://riverquinn.example",
+      instagramUrl: "https://instagram.com/riverquinn.example",
+      createdAt: ago(1),
+      events: [{ action: "SUBMITTED", actor: "system", createdAt: ago(1) }],
+    },
+    {
+      kind: ApplicationKind.GALLERY,
+      galleryProfileId: atelier.id,
+      status: ApplicationPipelineStatus.SUBMITTED,
+      appealToken: "demo-atelier-reach",
+      applicantName: "Atelier Sol",
+      email: atelier.user.email,
+      discipline: "Glass, Jewelry",
+      websiteUrl: "https://ateliersol.example",
+      instagramUrl: "https://instagram.com/ateliersol.example",
+      createdAt: ago(2),
+      events: [{ action: "SUBMITTED", actor: "system", createdAt: ago(2) }],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: noor.id,
+      status: ApplicationPipelineStatus.VETTING,
+      appealToken: "demo-noor-reach",
+      applicantName: "Noor Elamin",
+      email: `noor.elamin@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Photography",
+      websiteUrl: "https://noor.example",
+      instagramUrl: "https://instagram.com/noor.example",
+      createdAt: ago(3),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(3) },
+        { action: "VETTING_STARTED", actor: "system", createdAt: ago(3) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: amara.id,
+      status: ApplicationPipelineStatus.AUTO_APPROVED,
+      appealToken: "demo-amara-reach",
+      applicantName: "Amara Okonkwo",
+      email: amara.user.email,
+      discipline: "Jewelry",
+      websiteUrl: "https://amara.example",
+      instagramUrl: "https://instagram.com/amara.example",
+      portfolioUrl: "https://amara.example/studio",
+      createdAt: ago(20),
+      verdict: VettingVerdict.PASS,
+      confidence: VettingConfidence.HIGH,
+      summary: "Independent jewelry studio with a consistent site, Instagram, and exhibition history.",
+      findings: [
+        { rule: "Independent artist", detail: "The site is a personal studio.", url: "https://amara.example" },
+        { rule: "In-scope discipline", detail: "The work is jewelry." },
+        { rule: "Verifiable presence", detail: "The Instagram name matches the studio site." },
+      ],
+      rulesFailed: [],
+      checkedAt: ago(19),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(20) },
+        { action: "VERDICT", actor: "Vivian", note: "High-confidence pass.", createdAt: ago(19) },
+        { action: "AUTO_APPROVED", actor: "Vivian", createdAt: ago(19) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: soren.id,
+      status: ApplicationPipelineStatus.NEEDS_REVIEW,
+      appealToken: "demo-soren-reach",
+      applicantName: "Soren Blake",
+      email: `soren.blake@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Painting",
+      websiteUrl: "https://sorenblake.example",
+      instagramUrl: "https://instagram.com/sorenblake.example",
+      portfolioUrl: "https://sorenblake.example/works",
+      createdAt: ago(4),
+      verdict: VettingVerdict.PASS,
+      confidence: VettingConfidence.MEDIUM,
+      summary: "The painting looks original and the studio site matches Instagram, but the exhibition list is thin.",
+      findings: [
+        { rule: "Independent artist", detail: "One painter, one studio.", url: "https://sorenblake.example" },
+        { rule: "Quality", detail: "The panels fit the roster, with a short public record.", url: "https://sorenblake.example/works" },
+      ],
+      rulesFailed: [],
+      checkedAt: ago(4),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(4) },
+        { action: "VERDICT", actor: "Vivian", note: "Medium confidence.", createdAt: ago(4) },
+        { action: "NEEDS_REVIEW", actor: "Vivian", createdAt: ago(4) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: tess.id,
+      status: ApplicationPipelineStatus.AUTO_DECLINED,
+      appealToken: "demo-tess-reach",
+      applicantName: "Tess Calder",
+      email: `tess.calder@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Jewelry",
+      websiteUrl: "https://tessline.example",
+      instagramUrl: "https://instagram.com/tessline.example",
+      createdAt: ago(6),
+      verdict: VettingVerdict.FAIL,
+      confidence: VettingConfidence.HIGH,
+      summary: "The shop resells the same forms from several makers. It is not an independent studio.",
+      findings: [
+        { rule: "Original work", detail: "Listings repeat a catalog shared with other shops.", url: "https://tessline.example" },
+      ],
+      rulesFailed: ["Original work"],
+      checkedAt: ago(6),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(6) },
+        { action: "VERDICT", actor: "Vivian", note: "High-confidence fail.", createdAt: ago(6) },
+        { action: "AUTO_DECLINED", actor: "Vivian", createdAt: ago(6) },
+      ],
+    },
+    {
+      kind: ApplicationKind.ARTIST,
+      sellerProfileId: ida.id,
+      status: ApplicationPipelineStatus.APPEALED,
+      appealToken: "demo-ida-reach",
+      applicantName: "Ida Pell",
+      email: `ida.pell@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Glass",
+      websiteUrl: "https://idapell.example",
+      instagramUrl: "https://instagram.com/idapell.example",
+      createdAt: ago(8),
+      verdict: VettingVerdict.FAIL,
+      confidence: VettingConfidence.HIGH,
+      summary: "The first links did not show a consistent studio.",
+      findings: [{ rule: "Verifiable presence", detail: "The old site and Instagram used different names." }],
+      rulesFailed: ["Verifiable presence"],
+      checkedAt: ago(8),
+      appealMessage: "The earlier links were old. I show at two rooms now, and the studio site is current.",
+      appealLinks: ["https://idapell.example", "https://instagram.com/idapell.example"],
+      appealedAt: ago(7),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(8) },
+        { action: "AUTO_DECLINED", actor: "Vivian", createdAt: ago(8) },
+        { action: "APPEALED", actor: `ida.pell@${DEMO_EMAIL_DOMAIN}`, note: "Reach-out received.", createdAt: ago(7) },
+      ],
+    },
+    {
+      kind: ApplicationKind.GALLERY,
+      galleryProfileId: northlight.id,
+      status: ApplicationPipelineStatus.APPROVED,
+      appealToken: "demo-northlight-reach",
+      applicantName: "Northlight Gallery",
+      email: northlight.user.email,
+      discipline: "Painting, Photography",
+      websiteUrl: "https://northlight.example",
+      instagramUrl: "https://instagram.com/northlight.example",
+      createdAt: ago(30),
+      verdict: VettingVerdict.REVIEW,
+      confidence: VettingConfidence.MEDIUM,
+      summary: "A real gallery. Victoria approved it after reading the roster.",
+      findings: [{ rule: "Real gallery", detail: "The room, the site, and the roster agree.", url: "https://northlight.example" }],
+      rulesFailed: [],
+      checkedAt: ago(29),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(30) },
+        { action: "NEEDS_REVIEW", actor: "Vivian", createdAt: ago(29) },
+        { action: "APPROVE", actor: "preview.admin@demo.upsycle.test", createdAt: ago(28) },
+      ],
+    },
+    {
+      kind: ApplicationKind.GALLERY,
+      galleryProfileId: lane.galleryProfile.id,
+      status: ApplicationPipelineStatus.DECLINED,
+      appealToken: "demo-lane-reach",
+      applicantName: "Lane House",
+      email: `lane.house@${DEMO_EMAIL_DOMAIN}`,
+      discipline: "Painting",
+      websiteUrl: "https://lanehouse.example",
+      instagramUrl: "https://instagram.com/lanehouse.example",
+      createdAt: ago(9),
+      verdict: VettingVerdict.REVIEW,
+      confidence: VettingConfidence.LOW,
+      summary: "The room may be real, but the public record is too thin to decide.",
+      findings: [{ rule: "Quality", detail: "Few works are published, and the names do not line up." }],
+      rulesFailed: [],
+      checkedAt: ago(9),
+      events: [
+        { action: "SUBMITTED", actor: "system", createdAt: ago(9) },
+        { action: "NEEDS_REVIEW", actor: "Vivian", createdAt: ago(9) },
+        { action: "NOT_ACCEPT", actor: "preview.admin@demo.upsycle.test", note: "Not a fit for the current roster.", createdAt: ago(8) },
+      ],
+    },
+  ];
+
+  for (const row of rows) {
+    const created = await prisma.marketplaceApplication.create({
+      data: {
+        kind: row.kind,
+        sellerProfileId: row.sellerProfileId,
+        galleryProfileId: row.galleryProfileId,
+        status: row.status,
+        appealToken: row.appealToken,
+        applicantName: row.applicantName,
+        email: row.email,
+        discipline: row.discipline,
+        websiteUrl: row.websiteUrl,
+        instagramUrl: row.instagramUrl,
+        portfolioUrl: row.portfolioUrl,
+        verdict: row.verdict,
+        confidence: row.confidence,
+        summary: row.summary,
+        findings: row.findings,
+        rulesFailed: row.rulesFailed ?? [],
+        checkedAt: row.checkedAt,
+        checkedBy: row.checkedAt ? "Vivian" : null,
+        appealMessage: row.appealMessage,
+        appealLinks: row.appealLinks ?? [],
+        appealedAt: row.appealedAt,
+        createdAt: row.createdAt,
+        events: { create: row.events },
+      },
+    });
+    void created;
   }
 }
 
@@ -493,6 +918,10 @@ async function main() {
   }
 
   const productsBySeller = new Map<string, { id: string; inventory: number }[]>();
+  const productsByTitle = new Map<
+    string,
+    { id: string; priceCents: number; shippingCostCents: number; sellerProfileId: string }
+  >();
   for (const listing of listings) {
     const artist = ARTISTS[listing.artistIndex];
     const sellerProfileId = sellerIds.get(artist.slug);
@@ -509,7 +938,12 @@ async function main() {
         priceCents: listing.priceCents,
         shippingCostCents: listing.shippingCostCents,
         inventoryCount: listing.sold ? 0 : 3,
-        soldAt: listing.sold ? soldAt : null,
+        soldAt:
+          listing.title === "Desert Collar"
+            ? new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+            : listing.sold
+              ? soldAt
+              : null,
         createdAt: listing.sold ? new Date(now.getTime() - 20 * 24 * 60 * 60 * 1000) : now,
         marketingPriority: nextPriority,
         proofOfHandcraftedUrl: "/demo/proof.svg",
@@ -542,6 +976,12 @@ async function main() {
     const list = productsBySeller.get(sellerProfileId) ?? [];
     list.push({ id: product.id, inventory: product.inventoryCount });
     productsBySeller.set(sellerProfileId, list);
+    productsByTitle.set(listing.title, {
+      id: product.id,
+      priceCents: product.priceCents,
+      shippingCostCents: product.shippingCostCents,
+      sellerProfileId,
+    });
   }
 
   const inStock = (slug: string) => {
@@ -578,18 +1018,19 @@ async function main() {
     }
   }
 
+  const activeStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - now.getUTCDay()));
   const period = await prisma.placementPeriod.create({
     data: {
-      startsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - now.getUTCDay())),
-      endsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 7)),
+      startsAt: activeStart,
+      endsAt: new Date(activeStart.getTime() + 7 * 24 * 60 * 60 * 1000),
       status: "ACTIVE",
     },
   });
-  const purchaseWindowStart = new Date(period.endsAt);
-  await prisma.placementPeriod.create({
+  const nextCycle = upcomingAddonCycle(now, addonCycleConfig({}));
+  const pendingPeriod = await prisma.placementPeriod.create({
     data: {
-      startsAt: purchaseWindowStart,
-      endsAt: new Date(purchaseWindowStart.getTime() + 7 * 24 * 60 * 60 * 1000),
+      startsAt: nextCycle.cycleStart,
+      endsAt: new Date(nextCycle.cycleStart.getTime() + 7 * 24 * 60 * 60 * 1000),
       status: "PENDING",
     },
   });
@@ -617,11 +1058,110 @@ async function main() {
         featuredProductId: spot.productId,
         priceCents: 999,
         stripePaymentId: `demo_slot_${index + 1}`,
+        term: "WEEK",
+      },
+    });
+  }
+
+  const monthWeeksThisMonth = monthWeeks(monthKey);
+  const claimWeek = monthWeeksThisMonth.find((week) => week.sunday && week.sunday.getTime() + 7 * 24 * 60 * 60 * 1000 > now.getTime()) ?? monthWeeksThisMonth[0];
+  const jonah = sellerIds.get("jonah-reed");
+  const sofia = sellerIds.get("sofia-berg");
+  const aisha = sellerIds.get("aisha-rahman");
+  const woodworking = categoryBySlug.get("woodworking");
+  const glass = categoryBySlug.get("glass");
+  if (jonah && woodworking && claimWeek?.sunday) {
+    const included = await prisma.placementBooking.create({
+      data: {
+        sellerProfileId: jonah,
+        pageType: "SUBCATEGORY",
+        categoryId: woodworking,
+        term: "INCLUDED",
+        startsAt: claimWeek.sunday,
+        weekCount: 1,
+        priceCents: 0,
+        monthKey,
+        weekIndex: claimWeek.weekIndex,
+      },
+    });
+    if (claimWeek.sunday.getTime() === period.startsAt.getTime()) {
+      await prisma.featuredSlotPurchase.create({
+        data: {
+          periodId: period.id,
+          pageType: "SUBCATEGORY",
+          categoryId: woodworking,
+          slotNumber: 1,
+          sellerProfileId: jonah,
+          priceCents: 0,
+          term: "INCLUDED",
+          bookingId: included.id,
+        },
+      });
+    }
+  }
+  if (sofia && glass && claimWeek?.sunday) {
+    const included = await prisma.placementBooking.create({
+      data: {
+        sellerProfileId: sofia,
+        pageType: "CATEGORY",
+        categoryId: glass,
+        term: "INCLUDED",
+        startsAt: claimWeek.sunday,
+        weekCount: 1,
+        priceCents: 0,
+        monthKey,
+        weekIndex: claimWeek.weekIndex,
+      },
+    });
+    if (claimWeek.sunday.getTime() === period.startsAt.getTime()) {
+      await prisma.featuredSlotPurchase.create({
+        data: {
+          periodId: period.id,
+          pageType: "CATEGORY",
+          categoryId: glass,
+          slotNumber: 1,
+          sellerProfileId: sofia,
+          priceCents: 0,
+          term: "INCLUDED",
+          bookingId: included.id,
+        },
+      });
+    }
+  }
+  if (aisha) {
+    const cycleBooking = await prisma.placementBooking.create({
+      data: {
+        sellerProfileId: aisha,
+        pageType: "HOME",
+        term: "CYCLE",
+        startsAt: pendingPeriod.startsAt,
+        weekCount: 4,
+        priceCents: PAID_SLOT_CYCLE_PRICE_CENTS.HOME,
+        stripePaymentId: "demo_cycle_aisha",
+      },
+    });
+    await prisma.featuredSlotPurchase.create({
+      data: {
+        periodId: pendingPeriod.id,
+        pageType: "HOME",
+        slotNumber: 1,
+        sellerProfileId: aisha,
+        priceCents: PAID_SLOT_CYCLE_PRICE_CENTS.HOME,
+        term: "CYCLE",
+        bookingId: cycleBooking.id,
+        stripePaymentId: "demo_cycle_aisha_week",
       },
     });
   }
 
   const collector = DEMO_PERSONAS.collector;
+  const tiktokSignup = {
+    source: "tiktok",
+    medium: "social",
+    campaign: "studio-visit",
+    content: "signup",
+    referrer: "https://www.tiktok.com/",
+  };
   const collectorUser = await prisma.user.create({
     data: {
       cognitoSub: collector.cognitoSub,
@@ -629,6 +1169,7 @@ async function main() {
       firstName: collector.firstName,
       lastName: collector.lastName,
       signupPath: SignupPath.COLLECTOR,
+      attribution: { first: tiktokSignup, last: tiktokSignup },
       roles: { create: { role: Role.BUYER } },
       addresses: {
         create: {
@@ -764,6 +1305,13 @@ async function main() {
     },
   });
 
+  const openCall = {
+    source: "instagram",
+    medium: "social",
+    campaign: "open-call",
+    content: "apply",
+    referrer: "https://www.instagram.com/",
+  };
   await prisma.user.create({
     data: {
       cognitoSub: "demo:pending-artist",
@@ -771,12 +1319,14 @@ async function main() {
       firstName: "River",
       lastName: "Quinn",
       signupPath: SignupPath.ARTIST,
+      attribution: { first: openCall, last: openCall },
       roles: { create: { role: Role.SELLER } },
       sellerProfile: {
         create: {
           slug: "river-quinn",
           story: "River is applying with a first body of woodworking.",
           approvalStatus: SellerApprovalStatus.PENDING,
+          attribution: { first: openCall, last: openCall },
           requestedTier: SellerTier.TIER_3,
           preferredBillingInterval: "month",
           tier: SellerTier.TIER_3,
@@ -790,6 +1340,8 @@ async function main() {
     },
   });
 
+  await seedApplicationQueue();
+
   const admin = DEMO_PERSONAS.admin;
   await prisma.user.create({
     data: {
@@ -801,18 +1353,399 @@ async function main() {
     },
   });
 
+  await seedSocialLanding({
+    productsByTitle,
+    sellerIds,
+    collectorId: collectorUser.id,
+    now,
+  });
+  await seedDemoMessages();
+
   const counts = await Promise.all([
     prisma.user.count({ where: { email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } } }),
     prisma.product.count(),
     prisma.product.count({ where: { soldAt: { not: null } } }),
     prisma.galleryProfile.count(),
     prisma.tradeProfile.count(),
+    prisma.marketplaceApplication.count(),
   ]);
   console.log(
-    `Demo seed ready. Accounts ${counts[0]}, listings ${counts[1]}, sold badges ${counts[2]}, galleries ${counts[3]}, trade ${counts[4]}.`,
+    `Demo seed ready. Accounts ${counts[0]}, listings ${counts[1]}, sold badges ${counts[2]}, galleries ${counts[3]}, trade ${counts[4]}, applications ${counts[5]}.`,
   );
   console.log("Role bar: Collector Maya Chen, Artist Amara Okonkwo, Gallery Northlight, Designer Elena Voss, Admin.");
-  console.log(`Sold within 7 days: ${[...SOLD_TITLES].join(", ")}.`);
+  console.log(`Sold within 7 days: ${[...SOLD_TITLES].join(", ")}. Desert Collar stays on its listing page after that window.`);
+  console.log("Shop the feed: /shop-the-feed");
+}
+
+function socialTouch(source: string, campaign: string, content: string, referrer: string) {
+  const touch = { source, medium: "social", campaign, content, referrer };
+  return { first: touch, last: touch };
+}
+
+async function seedSocialLanding(input: {
+  productsByTitle: Map<string, { id: string; priceCents: number; shippingCostCents: number; sellerProfileId: string }>;
+  sellerIds: Map<string, string>;
+  collectorId: string;
+  now: Date;
+}) {
+  const piece = input.productsByTitle.get("Desert Collar");
+  const hoops = input.productsByTitle.get("River Hoops");
+  const bottle = input.productsByTitle.get("Night Bottle");
+  const bench = input.productsByTitle.get("Walnut Bench");
+  const amara = input.sellerIds.get("amara-okonkwo");
+  const mateo = input.sellerIds.get("mateo-alvarez");
+  if (!piece || !hoops || !bottle || !bench || !amara || !mateo) {
+    throw new Error("Demo social seed is missing a listing or artist.");
+  }
+
+  const hours = (count: number) => new Date(input.now.getTime() - count * 60 * 60 * 1000);
+  const tiles: Array<{
+    image: string;
+    platform: SocialPlatform;
+    targetType: SocialTargetType;
+    productId?: string;
+    sellerProfileId?: string;
+    categorySlug?: string;
+    pinned?: boolean;
+    hidden?: boolean;
+    sortOrder?: number;
+    createdAt: Date;
+  }> = [
+    {
+      image: "/demo/works/river-hoops.svg",
+      platform: SocialPlatform.INSTAGRAM,
+      targetType: SocialTargetType.LISTING,
+      productId: hoops.id,
+      pinned: true,
+      createdAt: hours(80),
+    },
+    {
+      image: "/demo/works/desert-collar.svg",
+      platform: SocialPlatform.TIKTOK,
+      targetType: SocialTargetType.LISTING,
+      productId: piece.id,
+      createdAt: hours(2),
+    },
+    {
+      image: "/demo/works/ochre-field.svg",
+      platform: SocialPlatform.INSTAGRAM,
+      targetType: SocialTargetType.ARTIST,
+      sellerProfileId: mateo,
+      createdAt: hours(20),
+    },
+    {
+      image: "/demo/works/low-tide-carmine.svg",
+      platform: SocialPlatform.INSTAGRAM,
+      targetType: SocialTargetType.CATEGORY,
+      categorySlug: "painting",
+      createdAt: hours(30),
+    },
+    {
+      image: "/demo/works/studio-window.svg",
+      platform: SocialPlatform.TIKTOK,
+      targetType: SocialTargetType.HOME,
+      createdAt: hours(10),
+    },
+    {
+      image: "/demo/works/night-bottle.svg",
+      platform: SocialPlatform.PINTEREST,
+      targetType: SocialTargetType.LISTING,
+      productId: bottle.id,
+      createdAt: hours(6),
+    },
+    {
+      image: "/demo/works/walnut-bench.svg",
+      platform: SocialPlatform.FACEBOOK,
+      targetType: SocialTargetType.LISTING,
+      productId: bench.id,
+      hidden: true,
+      createdAt: hours(4),
+    },
+  ];
+
+  for (const tile of tiles) {
+    await prisma.socialFeedPost.create({
+      data: {
+        imageUrl: tile.image,
+        platform: tile.platform,
+        targetType: tile.targetType,
+        productId: tile.productId,
+        sellerProfileId: tile.sellerProfileId,
+        categorySlug: tile.categorySlug,
+        pinned: tile.pinned ?? false,
+        hidden: tile.hidden ?? false,
+        sortOrder: tile.sortOrder ?? 0,
+        createdAt: tile.createdAt,
+      },
+    });
+  }
+
+  await prisma.socialLink.createMany({
+    data: [
+      {
+        code: "demojwl",
+        targetType: SocialTargetType.LISTING,
+        productId: piece.id,
+        targetPath: `/products/${piece.id}`,
+        platform: "instagram",
+        medium: "social",
+        campaign: "desert-collar",
+        content: "listing",
+      },
+      {
+        code: "demoamra",
+        targetType: SocialTargetType.ARTIST,
+        sellerProfileId: amara,
+        targetPath: "/sellers/amara-okonkwo",
+        platform: "instagram",
+        medium: "social",
+        campaign: "amara-okonkwo",
+        content: "amara-okonkwo",
+      },
+      {
+        code: "demopaint",
+        targetType: SocialTargetType.CATEGORY,
+        categorySlug: "painting",
+        targetPath: "/browse/painting",
+        platform: "tiktok",
+        medium: "social",
+        campaign: "painting",
+        content: "painting",
+      },
+      {
+        code: "demohome",
+        targetType: SocialTargetType.HOME,
+        targetPath: "/",
+        platform: "instagram",
+        medium: "social",
+        campaign: "spring-edit",
+        content: "home",
+      },
+    ],
+  });
+
+  const visits: Array<{ visitorId: string; path: string; source: string; campaign: string; content: string; referrer: string }> = [];
+  for (let index = 0; index < 8; index += 1) {
+    visits.push({
+      visitorId: `demo-ig-${index}`,
+      path: "/shop-the-feed",
+      source: "instagram",
+      campaign: "spring-edit",
+      content: "feed",
+      referrer: "https://www.instagram.com/",
+    });
+  }
+  for (let index = 0; index < 4; index += 1) {
+    visits.push({
+      visitorId: `demo-tt-${index}`,
+      path: "/sellers/mateo-alvarez",
+      source: "tiktok",
+      campaign: "studio-visit",
+      content: "mateo-alvarez",
+      referrer: "https://www.tiktok.com/",
+    });
+  }
+  for (let index = 0; index < 5; index += 1) {
+    visits.push({
+      visitorId: `demo-dc-${index}`,
+      path: `/products/${piece.id}`,
+      source: "instagram",
+      campaign: "desert-collar",
+      content: "listing",
+      referrer: "https://www.instagram.com/",
+    });
+  }
+  visits.push({
+    visitorId: "demo-apply-1",
+    path: "/sell/signup",
+    source: "instagram",
+    campaign: "open-call",
+    content: "apply",
+    referrer: "https://www.instagram.com/",
+  });
+  await prisma.socialVisit.createMany({
+    data: visits.map((visit) => ({ ...visit, medium: "social" })),
+  });
+
+  const fee = buyerServiceFeeCents(piece.priceCents);
+  await prisma.order.create({
+    data: {
+      buyerId: input.collectorId,
+      totalAmountCents: piece.priceCents + piece.shippingCostCents + fee,
+      buyerServiceFeeCents: fee,
+      cardLast4: "4242",
+      attribution: socialTouch("instagram", "desert-collar", "listing", "https://www.instagram.com/"),
+      items: {
+        create: {
+          productId: piece.id,
+          sellerProfileId: piece.sellerProfileId,
+          quantity: 1,
+          unitPriceCents: piece.priceCents,
+          shippingCostCents: piece.shippingCostCents,
+        },
+      },
+    },
+  });
+}
+
+async function seedDemoMessages() {
+  const maya = await prisma.user.findUniqueOrThrow({
+    where: { cognitoSub: DEMO_PERSONAS.collector.cognitoSub },
+    include: { addresses: true },
+  });
+  const amara = await prisma.user.findUniqueOrThrow({
+    where: { cognitoSub: DEMO_PERSONAS.artist.cognitoSub },
+    include: { sellerProfile: true },
+  });
+  const elena = await prisma.user.findUniqueOrThrow({ where: { cognitoSub: DEMO_PERSONAS.designer.cognitoSub } });
+  const hana = await prisma.user.findUniqueOrThrow({
+    where: { email: `hana.sato@${DEMO_EMAIL_DOMAIN}` },
+    include: { sellerProfile: true },
+  });
+  const jonah = await prisma.user.findUniqueOrThrow({
+    where: { email: `jonah.reed@${DEMO_EMAIL_DOMAIN}` },
+    include: { sellerProfile: true },
+  });
+  const saltRing = await prisma.product.findFirstOrThrow({
+    where: { title: "Salt Ring", sellerProfileId: amara.sellerProfile?.id },
+  });
+  const highway = await prisma.product.findFirstOrThrow({
+    where: { title: "Highway 84, Dusk", sellerProfileId: hana.sellerProfile?.id },
+  });
+  const cedar = await prisma.product.findFirstOrThrow({
+    where: { title: "Cedar Box", sellerProfileId: jonah.sellerProfile?.id },
+  });
+  const ochre = await prisma.product.findFirst({ where: { title: "Ochre Field" } });
+  const ines = await prisma.galleryArtist.findFirst({
+    where: { name: "Ines Moreau", galleryProfile: { slug: "northlight" } },
+  });
+  if (ochre && ines) {
+    await prisma.product.update({ where: { id: ochre.id }, data: { galleryArtistId: ines.id } });
+  }
+  if (!amara.sellerProfile || !hana.sellerProfile || !jonah.sellerProfile || !maya.addresses[0]) {
+    throw new Error("Demo message seed is missing a shop or an address.");
+  }
+
+  const raw =
+    "I love the Salt Ring. Please write me at maya at gmail dot com, or pay me on Venmo and buy direct.";
+  const masked = maskMessage(raw, "pre_purchase");
+  const maskedThread = await prisma.messageThread.create({
+    data: {
+      scopeKey: listingScopeKey(saltRing.id, maya.id),
+      kind: "LISTING",
+      productId: saltRing.id,
+      buyerId: maya.id,
+      counterpartyUserId: amara.id,
+      sellerProfileId: amara.sellerProfile.id,
+      tradeMember: false,
+    },
+  });
+  const maskedMessage = await prisma.message.create({
+    data: {
+      threadId: maskedThread.id,
+      senderId: maya.id,
+      body: masked.body,
+      originalBody: masked.originalBody,
+      masked: masked.masked,
+      maskNotice: masked.notice,
+    },
+  });
+  if (masked.flagKinds.length > 0) {
+    await prisma.messageFlag.createMany({
+      data: masked.flagKinds.map((kind) => ({
+        threadId: maskedThread.id,
+        messageId: maskedMessage.id,
+        kind,
+        status: "OPEN" as const,
+      })),
+    });
+  }
+  await prisma.message.create({
+    data: {
+      threadId: maskedThread.id,
+      senderId: amara.id,
+      body: "Thank you for writing. The stone is Santa Fe turquoise, set in silver. I am glad to answer questions here.",
+    },
+  });
+
+  const tradeThread = await prisma.messageThread.create({
+    data: {
+      scopeKey: listingScopeKey(highway.id, elena.id),
+      kind: "LISTING",
+      productId: highway.id,
+      buyerId: elena.id,
+      counterpartyUserId: hana.id,
+      sellerProfileId: hana.sellerProfile.id,
+      tradeMember: true,
+      messages: {
+        create: [
+          {
+            senderId: elena.id,
+            body: "I am specifying Highway 84, Dusk for a residential project in San Francisco. Could you share the edition size and the paper?",
+            attachments: {
+              create: { storageKey: "/demo/works/highway-84-dusk.svg", contentType: "image/svg+xml" },
+            },
+          },
+          {
+            senderId: hana.id,
+            body: "It is an edition of twelve, printed on cotton rag. I can prepare a larger size if the wall calls for it.",
+          },
+        ],
+      },
+    },
+  });
+
+  const fee = buyerServiceFeeCents(cedar.priceCents);
+  const order = await prisma.order.create({
+    data: {
+      buyerId: maya.id,
+      shippingAddressId: maya.addresses[0].id,
+      shippingStatus: "PENDING_SHIPMENT",
+      totalAmountCents: cedar.priceCents + cedar.shippingCostCents + fee,
+      buyerServiceFeeCents: fee,
+      stripePaymentId: "demo_message_order",
+      cardLast4: "4242",
+      items: {
+        create: {
+          productId: cedar.id,
+          sellerProfileId: jonah.sellerProfile.id,
+          quantity: 1,
+          unitPriceCents: cedar.priceCents,
+          shippingCostCents: cedar.shippingCostCents,
+          fulfillmentMethod: "SHIP",
+          shippingStatus: "PENDING_SHIPMENT",
+        },
+      },
+    },
+  });
+  await prisma.messageThread.create({
+    data: {
+      scopeKey: orderScopeKey(order.id, jonah.id),
+      kind: "ORDER",
+      orderId: order.id,
+      productId: cedar.id,
+      buyerId: maya.id,
+      counterpartyUserId: jonah.id,
+      sellerProfileId: jonah.sellerProfile.id,
+      tradeMember: false,
+      messages: {
+        create: [
+          {
+            senderId: maya.id,
+            body: "Please use the shipping address on the order. A note on the box is welcome.",
+          },
+          {
+            senderId: jonah.id,
+            body: "I will pack the Cedar Box this week and leave tracking in this thread.",
+          },
+        ],
+      },
+    },
+  });
+
+  console.log(
+    `Demo messages: masked listing ${saltRing.id}, trade thread ${tradeThread.id}, order ${order.id}.`,
+  );
 }
 
 main()

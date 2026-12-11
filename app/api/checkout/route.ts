@@ -60,6 +60,7 @@ import { orderTotalCents, type StoredCartLine } from "@/lib/stored-cart";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 import { MAX_CART_LINES, MAX_QUANTITY_PER_LINE, type CheckoutCartItem } from "@/lib/cart";
 import { randomIntegrationSuffix } from "@/lib/seller-billing";
+import { attributionForWrite } from "@/lib/attribution-request";
 
 interface CheckoutBody {
   items?: CheckoutCartItem[];
@@ -86,6 +87,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  const attribution = await attributionForWrite();
   let user = await getCurrentUser();
   if (!user) {
     const email = body.guest?.email?.trim().toLowerCase() ?? "";
@@ -107,6 +109,7 @@ export async function POST(request: NextRequest) {
           firstName: body.guest?.firstName?.trim() || null,
           lastName: body.guest?.lastName?.trim() || null,
           roles: { create: { role: "BUYER" } },
+          ...(attribution ? { attribution } : {}),
         },
       });
     }
@@ -330,6 +333,7 @@ export async function POST(request: NextRequest) {
       buyerServiceFeeCents: serviceFeeCents,
       linesJson: validatedLines as unknown as Prisma.InputJsonValue,
       shipmentsJson: priced.shipments as unknown as Prisma.InputJsonValue,
+      ...(attribution ? { attribution } : {}),
     },
   });
 

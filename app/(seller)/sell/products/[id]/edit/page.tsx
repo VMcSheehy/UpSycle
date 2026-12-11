@@ -7,6 +7,7 @@ import type { ParcelCarrier } from "@/lib/shipping";
 import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
 import ProductForm, { type CategoryOption, type ShippingDefaults } from "@/components/seller/ProductForm";
+import CopySocialLink from "@/components/admin/CopySocialLink";
 
 export const metadata: Metadata = {
   title: "Edit Product — UpSycle Market",
@@ -102,6 +103,10 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
         <h1 className="sec-title">
           Update <em>{product.title}</em>
         </h1>
+      </div>
+      <div className="mx-auto mb-10 max-w-md border border-[#C78A6E] p-4">
+        <h2 className="mb-3 font-serif text-[1.3rem] text-[#FFEBE4]">Social link</h2>
+        <CopySocialLink targetType="listing" productId={product.id} defaultCampaign="listing" />
       </div>
       <ProductForm
         categories={categories}

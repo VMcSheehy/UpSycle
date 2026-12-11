@@ -26,8 +26,11 @@ import { AUTH_WINDOW_MS, SIGNUP_LIMIT, rateLimitResponse } from "@/lib/rate-limi
 import { generateUniqueSellerSlug } from "@/lib/slug";
 import { type SellerSignupInput, validateSellerSignup } from "@/lib/validation/sellerSignup";
 import { requiredTerms } from "@/lib/terms";
+import { dispatchQueuedApplication, queueApplication } from "@/lib/application-pipeline";
 import { sendAudienceEmail } from "@/lib/audience-mail";
 import { clientIp, clientUserAgent } from "@/lib/request-meta";
+import { attributionForWrite } from "@/lib/attribution-request";
+import { disciplineLabel, linksFromSocial } from "@/lib/vetting";
 
 function termsRows(userId: string, request: NextRequest) {
   return requiredTerms("ARTIST").map((doc) => ({
@@ -93,6 +96,7 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
     select: { firstName: true, lastName: true, email: true },
   });
   const slug = await generateUniqueSellerSlug(nameOrEmailPrefix(existingUser));
+  const attribution = await attributionForWrite();
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -124,10 +128,18 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
 
       const samplePhotoUrls = input.samplePhotoUrls.filter((u) => u.trim());
 
+      if (attribution) {
+        await tx.user.updateMany({
+          where: { id: userId, attribution: { equals: Prisma.DbNull } },
+          data: { attribution },
+        });
+      }
+
       const sellerProfile = await tx.sellerProfile.create({
         data: {
           userId,
           slug,
+          ...(attribution ? { attribution } : {}),
           story: input.story?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           socialMediaUrls: input.socialMediaUrls.filter((u) => u.trim()),
@@ -163,7 +175,17 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
 
       await tx.termsAcceptance.createMany({ data: termsRows(userId, request) });
 
-      return { userId, sellerProfile };
+      const links = linksFromSocial(input.websiteUrl, input.socialMediaUrls);
+      const applicationId = await queueApplication(tx, {
+        kind: "ARTIST",
+        sellerProfileId: sellerProfile.id,
+        applicantName: nameOrEmailPrefix(existingUser),
+        email: existingUser.email,
+        discipline: disciplineLabel(input.primaryArtForm),
+        ...links,
+      });
+
+      return { userId, sellerProfile, applicationId };
     });
 
     const applicant = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true } });
@@ -173,6 +195,11 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
         to: applicant.email,
         firstName: applicant.firstName ?? "there",
       });
+    }
+    try {
+      await dispatchQueuedApplication(created.applicationId);
+    } catch (err) {
+      logError("vetting.dispatch", err, { applicationId: created.applicationId });
     }
 
     return NextResponse.json(
@@ -210,8 +237,9 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
   // leaves an orphaned half-created seller — either all rows land or none do.
   try {
     const created = await prisma.$transaction(async (tx) => {
+      const attribution = await attributionForWrite();
       const user = await tx.user.create({
-        data: { cognitoSub, email },
+        data: { cognitoSub, email, ...(attribution ? { attribution } : {}) },
       });
 
       await tx.userRole.create({
@@ -237,6 +265,7 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
         data: {
           userId: user.id,
           slug,
+          ...(attribution ? { attribution } : {}),
           story: input.story?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           socialMediaUrls: input.socialMediaUrls.filter((u) => u.trim()),
@@ -281,7 +310,17 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
 
       await tx.termsAcceptance.createMany({ data: termsRows(user.id, request) });
 
-      return { user, sellerProfile };
+      const links = linksFromSocial(input.websiteUrl, input.socialMediaUrls);
+      const applicationId = await queueApplication(tx, {
+        kind: "ARTIST",
+        sellerProfileId: sellerProfile.id,
+        applicantName: nameOrEmailPrefix({ firstName: null, lastName: null, email }),
+        email,
+        discipline: disciplineLabel(input.primaryArtForm),
+        ...links,
+      });
+
+      return { user, sellerProfile, applicationId };
     });
 
     await sendAudienceEmail({
@@ -289,6 +328,11 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
       to: created.user.email,
       firstName: created.user.firstName ?? "there",
     });
+    try {
+      await dispatchQueuedApplication(created.applicationId);
+    } catch (err) {
+      logError("vetting.dispatch", err, { applicationId: created.applicationId });
+    }
 
     return NextResponse.json(
       { userId: created.user.id, approvalStatus: created.sellerProfile.approvalStatus },

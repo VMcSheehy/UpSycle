@@ -22,16 +22,16 @@ Open http://localhost:3000. The black bar at the top is the role switcher. It si
 
 ## What you are looking at
 
-- 12 artists: 4 Top Artist, 4 Featured Artist, 4 Artist. Amara Okonkwo is the Artist role in the bar.
+- 12 artists: 4 Masterwork, 4 Exhibition, 4 Atelier. Amara Okonkwo is the Artist role in the bar.
 - 40 listings across Jewelry, Painting, Photography, Glass, and Woodworking. Images are placeholders.
 - Sold badges, still inside the 7-day window: Desert Collar, After the Fire, Smoke Vessel, Walnut Bench.
 - Northlight Gallery is approved on the Showcase plan, billed annually. Atelier Sol is a pending Collective application.
 - Elena Voss is the approved trade account (Voss Studio). Maya Chen is the collector. The Admin role opens the review screens.
-- This month’s Top Artist weeks are filled in. Four paid Highlighted spots are filled by Featured Artist shops.
+- This month’s Masterwork weeks are filled in. Four paid Highlighted spots are filled by Exhibition shops. Jonah has this month’s included subcategory week, Sofia has the included category week, and Aisha has a four-week homepage spot on the next cycle. Paid spots are extra.
 
 ## Click path
 
-1. **Homepage.** Stay on Visitor. Confirm the hero is a work of art, the five art forms are listed, and Top Artist plus Highlighted sections are filled.
+1. **Homepage.** Stay on Visitor. Confirm the hero is a work of art, the five art forms are listed, and Masterwork plus Highlighted sections are filled.
 2. **Art form.** Open Jewelry from the menu, or go to `/browse/jewelry`. Find the Sold badge on Desert Collar.
 3. **Artist.** Open `/sellers/amara-okonkwo`. Her story and works are on the page.
 4. **Listing.** Open an in-stock piece, not one marked Sold. Add it to the cart.
@@ -40,7 +40,7 @@ Open http://localhost:3000. The black bar at the top is the role switcher. It si
 7. **Artist signup.** Stay on Collector and open `/sell/signup`. The monthly/annual toggle and the three artist plans are on the form. Do not submit it.
 8. **Gallery plans.** Open `/galleries`. Switch the toggle to Annual. Prices become ten times the monthly price.
 9. **Trade.** Open `/trade`.
-10. **Homepage scheduler.** Choose Admin. Open `/admin/homepage`. Each week of the month lists Top Artists. Week 1 is the one on the homepage today.
+10. **Homepage scheduler.** Choose Admin. Open `/admin/homepage`. Each week of the month lists Masterwork artists. Week 1 is the one on the homepage today.
 11. **Approvals.** Open `/admin/sellers` and review River Quinn (pending). Open `/admin/galleries` for Northlight and Atelier Sol. Open `/admin/trade` for Voss Studio.
 12. **Email previews.** Open `/admin/emails` and `/admin/emails/audience`. These samples are not sent.
 

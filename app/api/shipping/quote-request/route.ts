@@ -60,8 +60,17 @@ export async function POST(request: NextRequest) {
 
   await sendTextEmail({
     to: product.sellerProfile.user.email,
-    subject: `White-glove delivery quote requested for ${product.title}`,
-    text: `${buyerName} (${buyerEmail}) asked for a white-glove delivery quote on "${product.title}" to ZIP ${postalCode}.${message ? ` Message: ${message}` : ""} Enter the amount in your shop so the buyer can pay it before the work ships.`,
+    subject: `White-glove delivery quote requested: ${product.title}`,
+    text: [
+      `A collector would like a white-glove delivery quote for "${product.title}".`,
+      `• Name: ${buyerName}`,
+      `• Email: ${buyerEmail}`,
+      `• Delivery ZIP code: ${postalCode}`,
+      message ? `• Message: ${message}` : "",
+      "Live carrier rates are skipped for this work. Enter the amount so the buyer can pay it before the work ships. The buyer pays shipping.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
   });
 
   return NextResponse.json({ ok: true, id: quote.id });

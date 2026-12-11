@@ -82,6 +82,18 @@ export async function createPresignedUpload(
   return { uploadUrl: url, fields, fileUrl, key };
 }
 
+/** Short-lived view URL for a private message image. */
+export async function presignPrivateKey(key: string): Promise<string> {
+  if (!VETTING_BUCKET) {
+    throw new Error("SELLER_VETTING_BUCKET_NAME is not configured");
+  }
+  if (!key || key.startsWith("/") || key.includes("..")) {
+    throw new Error("Invalid object key");
+  }
+  const command = new GetObjectCommand({ Bucket: VETTING_BUCKET, Key: key });
+  return getSignedUrl(getClient(), command, { expiresIn: 300 });
+}
+
 /**
  * Re-signs a stored vetting-bucket `fileUrl` (seller sample photos,
  * proof-of-handcrafted) into a short-lived, browser-loadable GET URL — the
