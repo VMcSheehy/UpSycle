@@ -53,6 +53,8 @@ export type CartFulfillmentResult =
 export interface CartFulfillmentInput {
   paymentStatus: string | null;
   amountTotal: number | null;
+  /** Trade Pro card hold: the PaymentIntent is authorized, not captured yet. */
+  holdAuthorized?: boolean;
   stripePaymentId: string;
   pending: PendingCheckoutState & {
     buyerId: string;
@@ -127,11 +129,15 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
     return { outcome: "duplicate", orderId: existing?.id ?? null };
   }
 
-  if (input.paymentStatus !== "paid") {
-    return { outcome: "ignored_unpaid" };
-  }
-
-  if (!paymentIsPaidAndMatches(input.paymentStatus, input.amountTotal, pending.totalAmountCents)) {
+  const paid = paymentIsPaidAndMatches(input.paymentStatus, input.amountTotal, pending.totalAmountCents);
+  const held = input.holdAuthorized === true && input.amountTotal === pending.totalAmountCents;
+  if (!paid && !held) {
+    if (!input.holdAuthorized && input.paymentStatus !== "paid") {
+      return { outcome: "ignored_unpaid" };
+    }
+    if (input.holdAuthorized) {
+      return { outcome: "ignored_unpaid" };
+    }
     const refundCents = input.amountTotal && input.amountTotal > 0 ? input.amountTotal : 0;
     return finishRefund(pending, stripePaymentId, refundCents, "amount", input.refund, input.savePending);
   }

@@ -12,6 +12,7 @@ import { getApprovedSeller } from "@/lib/require-seller";
 import { canBuyLabel } from "@/lib/shipping";
 import { carrierTrackingUrl, parseCarrier } from "@/lib/tracking";
 import { getTrackingProvider } from "@/lib/tracking-provider";
+import { tradeHoldShipBlock } from "@/lib/trade-hold";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -41,6 +42,8 @@ export async function POST(_request: Request, { params }: RouteContext) {
   if (!orderItem || orderItem.sellerProfileId !== seller.sellerProfile.id || !orderItem.shipment) {
     return NextResponse.json({ error: "Order item not found." }, { status: 404 });
   }
+  const holdBlock = await tradeHoldShipBlock(orderItem.order.id);
+  if (holdBlock) return NextResponse.json({ error: holdBlock }, { status: 409 });
 
   const plan = canBuyLabel(orderItem.shipment);
   if (!plan.ok) return NextResponse.json({ error: plan.error }, { status: 409 });
