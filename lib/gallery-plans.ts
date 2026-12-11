@@ -53,6 +53,9 @@ export const FOUNDING_GALLERY_CAP = 20;
 export const FOUNDING_GALLERY_FREE_DAYS = 90;
 export const FOUNDING_GALLERY_DISCOUNT_PERCENT = 25;
 export const FOUNDING_GALLERY_DISCOUNT_MONTHS = 9;
+/** Attached by a subscription schedule after the free months, not during them. */
+export const FOUNDING_GALLERY_COUPON_ID = "founding_gallery_25off_9mo";
+export const FOUNDING_GALLERY_METADATA_KEY = "founding_gallery";
 
 export const GALLERY_ANNUAL_NOTE = `Annual billing is ${ANNUAL_MONTHS_BILLED} times the monthly price, which includes two months.`;
 
@@ -85,6 +88,33 @@ const BY_ID = new Map(GALLERY_PLANS.map((plan) => [plan.id, plan]));
 
 export function isGalleryPlanId(value: string | null | undefined): value is GalleryPlanId {
   return value === "STUDIO" || value === "COLLECTIVE" || value === "SHOWCASE" || value === "ENTERPRISE";
+}
+
+/** Catalog lookup key. The Checkout line uses this Price so the name comes from the product, not the plan code. */
+export function galleryPlanLookupKey(planId: GalleryPlanId, interval: BillingInterval): string {
+  const cadence = interval === "year" ? "annual" : "monthly";
+  return `upsycle_gallery_${planId.toLowerCase()}_${cadence}`;
+}
+
+/** Enterprise artists past 30. Quantity is the extra count, so the product name stays in the catalog. */
+export function galleryExtraArtistLookupKey(interval: BillingInterval): string {
+  return interval === "year" ? "upsycle_gallery_enterprise_extra_annual" : "upsycle_gallery_enterprise_extra_monthly";
+}
+
+export function galleryBasePriceCents(planId: GalleryPlanId, interval: BillingInterval): number {
+  const plan = galleryPlanById(planId);
+  return interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
+}
+
+export function galleryExtraArtistPriceCents(planId: GalleryPlanId, interval: BillingInterval): number {
+  const plan = galleryPlanById(planId);
+  if (plan.extraArtistMonthlyCents <= 0) return 0;
+  return interval === "year" ? annualPriceCents(plan.extraArtistMonthlyCents) : plan.extraArtistMonthlyCents;
+}
+
+export function galleryExtraArtistCount(planId: GalleryPlanId, artistCount: number): number {
+  if (galleryPlanById(planId).extraArtistMonthlyCents <= 0) return 0;
+  return Math.max(0, artistCount - 30);
 }
 
 export function galleryPlanById(id: GalleryPlanId): GalleryPlan {
