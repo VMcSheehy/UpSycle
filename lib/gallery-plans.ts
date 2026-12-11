@@ -5,6 +5,15 @@
 
 import { ANNUAL_MONTHS_BILLED, TRIAL_DAYS, annualPriceCents, type BillingInterval } from "@/lib/tiers";
 
+/** Month, year, or Showcase's three-month cadence. */
+export type GalleryBillingInterval = BillingInterval | "quarter";
+
+/**
+ * Stripe recurring shape for a quarterly Showcase plan: every 3 months.
+ * interval_count is 3. The interval itself stays "month".
+ */
+export const SHOWCASE_QUARTER_INTERVAL_COUNT = 3;
+
 export type GalleryPlanId = "STUDIO" | "COLLECTIVE" | "SHOWCASE" | "ENTERPRISE";
 
 export interface GalleryPlan {
@@ -35,6 +44,9 @@ export const GALLERY_PLANS: GalleryPlan[] = [
     id: "SHOWCASE",
     name: "Showcase",
     summary: "16 to 30 artists",
+    // TODO(pricing): this monthly amount is still a placeholder. Do not replace
+    // it with a guessed figure. Quarterly billing uses this same placeholder
+    // times SHOWCASE_QUARTER_INTERVAL_COUNT, charged every 3 months.
     monthlyPriceCents: 29900,
     extraArtistMonthlyCents: 0,
   },
@@ -76,7 +88,7 @@ export function galleryFaqItems(): GalleryFaqItem[] {
     },
     {
       question: "When does a gallery plan start billing?",
-      answer: `After a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually. ${GALLERY_ANNUAL_NOTE} The first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. That offer applies to the plan, not to add-ons.`,
+      answer: `After a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually. Showcase can also be billed every 3 months. ${GALLERY_ANNUAL_NOTE} The first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. That offer applies to the plan, not to add-ons.`,
     },
   ];
 }
@@ -167,11 +179,42 @@ export function galleryCheckoutDecision(input: {
   return { action: "checkout" };
 }
 
+export function parseGalleryBillingInterval(
+  planId: GalleryPlanId,
+  value: string | null | undefined,
+): GalleryBillingInterval {
+  if (value === "year") return "year";
+  if (value === "quarter") return planId === "SHOWCASE" ? "quarter" : "month";
+  return "month";
+}
+
+export function galleryStripeRecurring(interval: GalleryBillingInterval): {
+  interval: "month" | "year";
+  interval_count: number;
+} {
+  if (interval === "quarter") return { interval: "month", interval_count: SHOWCASE_QUARTER_INTERVAL_COUNT };
+  if (interval === "year") return { interval: "year", interval_count: 1 };
+  return { interval: "month", interval_count: 1 };
+}
+
+export function showcasePriceLookupKey(interval: "month" | "quarter"): string {
+  return interval === "quarter" ? "upsycle_gallery_showcase_quarterly" : "upsycle_gallery_showcase_monthly";
+}
+
+/** Quarterly total for Showcase. It is the monthly placeholder times 3, not a new rate. */
+export function showcaseQuarterlyPriceCents(): number {
+  return galleryPlanById("SHOWCASE").monthlyPriceCents * SHOWCASE_QUARTER_INTERVAL_COUNT;
+}
+
 export function galleryPriceCents(
   planId: GalleryPlanId,
-  interval: BillingInterval,
+  interval: GalleryBillingInterval,
   artistCount: number,
 ): number {
+  if (interval === "quarter") {
+    if (planId !== "SHOWCASE") return galleryPriceCents(planId, "month", artistCount);
+    return showcaseQuarterlyPriceCents();
+  }
   const plan = galleryPlanById(planId);
   const base = interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
   if (plan.extraArtistMonthlyCents <= 0) return base;
@@ -194,7 +237,13 @@ function wholeDollars(cents: number): string {
 }
 
 /** Primary price line. Enterprise is a starting price plus a per-artist charge, not the Showcase price. */
-export function galleryPlanHeadline(planId: GalleryPlanId, interval: BillingInterval): string {
+export function galleryPlanHeadline(planId: GalleryPlanId, interval: GalleryBillingInterval): string {
+  if (interval === "quarter" && planId !== "SHOWCASE") {
+    return `${galleryPlanHeadline(planId, "month")} · quarterly billing is Showcase only`;
+  }
+  if (interval === "quarter") {
+    return `${wholeDollars(showcaseQuarterlyPriceCents())} every 3 months`;
+  }
   const plan = galleryPlanById(planId);
   const base = interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
   const period = interval === "year" ? "/yr" : "/mo";

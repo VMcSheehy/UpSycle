@@ -7,8 +7,7 @@ import { useMemo, useState } from "react";
 import { ART_FORMS } from "@/lib/art-forms";
 import { GALLERY_ORIGINAL_WORK_ATTESTATION } from "@/lib/original-work";
 import GalleryPlanPicker from "@/components/galleries/GalleryPlanPicker";
-import { suggestedGalleryPlan, type GalleryPlanId } from "@/lib/gallery-plans";
-import type { BillingInterval } from "@/lib/tiers";
+import { suggestedGalleryPlan, type GalleryBillingInterval, type GalleryPlanId } from "@/lib/gallery-plans";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
 
 export default function GalleryApplyForm() {
@@ -26,7 +25,7 @@ export default function GalleryApplyForm() {
   const [mediums, setMediums] = useState<string[]>([]);
   const [roster, setRoster] = useState("Ada Lorde, https://example.com/ada");
   const [photos, setPhotos] = useState<string[]>([]);
-  const [interval, setInterval] = useState<BillingInterval>("month");
+  const [interval, setInterval] = useState<GalleryBillingInterval>("month");
   const [plan, setPlan] = useState<GalleryPlanId>("STUDIO");
   const [foundingClaim, setFoundingClaim] = useState(false);
   const [consignmentConfirmed, setConsignmentConfirmed] = useState(false);

@@ -2,13 +2,18 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createBillingPortalUrl } from "@/lib/billing-portal";
 import { getCurrentUser } from "@/lib/current-user";
-import { galleryCheckoutDecision, galleryTrialDays, isGalleryPlanId } from "@/lib/gallery-plans";
-import { galleryPriceCents } from "@/lib/gallery-plans";
+import {
+  galleryCheckoutDecision,
+  galleryPriceCents,
+  galleryStripeRecurring,
+  galleryTrialDays,
+  isGalleryPlanId,
+  parseGalleryBillingInterval,
+} from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/site-url";
 import { getStripeClient } from "@/lib/stripe";
 import { stripeKeyMode } from "@/lib/stripe-mode";
-import type { BillingInterval } from "@/lib/tiers";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +31,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
   if (!isGalleryPlanId(body.plan)) return NextResponse.json({ error: "Choose a gallery plan." }, { status: 400 });
-  const interval: BillingInterval = body.billingInterval === "year" ? "year" : "month";
+  if (body.billingInterval === "quarter" && body.plan !== "SHOWCASE") {
+    return NextResponse.json({ error: "Quarterly billing is available on Showcase." }, { status: 400 });
+  }
   const plan = body.plan;
+  const interval = parseGalleryBillingInterval(plan, body.billingInterval);
 
   const gallery = await prisma.galleryProfile.findUnique({
     where: { userId: user.id },
@@ -106,7 +114,7 @@ export async function POST(request: NextRequest) {
               price_data: {
                 currency: "usd",
                 unit_amount: amount,
-                recurring: { interval },
+                recurring: galleryStripeRecurring(interval),
                 product_data: { name: `UpSycle Gallery ${plan}` },
               },
             },
