@@ -30,7 +30,7 @@ const steps = [
   {
     num: "02",
     title: "Get approved",
-    body: "Every application is reviewed. UpSycle welcomes independent artists who make the work themselves.",
+    body: "Every application is reviewed. UpSycle welcomes independent artists who make the work themselves. AI-generated work is not permitted.",
   },
   {
     num: "03",
@@ -97,7 +97,7 @@ export default function SellPage() {
           <p className="mx-auto mt-3 max-w-xl text-[0.95rem] leading-relaxed text-[rgba(255,235,228,0.72)]">
             A curated marketplace for independent artists only. Created By US, Treasured By You.
             Your shop goes wherever you do. Choose the plan that fits your shop. Every plan includes
-            a {TRIAL_DAYS}-day free trial.
+            a {TRIAL_DAYS}-day free trial. AI-generated work is not permitted.
           </p>
         </div>
       </section>

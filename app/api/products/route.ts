@@ -122,6 +122,7 @@ export async function POST(request: NextRequest) {
           inventoryCount: input.inventoryCount,
           marketingPriority: existingCount + 1,
           proofOfHandcraftedUrl: input.proofOfHandcraftedUrl.trim(),
+          originalWorkAttested: true,
           galleryArtistId,
           photos: {
             create: photoUrls.map((url, index) => ({ url, position: index })),

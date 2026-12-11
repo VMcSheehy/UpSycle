@@ -24,7 +24,7 @@ export default function AcceptableUsePage() {
       eyebrow="UpSycle Market"
       title="Acceptable Use Policy"
       effectiveDate="August 25, 2026"
-      lastUpdated="August 25, 2026"
+      lastUpdated="December 11, 2026"
       toc={toc}
     >
       <LegalSection id="scope" num="01" title="Scope of This Policy">
@@ -186,9 +186,15 @@ export default function AcceptableUsePage() {
           <li>promotes, facilitates, or assists anyone in promoting and facilitating acts of terrorism;</li>
           <li>infringes, or assists anyone in infringing, a third party&rsquo;s intellectual property rights or publicity or privacy rights;</li>
           <li>is deceitful, misrepresents your identity or affiliation with any person, and/or misleads anyone as to your relationship with us or implies that the Contribution was made by someone other than you;</li>
-          <li>contains unsolicited or unauthorized advertising, promotional materials, pyramid schemes, chain letters, spam, mass mailings, or other forms of solicitation that has been &ldquo;paid for,&rdquo; whether with monetary compensation or in kind; or</li>
-          <li>misrepresents your identity or who the Contribution is from.</li>
+          <li>contains unsolicited or unauthorized advertising, promotional materials, pyramid schemes, chain letters, spam, mass mailings, or other forms of solicitation that has been &ldquo;paid for,&rdquo; whether with monetary compensation or in kind;</li>
+          <li>misrepresents your identity or who the Contribution is from; or</li>
+          <li>is AI-generated artwork, or artwork made with AI assistance, whether or not that use is disclosed.</li>
         </ul>
+        <p>
+          UpSycle Market accepts only original work created by the artist. AI-generated work is not
+          permitted. A listing found to be AI-generated will be removed and may lead to removal of
+          the account.
+        </p>
         <p>
           You may not use our Services to offer, present, promote, sell, give away, or otherwise
           make available to others any good or service involving:
@@ -202,8 +208,9 @@ export default function AcceptableUsePage() {
           <li>certain sexually oriented materials or services;</li>
           <li>certain items before the seller has control or possession of the item;</li>
           <li>stolen goods;</li>
-          <li>products or services identified by government agencies to be highly likely to be fraudulent; and</li>
-          <li>any transaction or activity that requires pre-approval without having obtained said approval.</li>
+          <li>products or services identified by government agencies to be highly likely to be fraudulent;</li>
+          <li>any transaction or activity that requires pre-approval without having obtained said approval; and</li>
+          <li>AI-generated or AI-assisted artwork.</li>
         </ul>
       </LegalSection>
 

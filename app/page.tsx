@@ -25,6 +25,7 @@ export const dynamic = "force-dynamic";
 
 const trustItems = [
   "No factory goods. Ever.",
+  "No AI-generated work",
   "Strict no-resellers policy",
   "Every piece one-of-a-kind",
   "100% independent artists",
@@ -65,7 +66,7 @@ const howItWorksCards = [
 ];
 
 const artistValues = [
-  "Every listing is work made by the artist. Resale is not allowed.",
+  "Every listing is work made by the artist. Resale is not allowed. AI-generated work is not permitted.",
   "Each artist receives a featured profile with their story, craft, and creative vision front and center",
   "A monthly subscription — makers keep more of every sale with no per-transaction commissions",
   "Our founder personally travels to discover makers — city by city, market by market, studio by studio",
@@ -80,7 +81,7 @@ const artistFeatures = [
   {
     label: "Community",
     title: "No Resellers. Ever.",
-    desc: "Every piece is created by the person selling it. Our strict policy keeps the marketplace pure.",
+    desc: "Every piece is created by the person selling it. AI-generated work is not permitted.",
   },
   {
     label: "Storytelling",
@@ -382,7 +383,7 @@ export default async function Home() {
             local market, built exclusively for true artistry.
           </p>
           <p className="text-[0.97rem] font-medium leading-loose text-[var(--cream)]">
-            All artists will be vetted; there will be NO commercial or resale products.
+            All artists will be vetted; there will be NO commercial or resale products. AI-generated work is not permitted.
           </p>
         </div>
       </section>
@@ -805,7 +806,7 @@ export default async function Home() {
 
           <p className="mb-4 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
             UpSycle Market is a curated fine-art marketplace. Every artist is reviewed. Every work
-            is one of a kind. Nothing here is mass-produced.
+            is one of a kind. Nothing here is mass-produced. AI-generated work is not permitted.
           </p>
           <p className="mb-4 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
             We are not trying to be the biggest marketplace. We are trying to be a careful one.

@@ -5,6 +5,7 @@
 import type { SellerTier } from "@prisma/client";
 
 import { isArtFormId } from "@/lib/art-forms";
+import { ARTIST_ORIGINAL_WORK_REQUIRED } from "@/lib/original-work";
 
 export const REQUIRED_SAMPLE_PHOTOS = 5;
 
@@ -45,6 +46,7 @@ export interface SellerSignupInput {
   exhibitions?: string;
   acceptedTerms?: boolean;
   tradeDisclosureAcknowledged?: boolean;
+  originalWorkAttested?: boolean;
 }
 
 export function isValidEmail(value: string): boolean {
@@ -133,6 +135,10 @@ export function validateSellerSignup(
 
   if (input.tradeDisclosureAcknowledged !== true) {
     errors.push("Please acknowledge selling to the trade before you apply.");
+  }
+
+  if (input.originalWorkAttested !== true) {
+    errors.push(ARTIST_ORIGINAL_WORK_REQUIRED);
   }
 
   if (

@@ -26,6 +26,9 @@ export default async function ApplicantStatusPage() {
     <section className="mx-auto max-w-3xl px-6 pt-36 pb-24">
       <div className="eyebrow">Your application</div>
       <h1 className="sec-title">Where things stand</h1>
+      <p className="mb-8 max-w-xl text-[0.95rem] font-light leading-relaxed text-[var(--muted2)]">
+        UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted.
+      </p>
       {applications.length === 0 ? (
         <p className="text-[var(--muted2)]">There is no application on this account yet.</p>
       ) : (

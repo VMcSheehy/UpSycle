@@ -601,6 +601,8 @@ model Product {
   marketingPriority Int
 
   proofOfHandcraftedUrl String // required proof-of-handcrafted upload (S3 key/URL)
+  // Seller confirmed the listing is their own original work and is not AI-generated.
+  originalWorkAttested  Boolean @default(false)
   galleryArtistId       String?
 
   createdAt DateTime @default(now())
@@ -1614,6 +1616,8 @@ model MarketplaceApplication {
   summary     String?           @db.Text
   findings    Json?
   rulesFailed String[]          @default([])
+  // Applicant confirmed the work is original and is not AI-generated.
+  originalWorkAttested Boolean            @default(false)
   checkedAt   DateTime?
   checkedBy   String?
 

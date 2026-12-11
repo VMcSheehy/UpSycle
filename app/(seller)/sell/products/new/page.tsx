@@ -117,7 +117,9 @@ export default async function NewProductPage() {
         </h1>
         <p className="mx-auto max-w-xl text-[0.95rem] font-light leading-loose text-[var(--muted2)]">
           Every listing needs at least 5 photos of the piece. The plan sets the maximum:
-          15, 10, or 5.
+          15, 10, or 5. UpSycle Market accepts only original work created by the artist.
+          AI-generated work is not permitted. Listings found to be AI-generated will be removed
+          and may lead to account removal.
         </p>
       </div>
       <TradeDisclosurePanel acknowledged={Boolean(disclosure?.tradeDisclosureAcknowledgedAt)} />

@@ -9,6 +9,97 @@ import { isValidUrl } from "@/lib/validation/sellerSignup";
 
 export const VIVIAN = "Vivian";
 
+// Stable keys for rulesFailed. Labels are for people. Vivian should send the key.
+// ai_generated is an outright ban: disclosed or AI-assisted work still fails.
+export const VETTING_RULES = [
+  {
+    key: "independent_artist",
+    label: "Independent artist or gallery",
+    detail: "The applicant is an independent artist or a real gallery.",
+  },
+  {
+    key: "in_scope_discipline",
+    label: "In-scope discipline",
+    detail: "The work is jewelry, painting, photography, glass, or woodworking.",
+  },
+  {
+    key: "original_work",
+    label: "Original work",
+    detail: "The work is original. It is not resold, mass-produced, dropshipped, or copied from someone else.",
+  },
+  {
+    key: "ai_generated",
+    label: "AI-generated work",
+    detail:
+      "The work is not AI-generated or AI-assisted. Disclosure does not make it acceptable. This is an outright ban.",
+  },
+  {
+    key: "verifiable_presence",
+    label: "Verifiable presence",
+    detail: "There is a verifiable presence: a website, social accounts, shows, or press, with a consistent identity.",
+  },
+  {
+    key: "quality",
+    label: "Elite quality",
+    detail: "The quality fits an elite fine-art marketplace for collectors, galleries, and interior designers.",
+  },
+  {
+    key: "no_clothing",
+    label: "No clothing",
+    detail: "There is no clothing.",
+  },
+  {
+    key: "prohibited_items",
+    label: "Prohibited items",
+    detail: "There are no prohibited items.",
+  },
+] as const;
+
+export type VettingRuleKey = (typeof VETTING_RULES)[number]["key"];
+
+export const AI_GENERATED_RULE: VettingRuleKey = "ai_generated";
+
+const RULE_BY_KEY = new Map(VETTING_RULES.map((rule) => [rule.key, rule]));
+const RULE_BY_LABEL = new Map(VETTING_RULES.map((rule) => [rule.label.toLowerCase(), rule.key]));
+
+const RULE_ALIASES: Record<string, VettingRuleKey> = {
+  "independent artist": "independent_artist",
+  "generated and passed off as original": "ai_generated",
+  "ai generated": "ai_generated",
+  "ai-generated": "ai_generated",
+  "ai-assisted": "ai_generated",
+  "ai assisted": "ai_generated",
+};
+
+export function isVettingRuleKey(value: string): value is VettingRuleKey {
+  return RULE_BY_KEY.has(value as VettingRuleKey);
+}
+
+export function canonicalRuleKey(value: string): string {
+  const trimmed = value.trim();
+  const lower = trimmed.toLowerCase();
+  if (isVettingRuleKey(lower)) return lower;
+  return RULE_BY_LABEL.get(lower) ?? RULE_ALIASES[lower] ?? trimmed;
+}
+
+export function vettingRuleLabel(value: string): string {
+  const key = canonicalRuleKey(value);
+  return RULE_BY_KEY.get(key as VettingRuleKey)?.label ?? value;
+}
+
+/** A pass that names ai_generated is a fail. Disclosure does not excuse the rule. */
+export function enforceAiGeneratedBan<T extends { verdict: VettingVerdictWord; rulesFailed: string[] }>(value: T): T {
+  const rulesFailed = value.rulesFailed.map((rule) => canonicalRuleKey(rule));
+  const banned = rulesFailed.includes(AI_GENERATED_RULE);
+  if (banned && value.verdict === "pass") {
+    return { ...value, verdict: "fail", rulesFailed };
+  }
+  if (rulesFailed.some((rule, index) => rule !== value.rulesFailed[index])) {
+    return { ...value, rulesFailed };
+  }
+  return value;
+}
+
 export const PIPELINE_STATUSES = [
   "SUBMITTED",
   "VETTING",
@@ -231,16 +322,15 @@ export function parseVettingVerdict(body: unknown): { ok: true; value: ParsedVet
   if (!Array.isArray(rawRules) || rawRules.some((rule) => typeof rule !== "string")) {
     return { ok: false, error: "rulesFailed must be an array of strings." };
   }
-  return {
-    ok: true,
-    value: {
-      verdict,
-      confidence,
-      summary: record.summary.trim(),
-      findings,
-      rulesFailed: rawRules.map((rule) => rule.trim()).filter(Boolean),
-    },
+  const rulesFailed = [...new Set(rawRules.map((rule) => canonicalRuleKey(rule)).filter(Boolean))];
+  const draft: ParsedVettingVerdict = {
+    verdict,
+    confidence,
+    summary: record.summary.trim(),
+    findings,
+    rulesFailed,
   };
+  return { ok: true, value: enforceAiGeneratedBan(draft) };
 }
 
 export function parseOwnerAction(body: unknown): { ok: true; action: OwnerAction; note: string; overrideTo?: "approve" | "decline" } | { ok: false; error: string } {
@@ -341,6 +431,7 @@ export interface VettingWebhookBody {
   submittedAt: string;
   applicant: { name: string; email: string; discipline: string | null };
   links: { website: string | null; instagram: string | null; portfolio: string | null };
+  originalWorkAttested: boolean;
   callbackUrl: string;
 }
 
@@ -354,6 +445,7 @@ export function vettingWebhookBody(input: {
   websiteUrl: string | null;
   instagramUrl: string | null;
   portfolioUrl: string | null;
+  originalWorkAttested?: boolean;
   callbackUrl: string;
 }): VettingWebhookBody {
   return {
@@ -371,6 +463,7 @@ export function vettingWebhookBody(input: {
       instagram: input.instagramUrl,
       portfolio: input.portfolioUrl,
     },
+    originalWorkAttested: input.originalWorkAttested === true,
     callbackUrl: input.callbackUrl,
   };
 }

@@ -12,14 +12,14 @@ const PATHS = [
     plans: "/sell",
     eyebrow: "Independent Artist",
     title: "Sell your own work",
-    body: "Apply with your studio, five photographs, and the artist plans. Galleries and trade pricing stay on their own pages.",
+    body: "Apply with your studio, five photographs, and the artist plans. The work must be your own. AI-generated work is not permitted. Galleries and trade pricing stay on their own pages.",
   },
   {
     href: "/signup?path=gallery",
     plans: "/galleries",
     eyebrow: "Gallery",
     title: "Bring your roster",
-    body: "One gallery subscription, then each artist is reviewed on their own. Artist plans are not part of this path.",
+    body: "One gallery subscription, then each artist is reviewed on their own. The roster must be original work. AI-generated work is not permitted.",
   },
   {
     href: "/signup?path=designer",

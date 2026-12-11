@@ -183,6 +183,7 @@ async function attachSellerToExistingUser(request: NextRequest, userId: string, 
         applicantName: nameOrEmailPrefix(existingUser),
         email: existingUser.email,
         discipline: disciplineLabel(input.primaryArtForm),
+        originalWorkAttested: input.originalWorkAttested === true,
         ...links,
       });
 
@@ -319,6 +320,7 @@ async function createNewSellerAccount(request: NextRequest, input: SellerSignupI
         applicantName: nameOrEmailPrefix({ firstName: null, lastName: null, email }),
         email,
         discipline: disciplineLabel(input.primaryArtForm),
+        originalWorkAttested: input.originalWorkAttested === true,
         ...links,
       });
 

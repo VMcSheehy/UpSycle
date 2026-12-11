@@ -70,6 +70,11 @@ export interface GalleryFaqItem {
 export function galleryFaqItems(): GalleryFaqItem[] {
   return [
     {
+      question: "What work can a gallery list?",
+      answer:
+        "UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted, including work from artists on a gallery roster. A listing found to be AI-generated will be removed and may lead to account removal.",
+    },
+    {
       question: "When does a gallery plan start billing?",
       answer: `After a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually. ${GALLERY_ANNUAL_NOTE} The first ${FOUNDING_GALLERY_CAP} galleries receive 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months. That offer applies to the plan, not to add-ons.`,
     },

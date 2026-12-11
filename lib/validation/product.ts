@@ -2,6 +2,7 @@
 // client-side form (for immediate feedback) and the API routes (as the
 // authoritative check), same pattern as lib/validation/sellerSignup.ts.
 
+import { LISTING_ORIGINAL_WORK_REQUIRED } from "@/lib/original-work";
 import { isParcelCarrier, presetById, type ServiceLevel } from "@/lib/shipping";
 import { TRADE_DISCOUNT_DEFAULT_PERCENT, TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
 import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
@@ -42,6 +43,7 @@ export interface ProductInput {
   categoryId: string;
   proofOfHandcraftedUrl: string;
   photoUrls: string[];
+  originalWorkAttested?: boolean;
 }
 
 function assetHosts(): { cdnHost: string | null; vettingHost: string | null } {
@@ -207,6 +209,10 @@ export function validateProductInput(
 
   if (!input.categoryId || !input.categoryId.trim()) {
     errors.push("Category is required.");
+  }
+
+  if (input.originalWorkAttested !== true) {
+    errors.push(LISTING_ORIGINAL_WORK_REQUIRED);
   }
 
   const checkHosts = enforceAssetHosts();

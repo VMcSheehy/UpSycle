@@ -255,6 +255,32 @@ describe("verdict, webhook, and appeal flow", () => {
     expect(result).toEqual({ ok: true, status: "NEEDS_REVIEW" });
     expect(settleSeller).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledWith(expect.objectContaining({ kind: "needs-review", name: "Soren Blake" }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ rulesFailed: ["original_work"] }),
+    }));
+  });
+
+  it("treats AI-generated work as a fail even when the verdict says pass", async () => {
+    findUnique.mockResolvedValue(application as never);
+    settleSeller.mockResolvedValue({ ok: true, approvalStatus: "REJECTED" });
+    const result = await receiveVettingVerdict(
+      "app-1",
+      verdictBody({
+        verdict: "pass",
+        confidence: "high",
+        rulesFailed: ["ai_generated"],
+        summary: "The paintings are generated images, and the site says so.",
+      }),
+    );
+    expect(result).toEqual({ ok: true, status: "AUTO_DECLINED" });
+    expect(settleSeller).toHaveBeenCalledWith(expect.objectContaining({ action: "reject", force: true }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        status: "AUTO_DECLINED",
+        verdict: "FAIL",
+        rulesFailed: ["ai_generated"],
+      }),
+    }));
   });
 
   it("posts a signed webhook and moves the application to checking", async () => {
@@ -273,6 +299,7 @@ describe("verdict, webhook, and appeal flow", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://vivian.example/hook");
     expect(headers["X-UpSycle-Signature"]).toBe(signVettingPayload(body, "top-secret"));
     expect(JSON.parse(body).callbackUrl).toBe("https://upsyclemarket.com/api/admin/vetting/app-1");
+    expect(JSON.parse(body).originalWorkAttested).toBe(false);
     expect(updateMany).toHaveBeenCalledWith({ where: { id: "app-1", status: "SUBMITTED" }, data: { status: "VETTING" } });
     vi.unstubAllGlobals();
   });

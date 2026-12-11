@@ -23,7 +23,7 @@ const montserrat = Montserrat({
 });
 
 const description =
-  "A curated fine-art marketplace for original work by independent artists. Jewelry, painting, photography, glass, and woodworking. Discover one-of-a-kind pieces, or open your own shop.";
+  "A curated fine-art marketplace for original work by independent artists. Jewelry, painting, photography, glass, and woodworking. AI-generated work is not permitted.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.upsyclemarket.com"),

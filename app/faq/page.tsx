@@ -47,7 +47,8 @@ export default function FaqPage() {
                 <p className={answerClass}>
                   Fine art from independent artists: jewelry, painting, photography, glass, and
                   woodworking. Every piece is one of a kind. UpSycle does not allow factory goods
-                  or resellers. Every listing is work made by the artist.
+                  or resellers. Every listing is work made by the artist. AI-generated work is not
+                  permitted.
                 </p>
               </div>
               <div>
@@ -167,8 +168,10 @@ export default function FaqPage() {
                   account stays pending until an admin reviews it. The confirmation page says most
                   applications are reviewed within a few business days, and that we email you when
                   the review is done. Resale, commercial, and large-production goods are not
-                  allowed. The terms say UpSycle Market can remove a seller who lists those goods
-                  and revoke their subscription.
+                  allowed. AI-generated work is not permitted, whether or not it is disclosed. The
+                  terms say UpSycle Market can remove a listing found to be AI-generated and may
+                  remove the account. The terms also say UpSycle Market can remove a seller who lists
+                  resale, commercial, or large-production goods and revoke their subscription.
                 </p>
               </div>
             </div>

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
 
 import { centsToDollarsInput, dollarsToCents } from "@/lib/format";
+import { LISTING_ORIGINAL_WORK_ATTESTATION } from "@/lib/original-work";
 import { PACKAGE_PRESETS, type ParcelCarrier, type ServiceLevel } from "@/lib/shipping";
 import {
   TRADE_DISCOUNT_DEFAULT_PERCENT,
@@ -75,6 +76,7 @@ export interface ExistingProduct {
   inventoryCount: number;
   categoryId: string;
   proofOfHandcraftedUrl: string;
+  originalWorkAttested?: boolean;
   photos: { url: string }[];
 }
 
@@ -228,6 +230,7 @@ export default function ProductForm({
       : { ...emptySlot },
   );
 
+  const [originalWorkAttested, setOriginalWorkAttested] = useState(product?.originalWorkAttested ?? false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -323,6 +326,7 @@ export default function ProductForm({
       categoryId,
       proofOfHandcraftedUrl: proof.uploadedUrl ?? "",
       photoUrls: photos.map((p) => p.uploadedUrl ?? ""),
+      originalWorkAttested,
     };
 
     const errors = validateProductInput(payload, {
@@ -841,10 +845,21 @@ export default function ProductForm({
         </div>
       </div>
 
+      <label className="mb-6 flex items-start gap-3 text-sm font-light leading-relaxed text-[var(--muted2)]">
+        <input
+          type="checkbox"
+          className="mt-1 accent-[var(--rg-core)]"
+          checked={originalWorkAttested}
+          onChange={(e) => setOriginalWorkAttested(e.target.checked)}
+          required
+        />
+        <span>{LISTING_ORIGINAL_WORK_ATTESTATION}</span>
+      </label>
+
       <button
         type="submit"
         className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={submitting}
+        disabled={submitting || !originalWorkAttested}
       >
         {submitting ? "Saving…" : isEdit ? "Save Changes" : "Create Listing"}
       </button>

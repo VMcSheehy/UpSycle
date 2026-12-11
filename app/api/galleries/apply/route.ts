@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
       applicantName: gallery.galleryName,
       email: user.email,
       discipline: disciplineLabel(null, gallery.mediums),
+      originalWorkAttested: body.originalWorkAttested === true,
       ...links,
     });
     return { gallery, applicationId };

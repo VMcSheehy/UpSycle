@@ -44,6 +44,7 @@ export default async function SellerPendingPage({
         Your application is <strong className="text-[var(--rg-light)]">under review</strong>.
         We&apos;ll email you once the review of your sample photos and website or social
         links is finished. Most applications are reviewed within a few business days.
+        UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted.
       </p>
       {applications.length > 0 ? (
         <div className="mb-10 space-y-4 text-left">

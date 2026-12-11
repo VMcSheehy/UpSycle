@@ -29,6 +29,8 @@ import {
   conciergeEmail,
 } from "@/lib/trade-program";
 import { BUYER_FEE_BANDS, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
+import { LISTING_REMOVAL_NOTICE, ORIGINAL_WORK_POLICY } from "@/lib/original-work";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export const AUDIENCE_FROM_EMAIL = "hello@upsyclemarket.com";
 
@@ -240,6 +242,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       paragraphs: [
         `Hi ${first},`,
         "Thank you for applying to UpSycle Market, the curated home for original fine art in jewelry, painting, photography, glass and woodworking. Every application is personally reviewed.",
+        ORIGINAL_WORK_POLICY,
         "What happens next",
         "• Review: your sample photos and links, usually within a few business days.",
         "• Approval: an email with a link to build your storefront.",
@@ -264,6 +267,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       paragraphs: [
         `Hi ${first},`,
         `Thank you for applying on behalf of ${gallery}. One subscription brings your whole roster to UpSycle Market, with your gallery's name beside every artist.`,
+        ORIGINAL_WORK_POLICY,
         ...galleryPlanSentences(),
         "Next steps",
         "• Review, usually within a few business days.",
@@ -288,6 +292,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       paragraphs: [
         `Hi ${first},`,
         "Welcome to UpSycle Trade: original, personally reviewed fine art in jewelry, painting, photography, glass and woodworking, with one account, one invoice and a named art concierge.",
+        ORIGINAL_WORK_POLICY,
         "Your trade account",
         `• Free, with trade pricing typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off (artists set ${TRADE_DISCOUNT_MIN_PERCENT}–${TRADE_DISCOUNT_MAX_PERCENT}%), visible when signed in. A listing can turn trade pricing off.`,
         "• No buyer service fee on trade orders.",
@@ -315,6 +320,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       paragraphs: [
         `Hi ${first},`,
         "Welcome to UpSycle Market, the curated home for original fine art. Every artist is personally reviewed, so you can collect with confidence.",
+        ORIGINAL_WORK_POLICY,
         "• Every piece comes with the artist's story and studio.",
         "• Shipping is shown before you pay, and the buyer pays it.",
         `• ${buyerFeeSentence()}`,
@@ -342,6 +348,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
         ? [
             `Hi ${first},`,
             `Congratulations: ${gallery} is approved for UpSycle Market. We are delighted to welcome you.`,
+            `${ORIGINAL_WORK_POLICY} ${LISTING_REMOVAL_NOTICE}`,
             "Your gallery storefront takes about 30 minutes; sign in any time to continue.",
             "1. Your story: gallery profile and logo.",
             "2. Your artists: invite them by email; each is personally reviewed.",
@@ -353,6 +360,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
         : [
             `Hi ${first},`,
             `Congratulations: ${shop} is approved for UpSycle Market, selected for the quality of your work. We are delighted to welcome you.`,
+            `${ORIGINAL_WORK_POLICY} ${LISTING_REMOVAL_NOTICE}`,
             "Your storefront takes about 30 minutes; sign in any time to continue.",
             "1. Your story: portrait, studio photo, a few lines on your practice.",
             "2. Your work: first listings, each with main, close-up, in-room, side or back, and process photos.",
@@ -374,6 +382,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       paragraphs: [
         `Hi ${first},`,
         `Congratulations: you are approved to show on UpSycle Market with ${gallery}.`,
+        `${ORIGINAL_WORK_POLICY} ${LISTING_REMOVAL_NOTICE}`,
         `• You appear with ${gallery} beside your name, with Exhibition visibility.`,
         `• ${gallery} manages your listings and receives payment, settling with you under your consignment agreement.`,
         "• Our curators consider you for Artist of the Week and our newsletter.",
@@ -429,6 +438,7 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
       `Hi ${first},`,
       "Thank you for the care you put into your application. After review, it is not a fit for the roster we are building right now.",
       input.note?.trim() || "This decision is about the current roster, not the quality of your practice.",
+      ORIGINAL_WORK_POLICY,
       reachOut
         ? "If you would like Victoria to look again, use the link in this letter. One message is enough."
         : "You are welcome to write to support@upsyclemarket.com if you have a question.",
