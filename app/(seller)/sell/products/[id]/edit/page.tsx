@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
+import type { ParcelCarrier } from "@/lib/shipping";
 import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
-import ProductForm, { type CategoryOption } from "@/components/seller/ProductForm";
+import ProductForm, { type CategoryOption, type ShippingDefaults } from "@/components/seller/ProductForm";
 import CopySocialLink from "@/components/admin/CopySocialLink";
 
 export const metadata: Metadata = {
@@ -70,6 +71,30 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
     name: c.name,
     parentName: c.parent?.name ?? "Other",
   }));
+  const presets = await prisma.sellerPackagePreset.findMany({
+    where: { sellerProfileId: auth.seller.sellerProfileId },
+    orderBy: { name: "asc" },
+  });
+  const shippingDefaults: ShippingDefaults = {
+    handlingDays: product.handlingDays,
+    carriers: product.allowedCarriers.filter((carrier): carrier is ParcelCarrier => carrier !== "DHL"),
+    serviceLevel: product.serviceLevel === "EXPEDITED" ? "expedited" : "ground",
+    insuranceRequired: product.insuranceRequired,
+    signatureRequired: product.signatureRequired,
+    packagePreset: product.packagePreset,
+    parcelLengthIn: product.parcelLengthTenths != null ? product.parcelLengthTenths / 10 : null,
+    parcelWidthIn: product.parcelWidthTenths != null ? product.parcelWidthTenths / 10 : null,
+    parcelHeightIn: product.parcelHeightTenths != null ? product.parcelHeightTenths / 10 : null,
+    parcelWeightOz: product.parcelWeightTenths != null ? product.parcelWeightTenths / 10 : null,
+    savedPresets: presets.map((preset) => ({
+      id: preset.id,
+      name: preset.name,
+      lengthIn: preset.lengthTenths / 10,
+      widthIn: preset.widthTenths / 10,
+      heightIn: preset.heightTenths / 10,
+      weightOz: preset.weightTenths / 10,
+    })),
+  };
 
   return (
     <div>
@@ -83,7 +108,12 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
         <h2 className="mb-3 font-serif text-[1.3rem] text-[#FFEBE4]">Social link</h2>
         <CopySocialLink targetType="listing" productId={product.id} defaultCampaign="listing" />
       </div>
-      <ProductForm categories={categories} product={product} maxPhotos={maxListingPhotos(auth.seller.tier)} />
+      <ProductForm
+        categories={categories}
+        product={product}
+        shippingDefaults={shippingDefaults}
+        maxPhotos={maxListingPhotos(auth.seller.tier)}
+      />
     </div>
   );
 }

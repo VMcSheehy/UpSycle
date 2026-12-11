@@ -24,6 +24,7 @@ const NAV_LINKS = [
   { href: "/admin/messages", label: "Messages" },
   { href: "/admin/emails/audience", label: "Letters" },
   { href: "/admin/homepage", label: "Homepage" },
+  { href: "/admin/quotes", label: "Delivery quotes" },
   { href: "/admin/listings", label: "Listings" },
   { href: "/admin/shop-the-feed", label: "Shop the feed" },
   { href: "/admin/analytics/social", label: "Social" },

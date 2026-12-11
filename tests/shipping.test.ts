@@ -5,11 +5,15 @@ import {
   allocateCents,
   applyCheckoutShipping,
   canBuyLabel,
+  filterRates,
   insuranceDefaultOn,
   insuranceFeeCents,
+  manualShipBlock,
+  manualTrackingBlock,
   markupCents,
   parseShippingMarkup,
   priceRate,
+  sellerDeliveryConfirmed,
   stripeShippingLines,
 } from "@/lib/shipping";
 import { createEasyPostProvider } from "@/lib/tracking-provider";
@@ -21,9 +25,14 @@ function line(overrides: Partial<Parameters<typeof applyCheckoutShipping>[0]["li
     sellerName: "Ada",
     quantity: 1,
     unitPriceCents: 8000,
-    flatShippingCents: 800,
     fulfillment: "SHIP" as const,
-    needsFreightQuote: false,
+    whiteGlove: false,
+    quotedShippingCents: null,
+    insuranceRequired: false,
+    signatureRequired: false,
+    handlingDays: 3,
+    allowedCarriers: ["USPS", "UPS", "FEDEX"],
+    serviceLevel: "ground" as const,
     ...overrides,
   };
 }
@@ -60,30 +69,32 @@ describe("shipping markup and insurance", () => {
 
 describe("checkout shipping lines", () => {
   const quote = {
+    productId: "p1",
     sellerProfileId: "seller-1",
     easypostShipmentId: "shp_1",
     rates: [
       { id: "rate_ground", carrier: "USPS", service: "GroundAdvantage", labelCostCents: 800, deliveryDays: 5 },
       { id: "rate_express", carrier: "USPS", service: "Priority", labelCostCents: 1500, deliveryDays: 2 },
+      { id: "rate_ups", carrier: "UPS", service: "Ground", labelCostCents: 900, deliveryDays: 4 },
     ],
   };
 
-  it("charges the buyer the marked-up rate they chose, as its own Stripe lines", () => {
+  it("charges the exact carrier rate for that piece", () => {
     const result = applyCheckoutShipping({
       liveRatesEnabled: true,
       markup: { kind: "flat", cents: 100 },
-      lines: [line(), line({ productId: "p2", unitPriceCents: 2000, flatShippingCents: 500 })],
+      lines: [line()],
       quotes: [quote],
-      selections: [{ sellerProfileId: "seller-1", rateId: "rate_ground", insured: true }],
+      selections: [{ productId: "p1", rateId: "rate_ground", insured: true }],
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
+    expect(result.shipments[0]?.mode).toBe("calculated");
     expect(result.shipments[0]?.labelCostCents).toBe(800);
     expect(result.shipments[0]?.marginCents).toBe(100);
     expect(result.shipments[0]?.buyerShippingCents).toBe(900);
     expect(result.shipments[0]?.insuranceCents).toBe(50);
-    const allocated = Object.values(result.shippingByProduct).reduce((sum, cents) => sum + cents, 0);
-    expect(allocated).toBe(result.shipments[0]?.buyerChargeCents);
+    expect(result.shippingByProduct.p1).toBe(950);
     const stored: StoredCartLine[] = [
       {
         productId: "p1",
@@ -94,18 +105,11 @@ describe("checkout shipping lines", () => {
         title: "Bowl",
         fulfillmentMethod: "SHIP",
       },
-      {
-        productId: "p2",
-        quantity: 1,
-        unitPriceCents: 2000,
-        shippingCostCents: result.shippingByProduct.p2 ?? 0,
-        sellerProfileId: "seller-1",
-        title: "Cup",
-        fulfillmentMethod: "SHIP",
-      },
     ];
     const stripe = stripeShippingLines(result.shipments);
-    const stripeTotal = stored.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0) + stripe.reduce((sum, item) => sum + item.amountCents, 0);
+    const stripeTotal =
+      stored.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0) +
+      stripe.reduce((sum, item) => sum + item.amountCents, 0);
     expect(stripe.map((item) => item.name)).toEqual([
       "Shipping — Ada (USPS GroundAdvantage)",
       "Shipping insurance — Ada",
@@ -113,33 +117,111 @@ describe("checkout shipping lines", () => {
     expect(stripeTotal).toBe(orderTotalCents(stored));
   });
 
-  it("falls back to the seller flat rate when live rates are off", () => {
+  it("keeps only the carriers and service level on the listing", () => {
+    expect(filterRates(quote.rates, { carriers: ["UPS"], serviceLevel: "ground" }).map((rate) => rate.id)).toEqual([
+      "rate_ups",
+    ]);
+    const expedited = applyCheckoutShipping({
+      liveRatesEnabled: true,
+      lines: [line({ serviceLevel: "ground", allowedCarriers: ["USPS"] })],
+      quotes: [quote],
+      selections: [{ productId: "p1", rateId: "rate_express" }],
+    });
+    expect(expedited.ok).toBe(false);
+  });
+
+  it("requires insurance at the price of the work when the seller says so", () => {
+    const result = applyCheckoutShipping({
+      liveRatesEnabled: true,
+      lines: [line({ insuranceRequired: true, unitPriceCents: 25000 })],
+      quotes: [quote],
+      selections: [{ productId: "p1", rateId: "rate_ground", insured: false }],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.shipments[0]?.insured).toBe(true);
+    expect(result.shipments[0]?.insuranceCents).toBe(insuranceFeeCents(25000));
+  });
+
+  it("refuses checkout when there is no live carrier rate", () => {
     const result = applyCheckoutShipping({
       liveRatesEnabled: false,
       lines: [line()],
       quotes: [],
       selections: [],
     });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.shipments[0]?.mode).toBe("flat");
-    expect(result.shippingByProduct.p1).toBe(800);
+    expect(result.ok).toBe(false);
   });
 
-  it("refuses a freight item", () => {
-    const result = applyCheckoutShipping({
-      liveRatesEnabled: false,
-      lines: [line({ needsFreightQuote: true })],
+  it("uses a white-glove quote and refuses the piece until one exists", () => {
+    const missing = applyCheckoutShipping({
+      liveRatesEnabled: true,
+      lines: [line({ whiteGlove: true })],
       quotes: [],
       selections: [],
     });
-    expect(result.ok).toBe(false);
+    expect(missing.ok).toBe(false);
+    const quoted = applyCheckoutShipping({
+      liveRatesEnabled: false,
+      lines: [line({ whiteGlove: true, quotedShippingCents: 18000 })],
+      quotes: [],
+      selections: [],
+    });
+    expect(quoted.ok).toBe(true);
+    if (!quoted.ok) return;
+    expect(quoted.shipments[0]?.mode).toBe("white_glove");
+    expect(quoted.shippingByProduct.p1).toBe(18000);
+    expect(stripeShippingLines(quoted.shipments)[0]?.name).toBe("Shipping — Ada (white-glove delivery)");
   });
 });
 
 describe("label purchase", () => {
-  it("buys the saved rate once and refuses a flat-rate order", async () => {
+  it("buys the saved rate and blocks shipping on your own", async () => {
     expect(canBuyLabel({ mode: "flat", easypostShipmentId: null, easypostRateId: null, labelUrl: null }).ok).toBe(false);
+    expect(canBuyLabel({ mode: "white_glove", easypostShipmentId: null, easypostRateId: null, labelUrl: null }).ok).toBe(
+      false,
+    );
+    expect(manualTrackingBlock(false)).toMatch(/not available/);
+    expect(manualTrackingBlock(true)).toBeNull();
+    expect(
+      manualShipBlock({
+        fulfillment: "SHIP",
+        whiteGlove: true,
+        requested: "SHIPPED",
+        carrier: null,
+        trackingNumber: null,
+      }),
+    ).toMatch(/tracking number/);
+    expect(
+      manualShipBlock({
+        fulfillment: "SHIP",
+        whiteGlove: true,
+        requested: "SHIPPED",
+        carrier: "UPS",
+        trackingNumber: "1Z999AA10123456784",
+      }),
+    ).toBeNull();
+    expect(
+      manualShipBlock({
+        fulfillment: "SHIP",
+        whiteGlove: false,
+        requested: "DELIVERED",
+        carrier: "USPS",
+        trackingNumber: "9400111899223344556677",
+      }),
+    ).toMatch(/carrier/);
+    expect(
+      sellerDeliveryConfirmed(
+        [
+          { sellerProfileId: "seller-1", shippingStatus: "DELIVERED" },
+          { sellerProfileId: "seller-1", shippingStatus: "CANCELLED" },
+        ],
+        "seller-1",
+      ),
+    ).toBe(true);
+    expect(sellerDeliveryConfirmed([{ sellerProfileId: "seller-1", shippingStatus: "SHIPPED" }], "seller-1")).toBe(
+      false,
+    );
     expect(
       canBuyLabel({ mode: "calculated", easypostShipmentId: "shp_1", easypostRateId: "rate_1", labelUrl: null }),
     ).toEqual({ ok: true, alreadyPurchased: false });

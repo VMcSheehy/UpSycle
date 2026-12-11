@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { reorderProductPriority } from "@/lib/product-priority";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
-import { inchesToTenths, ouncesToGrams, presetById } from "@/lib/shipping";
+import { inchesToTenths, isParcelCarrier, ouncesToGrams } from "@/lib/shipping";
 import { TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
 import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
 import {
@@ -24,6 +24,7 @@ import {
   isAllowedProductPhotoUrl,
   isAllowedProofUrl,
   validateInventoryAdjustment,
+  validateListingShipping,
 } from "@/lib/validation/product";
 
 type EditProductInput = Partial<ProductInput> & {
@@ -71,28 +72,33 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       `Trade discount must be a whole number from ${TRADE_DISCOUNT_MIN_PERCENT} to ${TRADE_DISCOUNT_MAX_PERCENT}.`,
     );
   }
-  if (
-    body.shippingCostCents !== undefined &&
-    (!Number.isInteger(body.shippingCostCents) || body.shippingCostCents < 0)
-  ) {
-    errors.push("Shipping cost must be a non-negative amount.");
-  }
   if (body.offersLocalPickup !== undefined && typeof body.offersLocalPickup !== "boolean") {
     errors.push("Offers local pickup must be true or false.");
   }
-  if (body.needsFreightQuote !== undefined && typeof body.needsFreightQuote !== "boolean") {
-    errors.push("Oversized must be true or false.");
-  }
-  if (body.packagePreset && !presetById(body.packagePreset)) {
-    errors.push("Choose a package preset from the list.");
-  }
-  const parcelValues = [body.parcelLengthIn, body.parcelWidthIn, body.parcelHeightIn, body.parcelWeightOz];
-  if (parcelValues.some((value) => value != null) && !body.needsFreightQuote) {
-    if (parcelValues.some((value) => typeof value !== "number" || !Number.isFinite(value) || value <= 0)) {
-      errors.push("Enter length, width, height, and weight, or leave the package blank.");
-    } else if (parcelValues.slice(0, 3).some((value) => (value ?? 0) > 108) || (parcelValues[3] ?? 0) > 1120) {
-      errors.push("That package is too large for parcel shipping. Mark it as oversized.");
-    }
+  const shippingTouched =
+    body.carriers !== undefined ||
+    body.handlingDays !== undefined ||
+    body.whiteGlove !== undefined ||
+    body.parcelLengthIn !== undefined ||
+    body.serviceLevel !== undefined;
+  if (shippingTouched) {
+    const savedPresets = await prisma.sellerPackagePreset.findMany({
+      where: { sellerProfileId: auth.seller.sellerProfileId },
+      select: { id: true },
+    });
+    errors.push(
+      ...validateListingShipping(
+        {
+          ...body,
+          whiteGlove: body.whiteGlove ?? existing.whiteGlove,
+          handlingDays: body.handlingDays ?? existing.handlingDays,
+          carriers: body.carriers ?? existing.allowedCarriers,
+          serviceLevel:
+            body.serviceLevel ?? (existing.serviceLevel === "EXPEDITED" ? "expedited" : "ground"),
+        },
+        { savedPresetIds: savedPresets.map((preset) => preset.id) },
+      ),
+    );
   }
   if (
     body.weightGrams !== undefined &&
@@ -163,9 +169,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           ...(body.priceCents !== undefined && { priceCents: body.priceCents }),
           ...(body.tradeDiscountEnabled !== undefined && { tradeDiscountEnabled: body.tradeDiscountEnabled }),
           ...(body.tradeDiscountPercent !== undefined && { tradeDiscountPercent: body.tradeDiscountPercent }),
-          ...(body.shippingCostCents !== undefined && { shippingCostCents: body.shippingCostCents }),
           ...(body.offersLocalPickup !== undefined && { offersLocalPickup: body.offersLocalPickup }),
-          ...(body.needsFreightQuote !== undefined && { needsFreightQuote: body.needsFreightQuote }),
+          ...(body.whiteGlove !== undefined && {
+            whiteGlove: body.whiteGlove,
+            needsFreightQuote: body.whiteGlove,
+          }),
+          ...(body.carriers !== undefined && { allowedCarriers: body.carriers.filter(isParcelCarrier) }),
+          ...(body.serviceLevel !== undefined && {
+            serviceLevel: body.serviceLevel === "expedited" ? "EXPEDITED" : "GROUND",
+          }),
+          ...(body.insuranceRequired !== undefined && { insuranceRequired: body.insuranceRequired }),
+          ...(body.signatureRequired !== undefined && { signatureRequired: body.signatureRequired }),
+          ...(body.handlingDays !== undefined && { handlingDays: body.handlingDays }),
           ...(body.packagePreset !== undefined && { packagePreset: body.packagePreset || null }),
           ...(body.parcelLengthIn !== undefined && {
             parcelLengthTenths: body.parcelLengthIn ? inchesToTenths(body.parcelLengthIn) : null,

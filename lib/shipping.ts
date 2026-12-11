@@ -155,6 +155,53 @@ export function shippingSpeed(service: string): ShippingSpeed {
   return "ground";
 }
 
+export const PARCEL_CARRIERS = ["USPS", "UPS", "FEDEX"] as const;
+export type ParcelCarrier = (typeof PARCEL_CARRIERS)[number];
+export type ServiceLevel = "ground" | "expedited";
+
+export function isParcelCarrier(value: string): value is ParcelCarrier {
+  return (PARCEL_CARRIERS as readonly string[]).includes(value);
+}
+
+/** EasyPost labels carriers a few different ways. USPS, UPS, and FedEx are the ones a seller can allow. */
+export function normalizeCarrierName(carrier: string): ParcelCarrier | null {
+  const key = carrier.toLowerCase().replace(/[^a-z]/g, "");
+  if (key.startsWith("usps")) return "USPS";
+  if (key.startsWith("fedex")) return "FEDEX";
+  if (key.startsWith("ups")) return "UPS";
+  return null;
+}
+
+export function serviceLevelOf(service: string): ServiceLevel {
+  return shippingSpeed(service) === "express" ? "expedited" : "ground";
+}
+
+export function filterRates<T extends { carrier: string; service: string }>(
+  rates: T[],
+  choice: { carriers: string[]; serviceLevel: ServiceLevel },
+): T[] {
+  const allowed = new Set(choice.carriers.map((carrier) => carrier.toUpperCase()));
+  return rates.filter((rate) => {
+    const carrier = normalizeCarrierName(rate.carrier);
+    if (!carrier || !allowed.has(carrier)) return false;
+    return serviceLevelOf(rate.service) === choice.serviceLevel;
+  });
+}
+
+export function handlingLabel(days: number): string {
+  if (days === 1) return "Ships in 1 business day";
+  return `Ships in ${days} business days`;
+}
+
+/** Insurance, when the seller requires it, covers the price of the work. */
+export function declaredValueCents(unitPriceCents: number, quantity: number): number {
+  return Math.max(0, unitPriceCents) * Math.max(0, quantity);
+}
+
+export function isQuoteOnlyShipping(product: { whiteGlove?: boolean; needsFreightQuote?: boolean }): boolean {
+  return Boolean(product.whiteGlove || product.needsFreightQuote);
+}
+
 export function dollarsToCents(amount: string | number): number {
   const value = typeof amount === "number" ? amount : Number(amount);
   if (!Number.isFinite(value)) return 0;
@@ -246,9 +293,10 @@ export function allocateCents(totalCents: number, weights: number[]): number[] {
 }
 
 export interface CheckoutShipmentDraft {
+  productId: string;
   sellerProfileId: string;
   sellerName: string;
-  mode: "calculated" | "flat";
+  mode: "calculated" | "flat" | "white_glove";
   carrier: string | null;
   service: string | null;
   speed: ShippingSpeed | null;
@@ -260,6 +308,8 @@ export interface CheckoutShipmentDraft {
   buyerChargeCents: number;
   marginCents: number;
   insured: boolean;
+  handlingDays: number;
+  signatureRequired: boolean;
 }
 
 export function stripeShippingLines(shipments: CheckoutShipmentDraft[]): Array<{ name: string; amountCents: number }> {
@@ -267,9 +317,11 @@ export function stripeShippingLines(shipments: CheckoutShipmentDraft[]): Array<{
   for (const shipment of shipments) {
     if (shipment.buyerShippingCents > 0) {
       const how =
-        shipment.mode === "flat"
-          ? "flat rate"
-          : [shipment.carrier, shipment.service].filter(Boolean).join(" ");
+        shipment.mode === "white_glove"
+          ? "white-glove delivery"
+          : shipment.mode === "flat"
+            ? "flat rate"
+            : [shipment.carrier, shipment.service].filter(Boolean).join(" ");
       lines.push({
         name: `Shipping — ${shipment.sellerName}${how ? ` (${how})` : ""}`,
         amountCents: shipment.buyerShippingCents,
@@ -304,18 +356,24 @@ export interface CheckoutLineFact {
   sellerName: string;
   quantity: number;
   unitPriceCents: number;
-  flatShippingCents: number;
   fulfillment: "SHIP" | "PICKUP";
-  needsFreightQuote: boolean;
+  whiteGlove: boolean;
+  quotedShippingCents: number | null;
+  insuranceRequired: boolean;
+  signatureRequired: boolean;
+  handlingDays: number;
+  allowedCarriers: string[];
+  serviceLevel: ServiceLevel;
 }
 
 export interface RateSelection {
-  sellerProfileId: string;
+  productId: string;
   rateId?: string;
   insured?: boolean;
 }
 
 export interface SellerQuote {
+  productId: string;
   sellerProfileId: string;
   easypostShipmentId: string;
   rates: StoredRate[];
@@ -331,90 +389,97 @@ export function applyCheckoutShipping(input: {
   | { ok: true; shippingByProduct: Record<string, number>; shipments: CheckoutShipmentDraft[] }
   | { ok: false; error: string } {
   const markup = input.markup ?? { kind: "flat" as const, cents: 0 };
-  const bySeller = new Map<string, CheckoutLineFact[]>();
-  for (const line of input.lines) {
-    if (line.fulfillment !== "SHIP") continue;
-    const group = bySeller.get(line.sellerProfileId) ?? [];
-    group.push(line);
-    bySeller.set(line.sellerProfileId, group);
-  }
-
   const shippingByProduct: Record<string, number> = {};
   for (const line of input.lines) shippingByProduct[line.productId] = 0;
   const shipments: CheckoutShipmentDraft[] = [];
 
-  for (const [sellerProfileId, group] of bySeller) {
-    if (group.some((line) => line.needsFreightQuote)) {
-      return {
-        ok: false,
-        error: "An item in your cart needs a freight quote and cannot be checked out. Request a quote from the listing.",
-      };
-    }
-    const sellerName = group[0]?.sellerName ?? "Seller";
-    const merchandiseCents = group.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
-    const quote = input.quotes.find((candidate) => candidate.sellerProfileId === sellerProfileId);
-    const selection = input.selections.find((candidate) => candidate.sellerProfileId === sellerProfileId);
-    const chosen = quote?.rates.find((rate) => rate.id === selection?.rateId);
+  for (const line of input.lines) {
+    if (line.fulfillment !== "SHIP") continue;
+    const sellerName = line.sellerName || "Seller";
+    const merchandiseCents = declaredValueCents(line.unitPriceCents, line.quantity);
 
-    if (input.liveRatesEnabled && quote && chosen) {
-      const priced = priceRate({
-        labelCostCents: chosen.labelCostCents,
-        merchandiseCents,
-        insured: Boolean(selection?.insured),
-        markup,
-      });
-      const shares = allocateCents(
-        priced.buyerChargeCents,
-        group.map((line) => line.unitPriceCents * line.quantity),
-      );
-      group.forEach((line, index) => {
-        shippingByProduct[line.productId] = shares[index] ?? 0;
-      });
+    if (line.whiteGlove) {
+      if (!Number.isInteger(line.quotedShippingCents) || (line.quotedShippingCents ?? 0) <= 0) {
+        return {
+          ok: false,
+          error: `"${sellerName}" needs a white-glove delivery quote before this piece can be purchased. Request one from the listing.`,
+        };
+      }
+      const quoted = line.quotedShippingCents as number;
+      shippingByProduct[line.productId] = quoted;
       shipments.push({
-        sellerProfileId,
+        productId: line.productId,
+        sellerProfileId: line.sellerProfileId,
         sellerName,
-        mode: "calculated",
-        carrier: chosen.carrier,
-        service: chosen.service,
-        speed: shippingSpeed(chosen.service),
-        easypostShipmentId: quote.easypostShipmentId,
-        easypostRateId: chosen.id,
-        labelCostCents: priced.labelCostCents,
-        buyerShippingCents: priced.buyerShippingCents,
-        insuranceCents: priced.insuranceCents,
-        buyerChargeCents: priced.buyerChargeCents,
-        marginCents: priced.marginCents,
-        insured: Boolean(selection?.insured),
+        mode: "white_glove",
+        carrier: null,
+        service: null,
+        speed: null,
+        easypostShipmentId: null,
+        easypostRateId: null,
+        labelCostCents: 0,
+        buyerShippingCents: quoted,
+        insuranceCents: 0,
+        buyerChargeCents: quoted,
+        marginCents: 0,
+        insured: false,
+        handlingDays: line.handlingDays,
+        signatureRequired: false,
       });
       continue;
     }
 
-    if (selection?.rateId && !chosen) {
-      return { ok: false, error: `Shipping rates for ${sellerName} expired. Choose a speed again.` };
-    }
-    if (input.liveRatesEnabled && quote && !chosen) {
-      return { ok: false, error: `Choose a shipping speed for ${sellerName}.` };
+    if (!input.liveRatesEnabled) {
+      return {
+        ok: false,
+        error: "Carrier rates are unavailable right now. Shipping is the live carrier rate, so checkout cannot continue.",
+      };
     }
 
-    const flatCents = group.reduce((sum, line) => sum + line.flatShippingCents, 0);
-    group.forEach((line) => {
-      shippingByProduct[line.productId] = line.flatShippingCents;
+    const quote = input.quotes.find((candidate) => candidate.productId === line.productId);
+    const selection = input.selections.find((candidate) => candidate.productId === line.productId);
+    const allowed = filterRates(quote?.rates ?? [], {
+      carriers: line.allowedCarriers,
+      serviceLevel: line.serviceLevel,
     });
+    const chosen = allowed.find((rate) => rate.id === selection?.rateId) ?? null;
+
+    if (!quote || allowed.length === 0) {
+      return {
+        ok: false,
+        error: `No ${line.serviceLevel} rate from the selected carriers is available for ${sellerName}. Try again in a moment.`,
+      };
+    }
+    if (!chosen) {
+      return { ok: false, error: `Choose a shipping rate for ${sellerName}.` };
+    }
+
+    const insured = line.insuranceRequired || Boolean(selection?.insured);
+    const priced = priceRate({
+      labelCostCents: chosen.labelCostCents,
+      merchandiseCents,
+      insured,
+      markup,
+    });
+    shippingByProduct[line.productId] = priced.buyerChargeCents;
     shipments.push({
-      sellerProfileId,
+      productId: line.productId,
+      sellerProfileId: line.sellerProfileId,
       sellerName,
-      mode: "flat",
-      carrier: null,
-      service: null,
-      speed: null,
-      easypostShipmentId: null,
-      easypostRateId: null,
-      labelCostCents: flatCents,
-      buyerShippingCents: flatCents,
-      insuranceCents: 0,
-      buyerChargeCents: flatCents,
-      marginCents: 0,
-      insured: false,
+      mode: "calculated",
+      carrier: chosen.carrier,
+      service: chosen.service,
+      speed: shippingSpeed(chosen.service),
+      easypostShipmentId: quote.easypostShipmentId,
+      easypostRateId: chosen.id,
+      labelCostCents: priced.labelCostCents,
+      buyerShippingCents: priced.buyerShippingCents,
+      insuranceCents: priced.insuranceCents,
+      buyerChargeCents: priced.buyerChargeCents,
+      marginCents: priced.marginCents,
+      insured,
+      handlingDays: line.handlingDays,
+      signatureRequired: line.signatureRequired,
     });
   }
 
@@ -427,11 +492,56 @@ export function canBuyLabel(shipment: {
   easypostRateId: string | null;
   labelUrl: string | null;
 } | null): { ok: true; alreadyPurchased: boolean } | { ok: false; error: string } {
+  if (shipment?.mode === "white_glove") {
+    return {
+      ok: false,
+      error: "White-glove delivery uses an outside shipper. Enter the carrier and tracking number. UpSycle does not buy that label.",
+    };
+  }
   if (!shipment || shipment.mode !== "calculated" || !shipment.easypostShipmentId || !shipment.easypostRateId) {
     return {
       ok: false,
-      error: "This order used a flat shipping rate. Add a tracking number instead of buying a label.",
+      error: "Buy the UpSycle label for this order. Shipping on your own is not available.",
     };
   }
   return { ok: true, alreadyPurchased: Boolean(shipment.labelUrl) };
+}
+
+/** A shipped line is marked shipped only after UpSycle bought the label, or after a white-glove carrier and tracking number are saved. */
+export function manualShipBlock(input: {
+  fulfillment: "SHIP" | "PICKUP";
+  whiteGlove: boolean;
+  requested: string;
+  carrier: string | null;
+  trackingNumber: string | null;
+}): string | null {
+  if (input.fulfillment !== "SHIP") return null;
+  if (input.requested === "DELIVERED") {
+    return "Delivery is confirmed by the carrier. A seller cannot mark a shipped piece delivered.";
+  }
+  if (input.requested !== "SHIPPED") return null;
+  if (input.whiteGlove) {
+    if (!input.carrier || !input.trackingNumber) {
+      return "Enter the carrier and tracking number before this white-glove order can be marked shipped.";
+    }
+    return null;
+  }
+  return "Buy the UpSycle label before this order can be marked shipped.";
+}
+
+export function manualTrackingBlock(whiteGlove: boolean): string | null {
+  if (whiteGlove) return null;
+  return "Tracking is added when UpSycle buys the label. Shipping on your own is not available.";
+}
+
+/** Every remaining line for this seller has been delivered. Pickup can be marked by the seller. Shipped lines reach this only from the carrier. */
+export function sellerDeliveryConfirmed(
+  items: Array<{ sellerProfileId: string; shippingStatus: string }>,
+  sellerProfileId: string,
+): boolean {
+  const active = items.filter(
+    (item) => item.sellerProfileId === sellerProfileId && item.shippingStatus !== "CANCELLED",
+  );
+  if (active.length === 0) return false;
+  return active.every((item) => item.shippingStatus === "DELIVERED");
 }

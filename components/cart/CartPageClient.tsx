@@ -22,7 +22,8 @@ interface ResolvedLine {
   tradeDiscountCents?: number;
   sellerNetCents?: number;
   shippingCostCents?: number;
-  shippingMode?: "live" | "flat" | "freight";
+  shippingMode?: "live" | "unavailable" | "white_glove";
+  handlingLabel?: string;
   inventoryCount?: number;
   available?: boolean;
 }
@@ -104,14 +105,9 @@ export default function CartPageClient() {
     (sum, line) => sum + (line.sellerNetCents ?? (line.priceCents ?? 0) * line.quantity),
     0,
   );
-  const conciergeFeeCents =
-    tradeOrder && conciergeProjectId ? conciergeFeeOnSubtotal(subtotalCents) : 0;
-  const liveShipping = validLines.some((line) => line.shippingMode === "live");
-  const shippingCents = validLines.reduce(
-    (sum, line) => sum + (line.shippingMode === "live" ? 0 : (line.shippingCostCents ?? 0)),
-    0,
-  );
-  const totalCents = subtotalCents + buyerServiceFeeCents + conciergeFeeCents + shippingCents;
+  const conciergeFeeCents = tradeOrder && conciergeProjectId ? conciergeFeeOnSubtotal(subtotalCents) : 0;
+  const quoteOnly = validLines.some((line) => line.shippingMode === "white_glove");
+  const totalCents = subtotalCents + buyerServiceFeeCents + conciergeFeeCents;
   const hasUnavailable = lines.some((l) => !l.priceCents || l.available === false);
 
   return (
@@ -209,16 +205,10 @@ export default function CartPageClient() {
               tradeDiscountCents={tradeDiscountCents}
               tradePriceCents={subtotalCents}
               conciergeFeeCents={conciergeFeeCents}
-              shippingCents={shippingCents}
+              shippingCents={0}
               sellerNetCents={sellerNetCents}
               totalCents={totalCents}
-              shippingNote={
-                liveShipping
-                  ? shippingCents > 0
-                    ? `Calculated at checkout + ${formatPriceCents(shippingCents)}`
-                    : "Calculated at checkout"
-                  : undefined
-              }
+              shippingNote={quoteOnly ? "Quoted before shipment" : "Calculated at checkout"}
             />
             <p className="mt-3 text-[0.72rem] text-[#ECB7A9]">No buyer service fee on trade orders.</p>
           </div>
@@ -235,11 +225,7 @@ export default function CartPageClient() {
           <div className="flex justify-between">
             <dt className="text-[#D9A188]">Shipping</dt>
             <dd className="text-[#FFEBE4]">
-              {liveShipping
-                ? shippingCents > 0
-                  ? `Calculated at checkout + ${formatPriceCents(shippingCents)}`
-                  : "Calculated at checkout"
-                : formatPriceCents(shippingCents)}
+              {quoteOnly ? "Quoted before shipment" : "Calculated at checkout"}
             </dd>
           </div>
           <div className="flex justify-between border-t border-[#C78A6E] pt-2 font-semibold">

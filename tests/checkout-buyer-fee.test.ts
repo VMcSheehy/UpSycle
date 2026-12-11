@@ -6,13 +6,14 @@ vi.mock("@/lib/prisma", () => ({
     product: { findMany: vi.fn() },
     tradeProfile: { findUnique: vi.fn() },
     shippingQuote: { findMany: vi.fn() },
+    shippingQuoteRequest: { findMany: vi.fn() },
     address: { findFirst: vi.fn() },
     pendingCheckout: { create: vi.fn() },
   },
 }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/stripe", () => ({ getStripeClient: vi.fn() }));
-vi.mock("@/lib/tracking-provider", () => ({ getTrackingProvider: () => null }));
+vi.mock("@/lib/tracking-provider", () => ({ getTrackingProvider: () => ({ name: "easypost" }) }));
 
 import { POST } from "@/app/api/checkout/route";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
@@ -24,6 +25,7 @@ const getCurrentUserMock = vi.mocked(getCurrentUser);
 const findProducts = vi.mocked(prisma.product.findMany);
 const findTrade = vi.mocked(prisma.tradeProfile.findUnique);
 const findQuotes = vi.mocked(prisma.shippingQuote.findMany);
+const findQuoteRequests = vi.mocked(prisma.shippingQuoteRequest.findMany);
 const findAddress = vi.mocked(prisma.address.findFirst);
 const createPending = vi.mocked(prisma.pendingCheckout.create);
 const getStripeClientMock = vi.mocked(getStripeClient);
@@ -54,7 +56,18 @@ describe("checkout buyer service fee", () => {
       cognitoSub: "sub",
       role: "BUYER",
     } as never);
-    findQuotes.mockResolvedValue([] as never);
+    findQuotes.mockResolvedValue([
+      {
+        productId: "vase",
+        sellerProfileId: "seller-1",
+        easypostShipmentId: "shp_vase",
+        ratesJson: [
+          { id: "rate_ground", carrier: "USPS", service: "GroundAdvantage", labelCostCents: 1_200, deliveryDays: 5 },
+        ],
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    ] as never);
+    findQuoteRequests.mockResolvedValue([] as never);
     findTrade.mockResolvedValue(null as never);
     findAddress.mockResolvedValue({ id: "addr-1" } as never);
     createPending.mockResolvedValue({ id: "pending-1" } as never);
@@ -72,6 +85,12 @@ describe("checkout buyer service fee", () => {
         inventoryCount: 1,
         offersLocalPickup: false,
         needsFreightQuote: false,
+        whiteGlove: false,
+        insuranceRequired: false,
+        signatureRequired: false,
+        handlingDays: 3,
+        allowedCarriers: ["USPS"],
+        serviceLevel: "GROUND",
         sellerProfileId: "seller-1",
         sellerProfile: {
           id: "seller-1",
@@ -91,6 +110,7 @@ describe("checkout buyer service fee", () => {
       items: [{ productId: "vase", quantity: 1, fulfillmentMethod: "SHIP" }],
       shippingAddressId: "addr-1",
       buyerServiceFeeCents: 1,
+      shipments: [{ productId: "vase", rateId: "rate_ground", insured: false }],
     });
 
     expect(response.status).toBe(200);
@@ -108,7 +128,7 @@ describe("checkout buyer service fee", () => {
     );
     expect(names).toEqual([
       { name: "Large vase", amount: 1_500_000, quantity: 1 },
-      { name: "Shipping — Ada Maker (flat rate)", amount: 1_200, quantity: 1 },
+      { name: "Shipping — Ada Maker (USPS GroundAdvantage)", amount: 1_200, quantity: 1 },
       { name: BUYER_FEE_LABEL, amount: 56_000, quantity: 1 },
     ]);
     expect(session.payment_method_types).toBeUndefined();

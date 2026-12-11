@@ -48,7 +48,12 @@ export interface QuoteParcel {
 export interface TrackingProvider {
   readonly name: string;
   register(input: { carrier: ShippingCarrier; trackingNumber: string }): Promise<RegisteredTracker | null>;
-  quoteShipment(input: { from: QuoteAddress; to: QuoteAddress; parcel: QuoteParcel }): Promise<{
+  quoteShipment(input: {
+    from: QuoteAddress;
+    to: QuoteAddress;
+    parcel: QuoteParcel;
+    signature?: boolean;
+  }): Promise<{
     shipmentId: string;
     rates: QuotedRate[];
   } | null>;
@@ -118,6 +123,7 @@ class EasyPostTrackingProvider implements TrackingProvider {
     from: QuoteAddress;
     to: QuoteAddress;
     parcel: QuoteParcel;
+    signature?: boolean;
   }): Promise<{ shipmentId: string; rates: QuotedRate[] } | null> {
     try {
       const response = await this.fetchImpl("https://api.easypost.com/v2/shipments", {
@@ -133,6 +139,7 @@ class EasyPostTrackingProvider implements TrackingProvider {
               height: input.parcel.heightIn,
               weight: input.parcel.weightOz,
             },
+            ...(input.signature ? { options: { delivery_confirmation: "SIGNATURE" } } : {}),
           },
         }),
         signal: AbortSignal.timeout(8000),

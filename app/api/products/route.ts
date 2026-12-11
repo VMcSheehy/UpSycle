@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
-import { inchesToTenths, ouncesToGrams } from "@/lib/shipping";
+import { inchesToTenths, isParcelCarrier, ouncesToGrams } from "@/lib/shipping";
 import { TRADE_LISTING_BLOCKED, tradeListingBlocked } from "@/lib/trade-disclosure";
 import { TRADE_DISCOUNT_DEFAULT_PERCENT } from "@/lib/trade-program";
 import { maxListingPhotos, type ProductInput, validateProductInput } from "@/lib/validation/product";
@@ -28,9 +28,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ errors: ["Request body must be valid JSON."] }, { status: 400 });
   }
 
+  const savedPresets = await prisma.sellerPackagePreset.findMany({
+    where: { sellerProfileId: auth.seller.sellerProfileId },
+    select: { id: true },
+  });
   const errors = validateProductInput(body, {
     ownerUserId: auth.seller.userId,
     maxPhotos: maxListingPhotos(auth.seller.tier),
+    savedPresetIds: savedPresets.map((preset) => preset.id),
   });
   if (errors.length > 0) {
     return NextResponse.json({ errors }, { status: 400 });
@@ -95,9 +100,15 @@ export async function POST(request: NextRequest) {
           priceCents: input.priceCents,
           tradeDiscountEnabled: input.tradeDiscountEnabled ?? true,
           tradeDiscountPercent: input.tradeDiscountPercent ?? TRADE_DISCOUNT_DEFAULT_PERCENT,
-          shippingCostCents: input.shippingCostCents,
+          shippingCostCents: 0,
           offersLocalPickup: input.offersLocalPickup ?? false,
-          needsFreightQuote: input.needsFreightQuote ?? false,
+          needsFreightQuote: input.whiteGlove === true,
+          whiteGlove: input.whiteGlove === true,
+          allowedCarriers: (input.carriers ?? []).filter(isParcelCarrier),
+          serviceLevel: input.serviceLevel === "expedited" ? "EXPEDITED" : "GROUND",
+          insuranceRequired: input.insuranceRequired === true,
+          signatureRequired: input.signatureRequired === true,
+          handlingDays: input.handlingDays ?? 3,
           packagePreset: input.packagePreset || null,
           parcelLengthTenths: input.parcelLengthIn ? inchesToTenths(input.parcelLengthIn) : null,
           parcelWidthTenths: input.parcelWidthIn ? inchesToTenths(input.parcelWidthIn) : null,

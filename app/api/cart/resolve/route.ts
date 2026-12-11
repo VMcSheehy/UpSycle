@@ -15,7 +15,7 @@ import { MAX_QUANTITY_PER_LINE, type CartItem } from "@/lib/cart";
 import { buyerServiceFeeCents, itemSubtotalCents } from "@/lib/buyer-fee";
 import { CONCIERGE_PROJECT_TYPES } from "@/lib/art-forms";
 import { getCurrentUser } from "@/lib/current-user";
-import { shipFromReady, tenthsToInches } from "@/lib/shipping";
+import { handlingLabel, isQuoteOnlyShipping, shipFromReady, tenthsToInches } from "@/lib/shipping";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 import { tradeCheckoutExempt } from "@/lib/trade-program";
 import { priceTradeLine } from "@/lib/trade-pricing";
@@ -93,7 +93,9 @@ export async function POST(request: NextRequest) {
     const parcelReady = [product.parcelLengthTenths, product.parcelWidthTenths, product.parcelHeightTenths, product.parcelWeightTenths].every(
       (value) => tenthsToInches(value) != null && (tenthsToInches(value) ?? 0) > 0,
     );
+    const quoteOnly = isQuoteOnlyShipping(product);
     const live =
+      !quoteOnly &&
       getTrackingProvider() !== null &&
       parcelReady &&
       shipFromReady({
@@ -101,8 +103,7 @@ export async function POST(request: NextRequest) {
         city: product.sellerProfile.shipFromCity ?? "",
         state: product.sellerProfile.shipFromState ?? "",
         postalCode: product.sellerProfile.shipFromPostalCode ?? "",
-      }) &&
-      !product.needsFreightQuote;
+      });
     const priced = priceTradeLine({
       listUnitPriceCents: product.priceCents,
       quantity: Math.min(item.quantity, MAX_QUANTITY_PER_LINE),
@@ -116,8 +117,11 @@ export async function POST(request: NextRequest) {
       photoUrl: product.photos[0]?.url ?? null,
       sellerProfileId: product.sellerProfileId,
       sellerName: sellerDisplayName(product.sellerProfile),
-      needsFreightQuote: product.needsFreightQuote,
-      shippingMode: product.needsFreightQuote ? "freight" : live ? "live" : "flat",
+      needsFreightQuote: quoteOnly,
+      whiteGlove: product.whiteGlove,
+      handlingDays: product.handlingDays,
+      handlingLabel: handlingLabel(product.handlingDays),
+      shippingMode: quoteOnly ? "white_glove" : live ? "live" : "unavailable",
       priceCents: priced.unitPriceCents,
       ...(tradeOrder
         ? {
@@ -127,7 +131,7 @@ export async function POST(request: NextRequest) {
             sellerNetCents: priced.sellerNetCents,
           }
         : {}),
-      shippingCostCents: product.shippingCostCents,
+      shippingCostCents: 0,
       inventoryCount: product.inventoryCount,
       quantity: Math.min(item.quantity, MAX_QUANTITY_PER_LINE),
       available:

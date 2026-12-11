@@ -2,7 +2,7 @@
 // client-side form (for immediate feedback) and the API routes (as the
 // authoritative check), same pattern as lib/validation/sellerSignup.ts.
 
-import { presetById } from "@/lib/shipping";
+import { isParcelCarrier, presetById, type ServiceLevel } from "@/lib/shipping";
 import { TRADE_DISCOUNT_DEFAULT_PERCENT, TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
 import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
 
@@ -22,7 +22,7 @@ export interface ProductInput {
   priceCents: number;
   tradeDiscountEnabled?: boolean;
   tradeDiscountPercent?: number;
-  shippingCostCents: number;
+  shippingCostCents?: number;
   offersLocalPickup?: boolean;
   dimensions?: string;
   weightGrams?: number;
@@ -32,6 +32,12 @@ export interface ProductInput {
   parcelHeightIn?: number | null;
   parcelWeightOz?: number | null;
   needsFreightQuote?: boolean;
+  whiteGlove?: boolean;
+  carriers?: string[];
+  serviceLevel?: ServiceLevel;
+  insuranceRequired?: boolean;
+  signatureRequired?: boolean;
+  handlingDays?: number;
   inventoryCount: number;
   categoryId: string;
   proofOfHandcraftedUrl: string;
@@ -98,9 +104,59 @@ function isNonNegativeInt(value: unknown): value is number {
  * Validates a (possibly partial/untrusted) product create payload. Returns a
  * list of human-readable error messages; empty means valid.
  */
+export function validateListingShipping(
+  input: Partial<ProductInput>,
+  options?: { savedPresetIds?: string[] },
+): string[] {
+  const errors: string[] = [];
+  const whiteGlove = input.whiteGlove === true || input.needsFreightQuote === true;
+  if (input.whiteGlove !== undefined && typeof input.whiteGlove !== "boolean") {
+    errors.push("White-glove delivery must be true or false.");
+  }
+  if (input.insuranceRequired !== undefined && typeof input.insuranceRequired !== "boolean") {
+    errors.push("Insurance must be true or false.");
+  }
+  if (input.signatureRequired !== undefined && typeof input.signatureRequired !== "boolean") {
+    errors.push("Signature required must be true or false.");
+  }
+  if (input.needsFreightQuote !== undefined && typeof input.needsFreightQuote !== "boolean") {
+    errors.push("White-glove delivery must be true or false.");
+  }
+  if (!whiteGlove) {
+    if (!Array.isArray(input.carriers) || input.carriers.length === 0 || input.carriers.some((carrier) => !isParcelCarrier(carrier))) {
+      errors.push("Choose at least one carrier: USPS, UPS, or FedEx.");
+    }
+    if (input.serviceLevel !== "ground" && input.serviceLevel !== "expedited") {
+      errors.push("Choose ground or expedited.");
+    }
+  } else if (input.serviceLevel !== undefined && input.serviceLevel !== "ground" && input.serviceLevel !== "expedited") {
+    errors.push("Choose ground or expedited.");
+  }
+  if (!Number.isInteger(input.handlingDays) || (input.handlingDays ?? 0) < 1 || (input.handlingDays ?? 0) > 21) {
+    errors.push("Handling time must be 1 to 21 business days.");
+  }
+  const knownPreset =
+    !input.packagePreset ||
+    Boolean(presetById(input.packagePreset)) ||
+    Boolean(options?.savedPresetIds?.includes(input.packagePreset));
+  if (!knownPreset) {
+    errors.push("Choose a package preset from the list.");
+  }
+  const parcelValues = [input.parcelLengthIn, input.parcelWidthIn, input.parcelHeightIn, input.parcelWeightOz];
+  if (!whiteGlove) {
+    const numbers = parcelValues.map((value) => (typeof value === "number" ? value : Number.NaN));
+    if (numbers.some((value) => !Number.isFinite(value) || value <= 0)) {
+      errors.push("Enter length, width, height, and weight, or pick a package preset.");
+    } else if (numbers.slice(0, 3).some((value) => value > 108) || (numbers[3] ?? 0) > 1120) {
+      errors.push("That package is too large for parcel shipping. Use white-glove delivery instead.");
+    }
+  }
+  return errors;
+}
+
 export function validateProductInput(
   input: Partial<ProductInput>,
-  options?: { ownerUserId?: string; maxPhotos?: number },
+  options?: { ownerUserId?: string; maxPhotos?: number; savedPresetIds?: string[] },
 ): string[] {
   const errors: string[] = [];
 
@@ -131,7 +187,7 @@ export function validateProductInput(
     );
   }
 
-  if (!isNonNegativeInt(input.shippingCostCents)) {
+  if (input.shippingCostCents !== undefined && !isNonNegativeInt(input.shippingCostCents)) {
     errors.push("Shipping cost must be a non-negative amount.");
   }
 
@@ -139,22 +195,7 @@ export function validateProductInput(
     errors.push("Offers local pickup must be true or false.");
   }
 
-  if (input.needsFreightQuote !== undefined && typeof input.needsFreightQuote !== "boolean") {
-    errors.push("Oversized must be true or false.");
-  }
-  if (input.packagePreset && !presetById(input.packagePreset)) {
-    errors.push("Choose a package preset from the list.");
-  }
-  const parcelValues = [input.parcelLengthIn, input.parcelWidthIn, input.parcelHeightIn, input.parcelWeightOz];
-  const parcelTouched = parcelValues.some((value) => value != null && value !== ("" as unknown));
-  if (parcelTouched && !input.needsFreightQuote) {
-    const numbers = parcelValues.map((value) => (typeof value === "number" ? value : Number.NaN));
-    if (numbers.some((value) => !Number.isFinite(value) || value <= 0)) {
-      errors.push("Enter length, width, height, and weight, or leave the package blank.");
-    } else if (numbers.slice(0, 3).some((value) => value > 108) || (numbers[3] ?? 0) > 1120) {
-      errors.push("That package is too large for parcel shipping. Mark it as oversized.");
-    }
-  }
+  errors.push(...validateListingShipping(input, { savedPresetIds: options?.savedPresetIds }));
 
   if (input.weightGrams !== undefined && input.weightGrams !== null && !isNonNegativeInt(input.weightGrams)) {
     errors.push("Weight must be a non-negative whole number of grams.");

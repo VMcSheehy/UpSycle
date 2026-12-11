@@ -27,6 +27,7 @@ export interface SaleItemView {
   trackingNumber: string | null;
   canBuyLabel?: boolean;
   labelUrl?: string | null;
+  whiteGlove?: boolean;
   orderedAt: string; // ISO string — Dates aren't passed across the server/client boundary
 }
 
@@ -237,7 +238,7 @@ export default function SalesTabs({
                       {item.trackingNumber ?? "Track package"}
                     </a>
                   ) : null}
-                  {item.fulfillmentMethod === "SHIP" && !item.trackingNumber && item.shippingStatus !== "CANCELLED" && item.shippingStatus !== "DELIVERED" ? (
+                  {item.whiteGlove && item.fulfillmentMethod === "SHIP" && !item.trackingNumber && item.shippingStatus !== "CANCELLED" && item.shippingStatus !== "DELIVERED" ? (
                     <form
                       className="mt-2 flex flex-wrap items-center gap-2"
                       onSubmit={(event) => {
@@ -279,7 +280,7 @@ export default function SalesTabs({
                         disabled={inFlightIds.has(item.id)}
                         className="text-[0.62rem] uppercase tracking-[0.1em] text-[var(--rg-light)] disabled:opacity-50"
                       >
-                        Add tracking
+                        Save tracking and mark shipped
                       </button>
                     </form>
                   ) : null}
@@ -339,18 +340,24 @@ export default function SalesTabs({
                           {item.labelUrl ? "Print label" : "Buy & print label"}
                         </button>
                       ) : null}
-                      <button
-                        type="button"
-                        onClick={() => updateStatus(item.id, "SHIPPED")}
-                        disabled={inFlightIds.has(item.id)}
-                        className="btn-secondary px-4 py-2 text-[0.62rem] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {inFlightIds.has(item.id)
-                          ? "Saving…"
-                          : item.fulfillmentMethod === "PICKUP"
-                            ? "Mark as Picked Up"
-                            : "Mark as Shipped"}
-                      </button>
+                      {item.fulfillmentMethod === "PICKUP" ? (
+                        <button
+                          type="button"
+                          onClick={() => updateStatus(item.id, "SHIPPED")}
+                          disabled={inFlightIds.has(item.id)}
+                          className="btn-secondary px-4 py-2 text-[0.62rem] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {inFlightIds.has(item.id) ? "Saving…" : "Mark as Picked Up"}
+                        </button>
+                      ) : item.whiteGlove ? (
+                        <p className="max-w-[12rem] text-right text-[0.65rem] text-[var(--muted2)]">
+                          Enter the outside carrier and tracking number to mark this shipped.
+                        </p>
+                      ) : (
+                        <p className="max-w-[12rem] text-right text-[0.65rem] text-[var(--muted2)]">
+                          Buy the UpSycle label. Shipping on your own is not available.
+                        </p>
+                      )}
                       <button
                         type="button"
                         onClick={() => updateStatus(item.id, "CANCELLED")}
@@ -360,7 +367,7 @@ export default function SalesTabs({
                         Cancel and refund
                       </button>
                     </>
-                  ) : item.fulfillmentMethod === "SHIP" &&
+                  ) : item.fulfillmentMethod === "PICKUP" &&
                     (item.shippingStatus === "SHIPPED" ||
                       item.shippingStatus === "IN_TRANSIT" ||
                       item.shippingStatus === "OUT_FOR_DELIVERY" ||
@@ -371,7 +378,7 @@ export default function SalesTabs({
                       disabled={inFlightIds.has(item.id)}
                       className="btn-secondary px-4 py-2 text-[0.62rem] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {inFlightIds.has(item.id) ? "Saving…" : "Mark as delivered"}
+                      {inFlightIds.has(item.id) ? "Saving…" : "Confirm pickup complete"}
                     </button>
                   ) : item.shippingStatus === "CANCELLED" &&
                     item.refundedAmountCents <

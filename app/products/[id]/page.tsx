@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import AddToCartButton from "@/components/AddToCartButton";
-import FreightQuoteForm from "@/components/product/FreightQuoteForm";
+import ShippingEstimate from "@/components/product/ShippingEstimate";
+import WhiteGloveQuoteForm from "@/components/product/WhiteGloveQuoteForm";
 import ProductGallery from "@/components/ProductGallery";
 import ProductQA from "@/components/ProductQA";
 import SoldFallback, { type SoldWork } from "@/components/product/SoldFallback";
@@ -19,6 +20,7 @@ import {
   stockLabel,
 } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic, publicSellerWhere } from "@/lib/public-catalog";
+import { handlingLabel, isQuoteOnlyShipping } from "@/lib/shipping";
 import { listingAvailability } from "@/lib/sold-listing";
 import { priceTradeLine } from "@/lib/trade-pricing";
 import { viewerSeesTradePrices } from "@/lib/trade-viewer";
@@ -214,6 +216,17 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     tradeDiscountPercent: product.tradeDiscountPercent,
   });
 
+  const quoteOnly = isQuoteOnlyShipping(product);
+  const acceptedQuote = quoteOnly && currentUser
+    ? await prisma.shippingQuoteRequest.findFirst({
+        where: {
+          productId: product.id,
+          status: "QUOTED",
+          OR: [{ buyerId: currentUser.id }, { buyerEmail: currentUser.email }],
+        },
+        orderBy: { quotedAt: "desc" },
+      })
+    : null;
   const route = routeListingThread({
     sellerUserId: product.sellerProfile.user.id,
     galleryUserId: product.galleryArtist?.galleryProfile.userId ?? null,
@@ -316,12 +329,10 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             <dl className="mb-8 grid grid-cols-2 gap-y-3 border-t border-[var(--border)] pt-6 text-[0.85rem]">
               <dt className="text-[var(--muted)]">Shipping</dt>
               <dd className="text-[var(--cream)]">
-                {product.needsFreightQuote
-                  ? "Quoted on request"
-                  : product.parcelLengthTenths
-                    ? "Calculated at checkout"
-                    : formatPriceCents(product.shippingCostCents)}
+                {quoteOnly ? "White-glove quote" : "Carrier rate at checkout"}
               </dd>
+              <dt className="text-[var(--muted)]">Handling</dt>
+              <dd className="text-[var(--cream)]">{handlingLabel(product.handlingDays)}</dd>
               {location && (
                 <>
                   <dt className="text-[var(--muted)]">Location</dt>
@@ -350,10 +361,29 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               )}
             </dl>
 
-            {product.needsFreightQuote ? (
-              <FreightQuoteForm productId={product.id} />
+            {quoteOnly ? (
+              <>
+                <WhiteGloveQuoteForm
+                  productId={product.id}
+                  handlingLabel={handlingLabel(product.handlingDays)}
+                  quotedAmountCents={acceptedQuote?.quotedAmountCents ?? null}
+                />
+                {acceptedQuote ? (
+                  <div className="mt-4">
+                    <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} sold={false} />
+                  </div>
+                ) : null}
+              </>
             ) : (
-              <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} sold={false} />
+              <>
+                <ShippingEstimate
+                  productId={product.id}
+                  handlingLabel={handlingLabel(product.handlingDays)}
+                  carriers={product.allowedCarriers}
+                  serviceLevel={product.serviceLevel === "EXPEDITED" ? "expedited" : "ground"}
+                />
+                <AddToCartButton productId={product.id} inventoryCount={product.inventoryCount} sold={false} />
+              </>
             )}
           </div>
         </div>

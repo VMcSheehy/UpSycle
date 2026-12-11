@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 
 import { connectTransferDecision, connectTransfersBySeller } from "@/lib/platform-settlement";
+import { sellerDeliveryConfirmed } from "@/lib/shipping";
 import { prisma } from "@/lib/prisma";
 import { getStripeClient } from "@/lib/stripe";
 import { stripeKeyMode } from "@/lib/stripe-mode";
@@ -21,7 +22,15 @@ export async function sendConnectTransfersForOrder(orderId: string): Promise<voi
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
-      items: { select: { sellerProfileId: true, unitPriceCents: true, quantity: true, commissionCents: true } },
+      items: {
+        select: {
+          sellerProfileId: true,
+          unitPriceCents: true,
+          quantity: true,
+          commissionCents: true,
+          shippingStatus: true,
+        },
+      },
     },
   });
   if (!order?.stripePaymentId) return;
@@ -45,6 +54,8 @@ export async function sendConnectTransfersForOrder(orderId: string): Promise<voi
       where: { orderId_sellerProfileId: { orderId, sellerProfileId: transfer.sellerProfileId } },
     });
     if (existing?.status === "SENT" || existing?.status === "SKIPPED") continue;
+
+    if (!sellerDeliveryConfirmed(order.items, transfer.sellerProfileId)) continue;
 
     const seller = byId.get(transfer.sellerProfileId);
     const decision = connectTransferDecision({

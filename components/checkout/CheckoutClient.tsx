@@ -39,16 +39,21 @@ interface ResolvedLine {
   pickupState?: string | null;
   sellerProfileId?: string;
   needsFreightQuote?: boolean;
-  shippingMode?: "live" | "flat" | "freight";
+  handlingDays?: number;
+  shippingMode?: "live" | "unavailable" | "white_glove";
 }
 
-interface SellerRateGroup {
+interface ItemRateGroup {
+  productId: string;
   sellerProfileId: string;
   sellerName: string;
-  mode: "calculated" | "flat" | "freight";
-  flatCents?: number;
+  title?: string;
+  mode: "calculated" | "quoted" | "quote_required" | "unavailable";
+  handlingDays?: number;
+  insuranceRequired?: boolean;
   insuranceDefault?: boolean;
   insuranceFeeCents?: number;
+  quotedCents?: number;
   rates?: Array<{
     id: string;
     carrier: string;
@@ -88,14 +93,12 @@ export default function CheckoutClient({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fulfillmentByProduct, setFulfillmentByProduct] = useState<Record<string, FulfillmentMethod>>({});
-  const [rateGroups, setRateGroups] = useState<SellerRateGroup[]>([]);
+  const [rateGroups, setRateGroups] = useState<ItemRateGroup[]>([]);
   const [rateChoice, setRateChoice] = useState<Record<string, string>>({});
   const [insuredBySeller, setInsuredBySeller] = useState<Record<string, boolean>>({});
   const [ratesLoading, setRatesLoading] = useState(false);
 
   const fulfillmentFor = (productId: string): FulfillmentMethod => fulfillmentByProduct[productId] ?? "SHIP";
-  const effectiveShippingCents = (line: ResolvedLine): number =>
-    line.offersLocalPickup && fulfillmentFor(line.productId) === "PICKUP" ? 0 : (line.shippingCostCents ?? 0);
 
   useEffect(() => {
     // Nothing to resolve for an empty (or not-yet-hydrated) cart — the
@@ -148,24 +151,24 @@ export default function CheckoutClient({
       }),
     })
       .then((res) => res.json())
-      .then((data: { sellers?: SellerRateGroup[] }) => {
+      .then((data: { lines?: ItemRateGroup[] }) => {
         if (cancelled) return;
-        const sellers = data.sellers ?? [];
-        setRateGroups(sellers);
+        const groups = data.lines ?? [];
+        setRateGroups(groups);
         setRateChoice((current) => {
           const next = { ...current };
-          for (const seller of sellers) {
-            if (seller.mode === "calculated" && seller.rates?.[0] && !next[seller.sellerProfileId]) {
-              next[seller.sellerProfileId] = seller.rates[0].id;
+          for (const group of groups) {
+            if (group.mode === "calculated" && group.rates?.[0] && !next[group.productId]) {
+              next[group.productId] = group.rates[0].id;
             }
           }
           return next;
         });
         setInsuredBySeller((current) => {
           const next = { ...current };
-          for (const seller of sellers) {
-            if (next[seller.sellerProfileId] === undefined && seller.insuranceDefault) {
-              next[seller.sellerProfileId] = true;
+          for (const group of groups) {
+            if (group.insuranceRequired || (next[group.productId] === undefined && group.insuranceDefault)) {
+              next[group.productId] = true;
             }
           }
           return next;
@@ -196,21 +199,16 @@ export default function CheckoutClient({
     0,
   );
   const conciergeFeeCents = tradeOrder && conciergeProjectId ? conciergeFeeOnSubtotal(subtotalCents) : 0;
-  const calculatedShipping = rateGroups.some((group) => group.mode === "calculated");
-  const shippingCents = calculatedShipping
-    ? rateGroups.reduce((sum, group) => {
-        if (group.mode === "flat") return sum + (group.flatCents ?? 0);
-        if (group.mode !== "calculated") return sum;
-        const chosen = group.rates?.find((rate) => rate.id === rateChoice[group.sellerProfileId]) ?? group.rates?.[0];
-        return sum + (chosen?.buyerChargeCents ?? 0);
-      }, 0)
-    : validLines.reduce((sum, line) => sum + effectiveShippingCents(line), 0);
-  const insuranceCents = calculatedShipping
-    ? rateGroups.reduce((sum, group) => {
-        if (group.mode !== "calculated" || !insuredBySeller[group.sellerProfileId]) return sum;
-        return sum + (group.insuranceFeeCents ?? 0);
-      }, 0)
-    : 0;
+  const shippingCents = rateGroups.reduce((sum, group) => {
+    if (group.mode === "quoted") return sum + (group.quotedCents ?? 0);
+    if (group.mode !== "calculated") return sum;
+    const chosen = group.rates?.find((rate) => rate.id === rateChoice[group.productId]) ?? group.rates?.[0];
+    return sum + (chosen?.buyerChargeCents ?? 0);
+  }, 0);
+  const insuranceCents = rateGroups.reduce((sum, group) => {
+    if (group.mode !== "calculated" || !insuredBySeller[group.productId]) return sum;
+    return sum + (group.insuranceFeeCents ?? 0);
+  }, 0);
   const charges = checkoutChargeLines({
     itemCents: subtotalCents,
     shippingCents,
@@ -231,8 +229,9 @@ export default function CheckoutClient({
       (!addingAddress && !!addressId) ||
       (addingAddress && Boolean(addrLine1 && addrCity && addrState && addrPostal) && (!guest || guestEmail.includes("@")))) &&
     !ratesLoading &&
-    !rateGroups.some((group) => group.mode === "freight") &&
-    rateGroups.every((group) => group.mode !== "calculated" || Boolean(rateChoice[group.sellerProfileId] || group.rates?.[0]));
+    (!hasShippingLine || rateGroups.length > 0) &&
+    !rateGroups.some((group) => group.mode === "quote_required" || group.mode === "unavailable") &&
+    rateGroups.every((group) => group.mode !== "calculated" || Boolean(rateChoice[group.productId] || group.rates?.[0]));
 
   async function handlePay() {
     if (hasShippingLine && !addressId) return;
@@ -261,9 +260,9 @@ export default function CheckoutClient({
           shipments: rateGroups
             .filter((group) => group.mode === "calculated")
             .map((group) => ({
-              sellerProfileId: group.sellerProfileId,
-              rateId: rateChoice[group.sellerProfileId] ?? group.rates?.[0]?.id,
-              insured: Boolean(insuredBySeller[group.sellerProfileId]),
+              productId: group.productId,
+              rateId: rateChoice[group.productId] ?? group.rates?.[0]?.id,
+              insured: Boolean(group.insuranceRequired || insuredBySeller[group.productId]),
             })),
         }),
       });
@@ -368,63 +367,75 @@ export default function CheckoutClient({
         )}
 
         {ratesLoading ? <p className="mb-8 text-[0.85rem] text-[var(--muted2)]">Finding shipping rates…</p> : null}
-        {rateGroups.some((group) => group.mode === "calculated" || group.mode === "freight") ? (
+        {rateGroups.length > 0 ? (
           <div className="mb-10" id="shipping-rates">
-            <h2 className="mb-4 font-serif text-[1.2rem] text-[var(--cream)]">Shipping speed</h2>
-            {rateGroups.map((group) => (
-              <div key={group.sellerProfileId} className="mb-6 border border-[var(--border)] p-4">
-                <div className="mb-3 text-[0.75rem] uppercase tracking-[0.12em] text-[var(--muted)]">
-                  From {group.sellerName}
+            <h2 className="mb-4 font-serif text-[1.2rem] text-[var(--cream)]">Shipping for each piece</h2>
+            {rateGroups.map((group) => {
+              const chosen = group.rates?.find((rate) => rate.id === rateChoice[group.productId]) ?? group.rates?.[0];
+              return (
+                <div key={group.productId} className="mb-6 border border-[#ECB7A9] bg-[#FFEBE4] p-4 text-[#000000]">
+                  <div className="mb-1 font-serif text-[1.05rem]">{group.title ?? "Piece"}</div>
+                  <div className="mb-3 text-[0.72rem] uppercase tracking-[0.12em] text-[#C78A6E]">
+                    From {group.sellerName}
+                    {group.handlingDays ? ` · ships in ${group.handlingDays} business day${group.handlingDays === 1 ? "" : "s"}` : ""}
+                  </div>
+                  {group.mode === "quote_required" ? (
+                    <p className="text-[0.85rem]">This piece needs a white-glove quote before it can be purchased.</p>
+                  ) : null}
+                  {group.mode === "unavailable" ? (
+                    <p className="text-[0.85rem]">No carrier rate is available for this package right now.</p>
+                  ) : null}
+                  {group.mode === "quoted" ? (
+                    <p className="text-[0.95rem] font-medium" id={`quoted-rate-${group.productId}`}>
+                      White-glove delivery {formatPriceCents(group.quotedCents ?? 0)}
+                    </p>
+                  ) : null}
+                  {group.mode === "calculated"
+                    ? group.rates?.map((rate) => (
+                        <label key={rate.id} className="mb-2 flex cursor-pointer items-start gap-3 text-[0.85rem]">
+                          <input
+                            type="radio"
+                            name={`rate-${group.productId}`}
+                            className="mt-1"
+                            checked={(rateChoice[group.productId] ?? group.rates?.[0]?.id) === rate.id}
+                            onChange={() => setRateChoice((current) => ({ ...current, [group.productId]: rate.id }))}
+                          />
+                          <span>
+                            <span>
+                              {rate.carrier} {rate.service}
+                            </span>
+                            <span className="ml-2 text-[0.65rem] uppercase tracking-[0.12em] text-[#C78A6E]">
+                              {rate.speed === "express" ? "Expedited" : "Ground"}
+                            </span>
+                            <span className="mt-1 block">
+                              {formatPriceCents(rate.buyerChargeCents)}
+                              {rate.deliveryDays ? ` · about ${rate.deliveryDays} transit day${rate.deliveryDays === 1 ? "" : "s"}` : ""}
+                            </span>
+                          </span>
+                        </label>
+                      ))
+                    : null}
+                  {group.mode === "calculated" && chosen ? (
+                    <p className="mt-2 text-[0.8rem]" id={`exact-rate-${group.productId}`}>
+                      Exact rate for this piece: {formatPriceCents(chosen.buyerChargeCents)}
+                    </p>
+                  ) : null}
+                  {group.mode === "calculated" && (group.insuranceFeeCents ?? 0) > 0 ? (
+                    <label className="mt-3 flex items-center gap-3 text-[0.85rem]">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(insuredBySeller[group.productId])}
+                        disabled={group.insuranceRequired}
+                        onChange={(event) =>
+                          setInsuredBySeller((current) => ({ ...current, [group.productId]: event.target.checked }))
+                        }
+                      />
+                      {group.insuranceRequired ? "Insurance required" : "Add shipping insurance"} ({formatPriceCents(group.insuranceFeeCents ?? 0)})
+                    </label>
+                  ) : null}
                 </div>
-                {group.mode === "freight" ? (
-                  <p className="text-[0.85rem] text-[var(--muted2)]">
-                    An item from this seller needs a freight quote and cannot be checked out here.
-                  </p>
-                ) : null}
-                {group.mode === "flat" ? (
-                  <p className="text-[0.85rem] text-[var(--cream)]">
-                    Seller flat rate {formatPriceCents(group.flatCents ?? 0)}
-                  </p>
-                ) : null}
-                {group.mode === "calculated"
-                  ? group.rates?.map((rate) => (
-                      <label key={rate.id} className="mb-2 flex cursor-pointer items-start gap-3 text-[0.85rem]">
-                        <input
-                          type="radio"
-                          name={`rate-${group.sellerProfileId}`}
-                          className="mt-1"
-                          checked={(rateChoice[group.sellerProfileId] ?? group.rates?.[0]?.id) === rate.id}
-                          onChange={() => setRateChoice((current) => ({ ...current, [group.sellerProfileId]: rate.id }))}
-                        />
-                        <span>
-                          <span className="text-[var(--cream)]">
-                            {rate.carrier} {rate.service}
-                          </span>
-                          <span className="ml-2 text-[0.65rem] uppercase tracking-[0.12em] text-[var(--muted)]">
-                            {rate.speed === "express" ? "Express" : "Ground"}
-                          </span>
-                          <span className="mt-1 block text-[var(--muted2)]">
-                            {formatPriceCents(rate.buyerChargeCents)}
-                            {rate.deliveryDays ? ` · about ${rate.deliveryDays} day${rate.deliveryDays === 1 ? "" : "s"}` : ""}
-                          </span>
-                        </span>
-                      </label>
-                    ))
-                  : null}
-                {group.mode === "calculated" && (group.insuranceFeeCents ?? 0) > 0 ? (
-                  <label className="mt-3 flex items-center gap-3 text-[0.85rem] text-[var(--cream)]">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(insuredBySeller[group.sellerProfileId])}
-                      onChange={(event) =>
-                        setInsuredBySeller((current) => ({ ...current, [group.sellerProfileId]: event.target.checked }))
-                      }
-                    />
-                    Add shipping insurance ({formatPriceCents(group.insuranceFeeCents ?? 0)})
-                  </label>
-                ) : null}
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : null}
 

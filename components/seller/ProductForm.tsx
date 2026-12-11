@@ -6,7 +6,7 @@ import { useState } from "react";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
 
 import { centsToDollarsInput, dollarsToCents } from "@/lib/format";
-import { PACKAGE_PRESETS } from "@/lib/shipping";
+import { PACKAGE_PRESETS, type ParcelCarrier, type ServiceLevel } from "@/lib/shipping";
 import {
   TRADE_DISCOUNT_DEFAULT_PERCENT,
   TRADE_DISCOUNT_MAX_PERCENT,
@@ -26,6 +26,29 @@ export interface CategoryOption {
   parentName: string;
 }
 
+export interface SavedPackagePreset {
+  id: string;
+  name: string;
+  lengthIn: number;
+  widthIn: number;
+  heightIn: number;
+  weightOz: number;
+}
+
+export interface ShippingDefaults {
+  handlingDays: number;
+  carriers: ParcelCarrier[];
+  serviceLevel: ServiceLevel;
+  insuranceRequired: boolean;
+  signatureRequired: boolean;
+  packagePreset: string | null;
+  parcelLengthIn: number | null;
+  parcelWidthIn: number | null;
+  parcelHeightIn: number | null;
+  parcelWeightOz: number | null;
+  savedPresets: SavedPackagePreset[];
+}
+
 export interface ExistingProduct {
   id: string;
   title: string;
@@ -43,6 +66,12 @@ export interface ExistingProduct {
   parcelHeightTenths?: number | null;
   parcelWeightTenths?: number | null;
   needsFreightQuote?: boolean;
+  whiteGlove?: boolean;
+  allowedCarriers?: string[];
+  serviceLevel?: "GROUND" | "EXPEDITED";
+  insuranceRequired?: boolean;
+  signatureRequired?: boolean;
+  handlingDays?: number;
   inventoryCount: number;
   categoryId: string;
   proofOfHandcraftedUrl: string;
@@ -87,6 +116,7 @@ interface ProductFormProps {
   categories: CategoryOption[];
   /** Present => edit mode (PATCH an existing product); absent => create (POST). */
   product?: ExistingProduct;
+  shippingDefaults?: ShippingDefaults;
 }
 
 /**
@@ -97,7 +127,12 @@ interface ProductFormProps {
  * client-side validation mirrored from lib/validation/product.ts (the API
  * route re-validates authoritatively).
  */
-export default function ProductForm({ categories, product, maxPhotos = MAX_PRODUCT_PHOTOS }: ProductFormProps) {
+export default function ProductForm({
+  categories,
+  product,
+  maxPhotos = MAX_PRODUCT_PHOTOS,
+  shippingDefaults,
+}: ProductFormProps) {
   const router = useRouter();
   const photoCap = maxPhotos;
   const isEdit = Boolean(product);
@@ -111,24 +146,56 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
   const [tradeDiscountPercent, setTradeDiscountPercent] = useState(
     String(product?.tradeDiscountPercent ?? TRADE_DISCOUNT_DEFAULT_PERCENT),
   );
-  const [shippingDollars, setShippingDollars] = useState(
-    product ? centsToDollarsInput(product.shippingCostCents) : "",
-  );
   const [offersLocalPickup, setOffersLocalPickup] = useState(product?.offersLocalPickup ?? false);
-  const [packagePreset, setPackagePreset] = useState(product?.packagePreset ?? "");
+  const initialPreset = product?.packagePreset ?? shippingDefaults?.packagePreset ?? "";
+  const [packagePreset, setPackagePreset] = useState(initialPreset);
   const [lengthIn, setLengthIn] = useState(
-    product?.parcelLengthTenths != null ? String(product.parcelLengthTenths / 10) : "",
+    product?.parcelLengthTenths != null
+      ? String(product.parcelLengthTenths / 10)
+      : shippingDefaults?.parcelLengthIn != null
+        ? String(shippingDefaults.parcelLengthIn)
+        : "",
   );
   const [widthIn, setWidthIn] = useState(
-    product?.parcelWidthTenths != null ? String(product.parcelWidthTenths / 10) : "",
+    product?.parcelWidthTenths != null
+      ? String(product.parcelWidthTenths / 10)
+      : shippingDefaults?.parcelWidthIn != null
+        ? String(shippingDefaults.parcelWidthIn)
+        : "",
   );
   const [heightIn, setHeightIn] = useState(
-    product?.parcelHeightTenths != null ? String(product.parcelHeightTenths / 10) : "",
+    product?.parcelHeightTenths != null
+      ? String(product.parcelHeightTenths / 10)
+      : shippingDefaults?.parcelHeightIn != null
+        ? String(shippingDefaults.parcelHeightIn)
+        : "",
   );
   const [weightOz, setWeightOz] = useState(
-    product?.parcelWeightTenths != null ? String(product.parcelWeightTenths / 10) : "",
+    product?.parcelWeightTenths != null
+      ? String(product.parcelWeightTenths / 10)
+      : shippingDefaults?.parcelWeightOz != null
+        ? String(shippingDefaults.parcelWeightOz)
+        : "",
   );
-  const [needsFreightQuote, setNeedsFreightQuote] = useState(product?.needsFreightQuote ?? false);
+  const [whiteGlove, setWhiteGlove] = useState(product?.whiteGlove ?? product?.needsFreightQuote ?? false);
+  const [carriers, setCarriers] = useState<ParcelCarrier[]>(
+    (product?.allowedCarriers?.length ? product.allowedCarriers : (shippingDefaults?.carriers ?? ["USPS", "UPS", "FEDEX"])).filter(
+      (carrier): carrier is ParcelCarrier => carrier === "USPS" || carrier === "UPS" || carrier === "FEDEX",
+    ),
+  );
+  const [serviceLevel, setServiceLevel] = useState<ServiceLevel>(
+    product?.serviceLevel === "EXPEDITED" ? "expedited" : (shippingDefaults?.serviceLevel ?? "ground"),
+  );
+  const [insuranceRequired, setInsuranceRequired] = useState(
+    product?.insuranceRequired ?? shippingDefaults?.insuranceRequired ?? false,
+  );
+  const [signatureRequired, setSignatureRequired] = useState(
+    product?.signatureRequired ?? shippingDefaults?.signatureRequired ?? false,
+  );
+  const [handlingDays, setHandlingDays] = useState(
+    String(product?.handlingDays ?? shippingDefaults?.handlingDays ?? 3),
+  );
+  const savedPresets = shippingDefaults?.savedPresets ?? [];
   const [dimensions, setDimensions] = useState(product?.dimensions ?? "");
   const [weightGrams, setWeightGrams] = useState(
     product?.weightGrams != null ? String(product.weightGrams) : "",
@@ -236,9 +303,15 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
       priceCents: dollarsToCents(priceDollars || "0"),
       tradeDiscountEnabled,
       tradeDiscountPercent: Number.parseInt(tradeDiscountPercent || "0", 10),
-      shippingCostCents: dollarsToCents(shippingDollars || "0"),
+      shippingCostCents: 0,
       offersLocalPickup,
-      needsFreightQuote,
+      whiteGlove,
+      needsFreightQuote: whiteGlove,
+      carriers,
+      serviceLevel,
+      insuranceRequired,
+      signatureRequired,
+      handlingDays: Number.parseInt(handlingDays || "0", 10),
       packagePreset: packagePreset || null,
       parcelLengthIn: lengthIn.trim() ? Number(lengthIn) : null,
       parcelWidthIn: widthIn.trim() ? Number(widthIn) : null,
@@ -252,7 +325,10 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
       photoUrls: photos.map((p) => p.uploadedUrl ?? ""),
     };
 
-    const errors = validateProductInput(payload, { maxPhotos: photoCap });
+    const errors = validateProductInput(payload, {
+      maxPhotos: photoCap,
+      savedPresetIds: savedPresets.map((preset) => preset.id),
+    });
     if (errors.length > 0) {
       setFormErrors(errors);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -361,39 +437,21 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
       {/* PRICING & LOGISTICS */}
       <div className={sectionClass}>
         <h2 className={sectionHeadingClass}>Pricing &amp; Logistics</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelClass} htmlFor="priceDollars">
-              Price (USD) *
-            </label>
-            <input
-              id="priceDollars"
-              type="number"
-              min={0.01}
-              step={0.01}
-              required
-              className={inputClass}
-              value={priceDollars}
-              onChange={(e) => setPriceDollars(e.target.value)}
-              placeholder="45.00"
-            />
-          </div>
-          <div>
-            <label className={labelClass} htmlFor="shippingDollars">
-              Flat shipping rate (USD) *
-            </label>
-            <input
-              id="shippingDollars"
-              type="number"
-              min={0}
-              step={0.01}
-              required
-              className={inputClass}
-              value={shippingDollars}
-              onChange={(e) => setShippingDollars(e.target.value)}
-              placeholder="8.00"
-            />
-          </div>
+        <div className="max-w-xs">
+          <label className={labelClass} htmlFor="priceDollars">
+            Price (USD) *
+          </label>
+          <input
+            id="priceDollars"
+            type="number"
+            min={0.01}
+            step={0.01}
+            required
+            className={inputClass}
+            value={priceDollars}
+            onChange={(e) => setPriceDollars(e.target.value)}
+            placeholder="45.00"
+          />
         </div>
         <div className="mt-6 border border-[#C78A6E] bg-[#000000] p-4">
           <label className="flex items-center gap-3 text-[0.85rem] text-[#FFEBE4]">
@@ -424,69 +482,147 @@ export default function ProductForm({ categories, product, maxPhotos = MAX_PRODU
             enabled={tradeDiscountEnabled}
           />
         </div>
-        <p className="mt-2 text-[0.72rem] font-light text-[var(--muted2)]">
-          Buyers pay this flat rate only when live carrier rates are unavailable.
-        </p>
-        <div className="mt-6" id="package-fields">
-          <label className={labelClass} htmlFor="packagePreset">
-            Package
-          </label>
-          <select
-            id="packagePreset"
-            className={inputClass}
-            value={packagePreset}
-            onChange={(event) => {
-              const id = event.target.value;
-              setPackagePreset(id);
-              const preset = PACKAGE_PRESETS.find((item) => item.id === id);
-              if (!preset) return;
-              setLengthIn(String(preset.parcel.lengthIn));
-              setWidthIn(String(preset.parcel.widthIn));
-              setHeightIn(String(preset.parcel.heightIn));
-              setWeightOz(String(preset.parcel.weightOz));
-            }}
-          >
-            <option value="">Custom package</option>
-            {PACKAGE_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label} — {preset.hint}
-              </option>
-            ))}
-          </select>
-          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {[
-              ["parcelLength", "Length (in)", lengthIn, setLengthIn],
-              ["parcelWidth", "Width (in)", widthIn, setWidthIn],
-              ["parcelHeight", "Height (in)", heightIn, setHeightIn],
-              ["parcelWeight", "Weight (oz)", weightOz, setWeightOz],
-            ].map(([id, label, value, setter]) => (
-              <div key={String(id)}>
-                <label className={labelClass} htmlFor={String(id)}>
-                  {label as string}
-                </label>
-                <input
-                  id={String(id)}
-                  type="number"
-                  min={0}
-                  step={0.1}
-                  className={inputClass}
-                  value={value as string}
-                  onChange={(event) => (setter as (next: string) => void)(event.target.value)}
-                />
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 text-[0.72rem] font-light text-[var(--muted2)]">
-            Pick a preset or type the box size. You can change the numbers after choosing a preset.
+        <div id="listing-shipping" className="mt-6 border border-[#ECB7A9] bg-[#FFEBE4] p-5 text-[#000000]">
+          <h3 className="font-serif text-lg">Shipping</h3>
+          <p className="mt-2 text-[0.78rem] leading-relaxed">
+            The buyer always pays shipping. Checkout shows a real carrier rate for this package.
+            If you want shipping to feel included, raise the price of the work. There is no seller-paid
+            or free-shipping option.
           </p>
-          <label className="mt-4 flex items-center gap-3 text-[0.85rem] text-[var(--cream)]">
+          <div className="mt-4" id="package-fields">
+            <label className="mb-2 block text-[0.65rem] font-medium tracking-[0.13em] uppercase" htmlFor="packagePreset">
+              Package
+            </label>
+            <select
+              id="packagePreset"
+              className="w-full border border-[#C78A6E] bg-[#FFFFFF] px-4 py-3 text-sm text-[#000000] outline-none"
+              value={packagePreset}
+              onChange={(event) => {
+                const id = event.target.value;
+                setPackagePreset(id);
+                const preset = PACKAGE_PRESETS.find((item) => item.id === id);
+                const saved = savedPresets.find((item) => item.id === id);
+                const next = preset?.parcel ?? (saved ? { lengthIn: saved.lengthIn, widthIn: saved.widthIn, heightIn: saved.heightIn, weightOz: saved.weightOz } : null);
+                if (!next) return;
+                setLengthIn(String(next.lengthIn));
+                setWidthIn(String(next.widthIn));
+                setHeightIn(String(next.heightIn));
+                setWeightOz(String(next.weightOz));
+              }}
+            >
+              <option value="">Custom package</option>
+              {savedPresets.length > 0 ? (
+                <optgroup label="Saved packages">
+                  {savedPresets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              <optgroup label="Standard packages">
+                {PACKAGE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label} — {preset.hint}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {[
+                ["parcelLength", "Length (in)", lengthIn, setLengthIn],
+                ["parcelWidth", "Width (in)", widthIn, setWidthIn],
+                ["parcelHeight", "Height (in)", heightIn, setHeightIn],
+                ["parcelWeight", "Weight (oz)", weightOz, setWeightOz],
+              ].map(([id, label, value, setter]) => (
+                <div key={String(id)}>
+                  <label className="mb-2 block text-[0.65rem] font-medium tracking-[0.13em] uppercase" htmlFor={String(id)}>
+                    {label as string}
+                  </label>
+                  <input
+                    id={String(id)}
+                    type="number"
+                    min={0}
+                    step={0.1}
+                    disabled={whiteGlove}
+                    className="w-full border border-[#C78A6E] bg-[#FFFFFF] px-3 py-2 text-sm text-[#000000] outline-none disabled:opacity-50"
+                    value={value as string}
+                    onChange={(event) => (setter as (next: string) => void)(event.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+          <fieldset className="mt-4" disabled={whiteGlove}>
+            <legend className="mb-2 text-[0.65rem] font-medium tracking-[0.13em] uppercase">Carriers</legend>
+            <div className="flex flex-wrap gap-4 text-sm">
+              {(["USPS", "UPS", "FEDEX"] as const).map((carrier) => (
+                <label key={carrier} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={carriers.includes(carrier)}
+                    onChange={(event) =>
+                      setCarriers((current) =>
+                        event.target.checked ? [...current, carrier] : current.filter((item) => item !== carrier),
+                      )
+                    }
+                  />
+                  {carrier === "FEDEX" ? "FedEx" : carrier}
+                </label>
+              ))}
+            </div>
+            <label className="mt-4 mb-2 block text-[0.65rem] font-medium tracking-[0.13em] uppercase" htmlFor="serviceLevel">
+              Service level
+            </label>
+            <select
+              id="serviceLevel"
+              className="w-full border border-[#C78A6E] bg-[#FFFFFF] px-4 py-3 text-sm text-[#000000] outline-none"
+              value={serviceLevel}
+              onChange={(event) => setServiceLevel(event.target.value === "expedited" ? "expedited" : "ground")}
+            >
+              <option value="ground">Ground</option>
+              <option value="expedited">Expedited</option>
+            </select>
+          </fieldset>
+          <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={insuranceRequired} onChange={(event) => setInsuranceRequired(event.target.checked)} disabled={whiteGlove} />
+              Insurance required
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={signatureRequired} onChange={(event) => setSignatureRequired(event.target.checked)} disabled={whiteGlove} />
+              Signature required
+            </label>
+          </div>
+          <p className="mt-2 text-[0.75rem]">
+            When insurance is required, the declared value is the price of the work.
+          </p>
+          <label className="mt-4 mb-2 block text-[0.65rem] font-medium tracking-[0.13em] uppercase" htmlFor="handlingDays">
+            Handling time (business days)
+          </label>
+          <input
+            id="handlingDays"
+            type="number"
+            min={1}
+            max={21}
+            className="w-32 border border-[#C78A6E] bg-[#FFFFFF] px-3 py-2 text-sm text-[#000000] outline-none"
+            value={handlingDays}
+            onChange={(event) => setHandlingDays(event.target.value)}
+          />
+          <label className="mt-4 flex items-start gap-3 text-sm">
             <input
-              id="needsFreightQuote"
+              id="whiteGlove"
               type="checkbox"
-              checked={needsFreightQuote}
-              onChange={(event) => setNeedsFreightQuote(event.target.checked)}
+              className="mt-1"
+              checked={whiteGlove}
+              onChange={(event) => setWhiteGlove(event.target.checked)}
             />
-            Oversized / needs freight quote
+            <span>
+              White-glove delivery
+              <span className="mt-1 block text-[0.75rem]">
+                For a large or fragile work. Live rates are skipped. The buyer requests a quote, you or an admin enter the amount, and the buyer pays it before the work ships.
+              </span>
+            </span>
           </label>
         </div>
         <div className="mt-4">
