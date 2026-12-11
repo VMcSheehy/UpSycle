@@ -53,8 +53,8 @@ export default function AcceptableUsePage() {
       <LegalSection id="who-we-are" num="02" title="Who We Are">
         <p>
           We are UpSycle Market LLC (&ldquo;Company,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or
-          &ldquo;our&rdquo;), a company registered in California, United States at 3020 Alta Vista
-          Dr, Fallbrook, CA 92028. We operate the website{" "}
+          &ldquo;our&rdquo;), a company registered in California, United States at 3020 Alta Vista Dr.,
+          Fallbrook, CA 92028. We operate the website{" "}
           <a href="http://www.upsyclemarket.com" target="_blank" rel="noreferrer">
             www.upsyclemarket.com
           </a>{" "}
@@ -299,7 +299,7 @@ export default function AcceptableUsePage() {
         <p>
           Email: <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>
           <br />
-          Phone: (760) 695-2784
+          Phone: (442) 419-0834
         </p>
       </LegalSection>
     </LegalPageLayout>

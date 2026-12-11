@@ -5,7 +5,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { formatPriceCents } from "@/lib/format";
-import { SUPPORT_EMAIL } from "@/lib/support-email";
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/support-email";
 import { CONCIERGE_FEE_LABEL } from "@/lib/trade-program";
 
 export const INVOICE_BRAND_COLORS = [
@@ -19,7 +19,7 @@ export const INVOICE_BRAND_COLORS = [
 
 export const UPSYCLE_BUSINESS = {
   name: "UpSycle Market LLC",
-  line1: "3020 Alta Vista Dr",
+  line1: "3020 Alta Vista Dr.",
   city: "Fallbrook",
   state: "CA",
   postalCode: "92028",
@@ -149,6 +149,7 @@ export async function renderInvoicePdf(invoice: Invoice, logoPng: Uint8Array): P
     9,
     font,
   );
+  y = drawText(page, SUPPORT_PHONE, 36, y, 9, font);
   y = drawText(page, UPSYCLE_BUSINESS.email, 36, y, 9, font);
   y -= 8;
 

@@ -115,7 +115,7 @@ export default function FaqPage() {
                     {SUPPORT_EMAIL}
                   </a>{" "}
                   for a return authorization number, then mail the package to UpSycle Market LLC,
-                  Attn: Returns, 3020 Alta Vista Dr, Fallbrook, CA 92028, and include that number.
+                  Attn: Returns, 3020 Alta Vista Dr., Fallbrook, CA 92028, and include that number.
                   The policy says return shipping is paid or reimbursed by us. After the return is
                   received, allow at least seven days to process it. A refund can then take one to
                   two billing cycles to appear. For a defective or damaged item, contact us to

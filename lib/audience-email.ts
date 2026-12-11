@@ -30,6 +30,13 @@ import {
 } from "@/lib/trade-program";
 import { BUYER_FEE_BANDS, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
 import { LISTING_REMOVAL_NOTICE, ORIGINAL_WORK_POLICY } from "@/lib/original-work";
+import {
+  OPERATOR_CITY_LINE,
+  OPERATOR_NAME,
+  OPERATOR_STREET,
+  SUPPORT_EMAIL,
+  SUPPORT_PHONE,
+} from "@/lib/support-email";
 
 export const AUDIENCE_FROM_EMAIL = "hello@upsyclemarket.com";
 
@@ -139,6 +146,8 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const CONTACT_LINE = `${OPERATOR_NAME}, ${OPERATOR_STREET}, ${OPERATOR_CITY_LINE} · ${SUPPORT_PHONE} · ${SUPPORT_EMAIL}`;
+
 function renderLetter(input: {
   id: AudienceEmailId;
   subject: string;
@@ -153,6 +162,7 @@ function renderLetter(input: {
     input.button ? `${input.button.label}: ${input.button.href}` : "",
     SIGNATURE,
     input.footer,
+    CONTACT_LINE,
   ]
     .filter((part) => part !== "")
     .join("\n\n");
@@ -186,7 +196,7 @@ function renderLetter(input: {
           With appreciation,<br>Victoria McSheehy<br>Founder, UpSycle Market
         </td></tr>
         <tr><td style="padding:18px 32px 28px;background:${white};font-family:Georgia,'Times New Roman',serif;font-size:12px;line-height:1.6;color:${black};">
-          ${escapeHtml(input.footer)}
+          ${escapeHtml(input.footer)}<br>${escapeHtml(CONTACT_LINE)}
         </td></tr>
       </table>
     </td></tr>

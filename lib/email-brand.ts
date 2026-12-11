@@ -1,6 +1,8 @@
 // Brand shell for campaign letters. The only colors used in the HTML are
 // the six below, plus the wordmark. Postal address is the one on the privacy notice.
 
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/support-email";
+
 export const EMAIL_COLORS = {
   clay: "#C78A6E",
   sand: "#D9A188",
@@ -14,7 +16,7 @@ export const ALLOWED_EMAIL_COLORS = Object.values(EMAIL_COLORS);
 
 export const MARKET_POSTAL_ADDRESS = {
   name: "UpSycle Market LLC",
-  lines: ["3020 Alta Vista Dr", "Fallbrook, CA 92028", "United States"],
+  lines: ["3020 Alta Vista Dr.", "Fallbrook, CA 92028", "United States"],
 };
 
 export const EMAIL_TAGLINE = "Created By US, Treasured By You";
@@ -31,7 +33,12 @@ export function escapeHtml(value: string): string {
 }
 
 export function postalAddressText(): string {
-  return [`Sent from ${CAMPAIGN_FROM_EMAIL}`, MARKET_POSTAL_ADDRESS.name, ...MARKET_POSTAL_ADDRESS.lines].join("\n");
+  return [
+    `Sent from ${CAMPAIGN_FROM_EMAIL}`,
+    MARKET_POSTAL_ADDRESS.name,
+    ...MARKET_POSTAL_ADDRESS.lines,
+    `${SUPPORT_PHONE} · ${SUPPORT_EMAIL}`,
+  ].join("\n");
 }
 
 export function brandedEmailHtml(input: {
@@ -91,6 +98,7 @@ export function brandedEmailHtml(input: {
             <td style="padding:28px 28px 8px;font-family:Georgia,'Times New Roman',serif;font-size:12px;line-height:1.7;color:${sand};">
               Sent from ${escapeHtml(CAMPAIGN_FROM_EMAIL)}<br>
               ${address}<br>
+              ${escapeHtml(SUPPORT_PHONE)} · <a href="mailto:${SUPPORT_EMAIL}" style="color:${clay};">${escapeHtml(SUPPORT_EMAIL)}</a><br>
               <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${clay};">Unsubscribe</a>
               &nbsp;·&nbsp;
               <a href="${escapeHtml(input.preferencesUrl)}" style="color:${clay};">Email preferences</a>

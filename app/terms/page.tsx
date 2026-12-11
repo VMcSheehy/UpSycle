@@ -58,7 +58,7 @@ export default function TermsPage() {
         <p>
           We are <strong>UpSycle Market LLC</strong> (&ldquo;Company,&rdquo; &ldquo;we,&rdquo;
           &ldquo;us,&rdquo; &ldquo;our&rdquo;), a company registered in California, United States
-          at 3020 Alta Vista Dr, Fallbrook, CA 92028.
+          at 3020 Alta Vista Dr., Fallbrook, CA 92028.
         </p>
         <p>
           We operate the website{" "}
@@ -71,9 +71,9 @@ export default function TermsPage() {
           provide a marketplace for independent sellers to market their work.
         </p>
         <p>
-          You can contact us by phone at (760) 695-2784, email at{" "}
+          You can contact us by phone at (442) 419-0834, email at{" "}
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>, or by mail
-          to 3020 Alta Vista Dr, Fallbrook, CA 92028, United States.
+          to 3020 Alta Vista Dr., Fallbrook, CA 92028, United States.
         </p>
         <p>
           These Legal Terms constitute a legally binding agreement made between you, whether
@@ -990,7 +990,7 @@ export default function TermsPage() {
           If you have any questions or need assistance regarding our SMS communications, please
           reply with the keyword HELP. You can also email us at{" "}
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a> or call at
-          (760) 695-2784.
+          (442) 419-0834.
         </p>
       </LegalSection>
 
@@ -1061,13 +1061,13 @@ export default function TermsPage() {
         <p>
           UpSycle Market LLC
           <br />
-          3020 Alta Vista Dr
+          3020 Alta Vista Dr.
           <br />
           Fallbrook, CA 92028
           <br />
           United States
           <br />
-          Phone: (760) 695-2784
+          Phone: (442) 419-0834
           <br />
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>
         </p>

@@ -2,6 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import NewsletterSignup from "@/components/NewsletterSignup";
 import { getCategoryTree } from "@/lib/categories";
+import {
+  OPERATOR_CITY_LINE,
+  OPERATOR_NAME,
+  OPERATOR_STREET,
+  SUPPORT_EMAIL,
+  SUPPORT_PHONE,
+} from "@/lib/support-email";
 
 const footerCols = [
   {
@@ -67,6 +74,21 @@ export default async function Footer() {
           />
           <p className="mt-3 text-[0.72rem] tracking-[0.06em] text-[var(--rg-core)]">
             A curated fine-art marketplace
+          </p>
+          <p className="mt-4 text-[0.72rem] leading-relaxed text-[var(--muted)]">
+            {OPERATOR_NAME}
+            <br />
+            {OPERATOR_STREET}
+            <br />
+            {OPERATOR_CITY_LINE}
+            <br />
+            <a href="tel:+14424190834" className="text-[var(--muted)] no-underline hover:text-[var(--rg-light)]">
+              {SUPPORT_PHONE}
+            </a>
+            <br />
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-[var(--muted)] no-underline hover:text-[var(--rg-light)]">
+              {SUPPORT_EMAIL}
+            </a>
           </p>
         </div>
         <div className="flex flex-wrap gap-12">

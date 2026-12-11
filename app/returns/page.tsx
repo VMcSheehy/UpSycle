@@ -59,7 +59,7 @@ export default function ReturnPolicyPage() {
           RMA #{" "}
           <span className="legal-placeholder">[include the RMA number you were issued]</span>
           <br />
-          3020 Alta Vista Dr
+          3020 Alta Vista Dr.
           <br />
           Fallbrook, CA 92028
           <br />
@@ -91,8 +91,7 @@ export default function ReturnPolicyPage() {
       <LegalSection id="contact" num="06" title="Questions">
         <p>
           If you have any questions concerning our return policy, please contact us at{" "}
-          <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a> or (760)
-          695-2784.
+          <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a> or (442) 419-0834.
         </p>
       </LegalSection>
     </LegalPageLayout>

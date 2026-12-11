@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ContactForm, { SUPPORT_EMAIL } from "@/components/contact/ContactForm";
+import { OPERATOR_CITY_LINE, OPERATOR_NAME, OPERATOR_STREET, SUPPORT_PHONE } from "@/lib/support-email";
 
 export const metadata: Metadata = {
   title: "Contact — UpSycle Market",
@@ -27,6 +28,22 @@ export default function ContactPage() {
           >
             {SUPPORT_EMAIL}
           </a>
+          <p className="mt-8 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-[var(--rg-core)]">
+            Phone
+          </p>
+          <a
+            href="tel:+14424190834"
+            className="mt-2 inline-block font-serif text-[1.6rem] text-[var(--rg-light)] no-underline transition-colors hover:text-[var(--cream)]"
+          >
+            {SUPPORT_PHONE}
+          </a>
+          <p className="mt-8 text-[0.92rem] font-light leading-relaxed text-[var(--muted2)]">
+            {OPERATOR_NAME}
+            <br />
+            {OPERATOR_STREET}
+            <br />
+            {OPERATOR_CITY_LINE}
+          </p>
         </div>
         <ContactForm />
       </div>
