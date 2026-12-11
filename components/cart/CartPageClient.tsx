@@ -15,7 +15,8 @@ interface ResolvedLine {
   sellerName?: string;
   priceCents?: number;
   shippingCostCents?: number;
-  shippingMode?: "live" | "flat" | "freight";
+  shippingMode?: "live" | "unavailable" | "white_glove";
+  handlingLabel?: string;
   inventoryCount?: number;
   available?: boolean;
 }
@@ -80,12 +81,8 @@ export default function CartPageClient() {
 
   const validLines = lines.filter((l) => l.priceCents != null);
   const subtotalCents = validLines.reduce((sum, l) => sum + (l.priceCents ?? 0) * l.quantity, 0);
-  const liveShipping = validLines.some((line) => line.shippingMode === "live");
-  const shippingCents = validLines.reduce(
-    (sum, line) => sum + (line.shippingMode === "live" ? 0 : (line.shippingCostCents ?? 0)),
-    0,
-  );
-  const totalCents = subtotalCents + buyerServiceFeeCents + shippingCents;
+  const quoteOnly = validLines.some((line) => line.shippingMode === "white_glove");
+  const totalCents = subtotalCents + buyerServiceFeeCents;
   const hasUnavailable = lines.some((l) => !l.priceCents || l.available === false);
 
   return (
@@ -175,11 +172,7 @@ export default function CartPageClient() {
           <div className="flex justify-between">
             <dt className="text-[var(--muted)]">Shipping</dt>
             <dd className="text-[var(--cream)]">
-              {liveShipping
-                ? shippingCents > 0
-                  ? `Calculated at checkout + ${formatPriceCents(shippingCents)}`
-                  : "Calculated at checkout"
-                : formatPriceCents(shippingCents)}
+              {quoteOnly ? "Quoted before shipment" : "Calculated at checkout"}
             </dd>
           </div>
           <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">

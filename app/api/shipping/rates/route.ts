@@ -1,6 +1,6 @@
 // Live shipping rates for the signed-in buyer's cart. One EasyPost shipment
-// per seller. Without an API key, every seller falls back to the flat rate
-// stored on the listing.
+// per item, filtered to the carriers and service level on that listing.
+// White-glove listings skip live rates and use an accepted delivery quote.
 export const dynamic = "force-dynamic";
 
 import { Prisma } from "@prisma/client";
@@ -12,15 +12,17 @@ import { getCurrentUser } from "@/lib/current-user";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import {
   combineParcels,
-  insuranceDefaultOn,
+  declaredValueCents,
+  filterRates,
   insuranceFeeCents,
-  insuranceThresholdCents,
+  isQuoteOnlyShipping,
   parseShippingMarkup,
   priceRate,
   shipFromReady,
   shippingSpeed,
   tenthsToInches,
   type ParcelInput,
+  type ServiceLevel,
 } from "@/lib/shipping";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 
@@ -43,9 +45,17 @@ export async function POST(request: NextRequest) {
   }
 
   const items = (body.items ?? []).flatMap((item) =>
-    item.productId ? [{ productId: item.productId, quantity: Math.max(1, Math.floor(item.quantity ?? 1)), fulfillment: item.fulfillmentMethod === "PICKUP" ? "PICKUP" as const : "SHIP" as const }] : [],
+    item.productId
+      ? [
+          {
+            productId: item.productId,
+            quantity: Math.max(1, Math.floor(item.quantity ?? 1)),
+            fulfillment: item.fulfillmentMethod === "PICKUP" ? ("PICKUP" as const) : ("SHIP" as const),
+          },
+        ]
+      : [],
   );
-  if (items.length === 0) return NextResponse.json({ calculated: false, sellers: [] });
+  if (items.length === 0) return NextResponse.json({ calculated: false, lines: [] });
 
   const address = body.shippingAddressId
     ? await prisma.address.findFirst({ where: { id: body.shippingAddressId, userId: user.id } })
@@ -64,43 +74,61 @@ export async function POST(request: NextRequest) {
   const byId = new Map(products.map((product) => [product.id, product]));
   const provider = getTrackingProvider();
   const markup = parseShippingMarkup(process.env.SHIPPING_MARKUP);
-  const threshold = insuranceThresholdCents();
-  const groups = new Map<string, typeof items>();
+  const acceptedQuotes = await prisma.shippingQuoteRequest.findMany({
+    where: {
+      productId: { in: items.map((item) => item.productId) },
+      status: "QUOTED",
+      OR: [{ buyerId: user.id }, { buyerEmail: user.email }],
+    },
+    orderBy: { quotedAt: "desc" },
+  });
+
+  const lines = [];
   for (const item of items) {
     const product = byId.get(item.productId);
     if (!product || item.fulfillment !== "SHIP" || !sellerListingsArePublic(product.sellerProfile)) continue;
-    const group = groups.get(product.sellerProfileId) ?? [];
-    group.push(item);
-    groups.set(product.sellerProfileId, group);
-  }
+    const sellerName = sellerDisplayName(product.sellerProfile);
+    const serviceLevel: ServiceLevel = product.serviceLevel === "EXPEDITED" ? "expedited" : "ground";
+    const merchandiseCents = declaredValueCents(product.priceCents, item.quantity);
+    const base = {
+      productId: product.id,
+      sellerProfileId: product.sellerProfileId,
+      sellerName,
+      title: product.title,
+      handlingDays: product.handlingDays,
+      serviceLevel,
+      carriers: product.allowedCarriers,
+      insuranceRequired: product.insuranceRequired,
+      signatureRequired: product.signatureRequired,
+    };
 
-  const sellers = [];
-  for (const [sellerProfileId, group] of groups) {
-    const first = byId.get(group[0]!.productId)!;
-    const sellerName = sellerDisplayName(first.sellerProfile);
-    const merchandiseCents = group.reduce((sum, item) => sum + (byId.get(item.productId)?.priceCents ?? 0) * item.quantity, 0);
-    const flatCents = group.reduce((sum, item) => sum + (byId.get(item.productId)?.shippingCostCents ?? 0), 0);
-    if (group.some((item) => byId.get(item.productId)?.needsFreightQuote)) {
-      sellers.push({ sellerProfileId, sellerName, mode: "freight" as const, merchandiseCents, flatCents });
+    if (isQuoteOnlyShipping(product)) {
+      const accepted = acceptedQuotes.find((quote) => quote.productId === product.id);
+      if (accepted?.quotedAmountCents) {
+        lines.push({
+          ...base,
+          mode: "quoted" as const,
+          quotedCents: accepted.quotedAmountCents,
+          insuranceDefault: false,
+          insuranceFeeCents: 0,
+          rates: [],
+        });
+      } else {
+        lines.push({ ...base, mode: "quote_required" as const, insuranceDefault: false, insuranceFeeCents: 0, rates: [] });
+      }
       continue;
     }
 
-    const parcels: ParcelInput[] = [];
-    let parcelReady = true;
-    for (const item of group) {
-      const product = byId.get(item.productId)!;
-      const lengthIn = tenthsToInches(product.parcelLengthTenths);
-      const widthIn = tenthsToInches(product.parcelWidthTenths);
-      const heightIn = tenthsToInches(product.parcelHeightTenths);
-      const weightOz = tenthsToInches(product.parcelWeightTenths);
-      if (lengthIn == null || widthIn == null || heightIn == null || weightOz == null) {
-        parcelReady = false;
-        break;
-      }
-      parcels.push({ lengthIn, widthIn, heightIn, weightOz, quantity: item.quantity });
-    }
-    const parcel = parcelReady ? combineParcels(parcels) : null;
-    const from = first.sellerProfile;
+    const lengthIn = tenthsToInches(product.parcelLengthTenths);
+    const widthIn = tenthsToInches(product.parcelWidthTenths);
+    const heightIn = tenthsToInches(product.parcelHeightTenths);
+    const weightOz = tenthsToInches(product.parcelWeightTenths);
+    const parcelInput: ParcelInput[] =
+      lengthIn && widthIn && heightIn && weightOz
+        ? [{ lengthIn, widthIn, heightIn, weightOz, quantity: item.quantity }]
+        : [];
+    const parcel = combineParcels(parcelInput);
+    const from = product.sellerProfile;
     const canQuote = Boolean(
       provider &&
         address &&
@@ -114,16 +142,7 @@ export async function POST(request: NextRequest) {
     );
 
     if (!canQuote || !provider || !address || !parcel) {
-      sellers.push({
-        sellerProfileId,
-        sellerName,
-        mode: "flat" as const,
-        merchandiseCents,
-        flatCents,
-        insuranceDefault: false,
-        insuranceFeeCents: 0,
-        rates: [],
-      });
+      lines.push({ ...base, mode: "unavailable" as const, insuranceDefault: false, insuranceFeeCents: 0, rates: [] });
       continue;
     }
 
@@ -148,42 +167,32 @@ export async function POST(request: NextRequest) {
         email: user.email,
       },
       parcel,
+      signature: product.signatureRequired,
     });
-    if (!quoted) {
-      sellers.push({
-        sellerProfileId,
-        sellerName,
-        mode: "flat" as const,
-        merchandiseCents,
-        flatCents,
-        insuranceDefault: false,
-        insuranceFeeCents: 0,
-        rates: [],
-      });
+    const matched = quoted ? filterRates(quoted.rates, { carriers: product.allowedCarriers, serviceLevel }) : [];
+    if (!quoted || matched.length === 0) {
+      lines.push({ ...base, mode: "unavailable" as const, insuranceDefault: false, insuranceFeeCents: 0, rates: [] });
       continue;
     }
 
     await prisma.shippingQuote.create({
       data: {
         buyerId: user.id,
-        sellerProfileId,
+        sellerProfileId: product.sellerProfileId,
+        productId: product.id,
         easypostShipmentId: quoted.shipmentId,
         merchandiseCents,
         expiresAt: new Date(Date.now() + QUOTE_TTL_MS),
-        ratesJson: quoted.rates as unknown as Prisma.InputJsonValue,
+        ratesJson: matched as unknown as Prisma.InputJsonValue,
       },
     });
 
-    const insuranceOn = insuranceDefaultOn(merchandiseCents, threshold);
-    sellers.push({
-      sellerProfileId,
-      sellerName,
+    lines.push({
+      ...base,
       mode: "calculated" as const,
-      merchandiseCents,
-      flatCents,
-      insuranceDefault: insuranceOn,
+      insuranceDefault: product.insuranceRequired,
       insuranceFeeCents: insuranceFeeCents(merchandiseCents),
-      rates: quoted.rates
+      rates: matched
         .map((rate) => {
           const priced = priceRate({
             labelCostCents: rate.labelCostCents,
@@ -206,7 +215,7 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({
-    calculated: sellers.some((seller) => seller.mode === "calculated"),
-    sellers,
+    calculated: lines.some((line) => line.mode === "calculated" || line.mode === "quoted"),
+    lines,
   });
 }

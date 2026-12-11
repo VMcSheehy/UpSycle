@@ -74,6 +74,7 @@ describe("platform shipping settlement", () => {
 
     const stripe = stripeShippingLines([
       {
+        productId: "p1",
         sellerProfileId: "seller-1",
         sellerName: "Ada",
         mode: "calculated",
@@ -88,6 +89,8 @@ describe("platform shipping settlement", () => {
         buyerChargeCents: 5_700,
         marginCents: 500,
         insured: true,
+        handlingDays: 3,
+        signatureRequired: false,
       },
     ]);
     expect(stripe).toEqual([

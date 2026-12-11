@@ -68,9 +68,7 @@ export async function POST(_request: Request, { params }: RouteContext) {
 
   const carrier = parseCarrier(orderItem.shipment.carrier ?? "");
   const trackingUrl = purchased.publicUrl || (carrier ? carrierTrackingUrl(carrier, purchased.trackingNumber) : purchased.labelUrl);
-  const lines = orderItem.order.items.filter(
-    (item) => item.sellerProfileId === orderItem.sellerProfileId && item.fulfillmentMethod === "SHIP",
-  );
+  const lines = orderItem.order.items.filter((item) => item.id === orderItem.id);
 
   await prisma.$transaction(async (tx) => {
     await tx.shipment.update({

@@ -21,9 +21,9 @@ export default function ShippingPolicyPage() {
       lastUpdated="August 25, 2026"
       disclaimer={
         <>
-          Listings on UpSycle Market are created and fulfilled by independent sellers, so shipping
-          methods, timelines, and rates vary by seller. Sellers set their own shipping rates, and
-          the rate is shown on each listing and again at checkout.
+          Listings on UpSycle Market are created and fulfilled by independent sellers. The buyer
+          pays shipping. A listing shows handling time and an estimated carrier rate. Checkout shows
+          the exact rate for each piece.
         </>
       }
       toc={toc}
@@ -47,8 +47,20 @@ export default function ShippingPolicyPage() {
         </p>
         <h3>Shipping Fees</h3>
         <p>
-          Sellers set their own shipping rates. The rate for a listing is shown on that listing and
-          again at checkout.
+          The buyer pays the carrier rate. The seller sets the package, the allowed carriers (USPS,
+          UPS, or FedEx), ground or expedited service, insurance, signature, and handling time in
+          business days. Insurance, when required, uses the price of the work as the declared value.
+          The listing shows an estimate and the handling time. Checkout shows the exact rate for
+          each piece. There is no seller-paid or free-shipping option. If a seller wants shipping to
+          feel included, they raise the price of the work.
+        </p>
+        <p>
+          Parcel labels are bought by UpSycle so the shipment has tracking. A seller cannot mark a
+          parcel shipped without that label. White-glove delivery, for a large or fragile work, skips
+          live rates. The buyer requests a quote, the seller or UpSycle enters the amount, and the
+          buyer pays it before the work ships. That shipment needs a carrier and a tracking number
+          before it can be marked shipped. Payouts are released only after the carrier confirms
+          delivery.
         </p>
         <p>
           All times and dates given for delivery of the products are given in good faith but are

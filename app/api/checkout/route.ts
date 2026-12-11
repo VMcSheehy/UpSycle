@@ -47,7 +47,13 @@ import { getStripeClient } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site-url";
 import { sellerDisplayName } from "@/lib/format";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
-import { applyCheckoutShipping, parseShippingMarkup, stripeShippingLines } from "@/lib/shipping";
+import {
+  applyCheckoutShipping,
+  isQuoteOnlyShipping,
+  parseShippingMarkup,
+  stripeShippingLines,
+  type ServiceLevel,
+} from "@/lib/shipping";
 import { buyerServiceFeeCents, BUYER_FEE_LABEL, itemSubtotalCents } from "@/lib/buyer-fee";
 import { tradeCheckoutExempt } from "@/lib/trade-program";
 import { orderTotalCents, type StoredCartLine } from "@/lib/stored-cart";
@@ -59,7 +65,7 @@ import { attributionForWrite } from "@/lib/attribution-request";
 interface CheckoutBody {
   items?: CheckoutCartItem[];
   shippingAddressId?: string;
-  shipments?: Array<{ sellerProfileId?: string; rateId?: string; insured?: boolean }>;
+  shipments?: Array<{ productId?: string; sellerProfileId?: string; rateId?: string; insured?: boolean }>;
   // Present only so a tampered client can be ignored. The fee is computed below.
   buyerServiceFeeCents?: number;
   guest?: { email?: string; firstName?: string; lastName?: string };
@@ -209,41 +215,56 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const sellerIds = [...new Set(validatedLines.map((line) => line.sellerProfileId))];
   const quoteRows = await prisma.shippingQuote.findMany({
-    where: { buyerId: user.id, sellerProfileId: { in: sellerIds }, expiresAt: { gt: new Date() } },
+    where: { buyerId: user.id, productId: { in: productIds }, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
   });
-  const quotes = sellerIds.flatMap((sellerProfileId) => {
-    const row = quoteRows.find((quote) => quote.sellerProfileId === sellerProfileId);
-    if (!row || !Array.isArray(row.ratesJson)) return [];
+  const seenQuotes = new Set<string>();
+  const quotes = quoteRows.flatMap((row) => {
+    if (!row.productId || seenQuotes.has(row.productId) || !Array.isArray(row.ratesJson)) return [];
+    seenQuotes.add(row.productId);
     const rates = row.ratesJson.flatMap((rate) => {
       if (!rate || typeof rate !== "object") return [];
       const entry = rate as { id?: string; carrier?: string; service?: string; labelCostCents?: number; deliveryDays?: number | null };
       if (!entry.id || !entry.carrier || !entry.service || !Number.isInteger(entry.labelCostCents)) return [];
       return [{ id: entry.id, carrier: entry.carrier, service: entry.service, labelCostCents: entry.labelCostCents as number, deliveryDays: entry.deliveryDays ?? null }];
     });
-    return [{ sellerProfileId, easypostShipmentId: row.easypostShipmentId, rates }];
+    return [{ productId: row.productId, sellerProfileId: row.sellerProfileId, easypostShipmentId: row.easypostShipmentId, rates }];
+  });
+  const quoteRequests = await prisma.shippingQuoteRequest.findMany({
+    where: {
+      productId: { in: productIds },
+      status: "QUOTED",
+      OR: [{ buyerId: user.id }, { buyerEmail: user.email }],
+    },
+    orderBy: { quotedAt: "desc" },
   });
 
   const priced = applyCheckoutShipping({
     liveRatesEnabled: getTrackingProvider() !== null,
     markup: parseShippingMarkup(process.env.SHIPPING_MARKUP),
     selections: (body.shipments ?? []).flatMap((selection) =>
-      selection.sellerProfileId ? [{ sellerProfileId: selection.sellerProfileId, rateId: selection.rateId, insured: selection.insured }] : [],
+      selection.productId ? [{ productId: selection.productId, rateId: selection.rateId, insured: selection.insured }] : [],
     ),
     quotes,
     lines: validatedLines.map((line) => {
       const product = byId.get(line.productId)!;
+      const accepted = quoteRequests.find((quote) => quote.productId === line.productId);
+      const serviceLevel: ServiceLevel = product.serviceLevel === "EXPEDITED" ? "expedited" : "ground";
       return {
         productId: line.productId,
         sellerProfileId: line.sellerProfileId,
         sellerName: sellerDisplayName(product.sellerProfile),
         quantity: line.quantity,
         unitPriceCents: line.unitPriceCents,
-        flatShippingCents: line.fulfillmentMethod === "PICKUP" ? 0 : product.shippingCostCents,
         fulfillment: line.fulfillmentMethod,
-        needsFreightQuote: product.needsFreightQuote,
+        whiteGlove: isQuoteOnlyShipping(product),
+        quotedShippingCents: line.fulfillmentMethod === "PICKUP" ? null : (accepted?.quotedAmountCents ?? null),
+        insuranceRequired: product.insuranceRequired,
+        signatureRequired: product.signatureRequired,
+        handlingDays: product.handlingDays,
+        allowedCarriers: product.allowedCarriers,
+        serviceLevel,
       };
     }),
   });

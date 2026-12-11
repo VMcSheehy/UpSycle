@@ -72,6 +72,8 @@ model User {
   questionsAsked    ProductQuestion[] @relation("QuestionAsker")
   questionsAnswered ProductQuestion[] @relation("QuestionAnswerer")
   pendingCheckouts  PendingCheckout[]
+  shippingQuotesRequested ShippingQuoteRequest[] @relation("QuoteBuyer")
+  shippingQuotesEntered   ShippingQuoteRequest[] @relation("QuoteAuthor")
   newsletterSubscription NewsletterSubscriber?
 
   signupPath       SignupPath?
@@ -400,6 +402,8 @@ model SellerProfile {
   placementBookings PlacementBooking[]
   shipments     Shipment[]
   freightRequests ShippingQuoteRequest[]
+  shippingProfile SellerShippingProfile?
+  packagePresets  SellerPackagePreset[]
   connectTransfers ConnectTransfer[]
   galleryShop      GalleryProfile?
   // First-touch and last-touch social attribution captured with the application.
@@ -411,6 +415,40 @@ model SellerProfile {
   marketplaceApplication MarketplaceApplication?
 
   @@map("seller_profiles")
+}
+
+// Optional defaults that pre-fill a new listing. The buyer still pays the
+// carrier rate; this profile never stores a flat or free shipping price.
+model SellerShippingProfile {
+  id                String               @id @default(uuid())
+  sellerProfileId   String               @unique
+  handlingDays      Int                  @default(3)
+  carriers          ShippingCarrier[]    @default([USPS, UPS, FEDEX])
+  serviceLevel      ShippingServiceLevel @default(GROUND)
+  insuranceRequired Boolean              @default(false)
+  signatureRequired Boolean              @default(false)
+  defaultPresetId   String?
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+
+  @@map("seller_shipping_profiles")
+}
+
+// A seller's saved box. Listings can pick one of these or a built-in preset.
+model SellerPackagePreset {
+  id              String @id @default(uuid())
+  sellerProfileId String
+  name            String
+  lengthTenths    Int
+  widthTenths     Int
+  heightTenths    Int
+  weightTenths    Int
+  createdAt       DateTime @default(now())
+
+  sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([sellerProfileId])
+  @@map("seller_package_presets")
 }
 
 // The 5 required sample product photos submitted at seller signup for vetting.
@@ -532,6 +570,14 @@ model Product {
   parcelWidthTenths  Int?
   parcelHeightTenths Int?
   parcelWeightTenths Int?
+  // Buyer always pays a live carrier rate. These choices filter that rate.
+  // shippingCostCents remains for older rows and is not a price the seller sets.
+  allowedCarriers   ShippingCarrier[]    @default([USPS, UPS, FEDEX])
+  serviceLevel      ShippingServiceLevel @default(GROUND)
+  insuranceRequired Boolean              @default(false)
+  signatureRequired Boolean              @default(false)
+  handlingDays      Int                  @default(3)
+  whiteGlove        Boolean              @default(false)
   needsFreightQuote  Boolean @default(false)
   inventoryCount    Int     @default(0)
   // Set when a paid checkout takes the last unit. The piece stays public for
@@ -560,6 +606,7 @@ model Product {
   orderItems      OrderItem[]
   questions       ProductQuestion[]
   freightRequests ShippingQuoteRequest[]
+  shippingQuotes  ShippingQuote[]
   socialFeedPosts SocialFeedPost[]
   socialLinks     SocialLink[]
   messageThreads  MessageThread[]
@@ -642,6 +689,18 @@ enum FulfillmentMethod {
   PICKUP
 }
 
+enum ShippingServiceLevel {
+  GROUND
+  EXPEDITED
+}
+
+enum ShippingQuoteStatus {
+  REQUESTED
+  QUOTED
+  PAID
+  DECLINED
+}
+
 model Order {
   id                String  @id @default(uuid())
   buyerId           String
@@ -674,6 +733,7 @@ model Order {
   items           OrderItem[]
   shipments       Shipment[]
   connectTransfers ConnectTransfer[]
+  shippingQuoteRequests ShippingQuoteRequest[]
   // First-touch and last-touch social attribution copied from checkout.
   attribution      Json?
   messageThreads   MessageThread[]
@@ -803,30 +863,46 @@ model ShippingQuote {
   id                 String   @id @default(uuid())
   buyerId            String
   sellerProfileId    String
+  productId          String?
   easypostShipmentId String
   ratesJson          Json
   merchandiseCents   Int
   createdAt          DateTime @default(now())
   expiresAt          DateTime
 
+  product Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+
   @@index([buyerId, sellerProfileId])
+  @@index([buyerId, productId])
   @@map("shipping_quotes")
 }
 
 model ShippingQuoteRequest {
-  id              String   @id @default(uuid())
-  productId       String
-  sellerProfileId String
-  buyerName       String
-  buyerEmail      String
-  postalCode      String
-  message         String?
-  createdAt       DateTime @default(now())
+  id                String              @id @default(uuid())
+  productId         String
+  sellerProfileId   String
+  buyerName         String
+  buyerEmail        String
+  postalCode        String
+  message           String?
+  status            ShippingQuoteStatus @default(REQUESTED)
+  quotedAmountCents Int?
+  quotedAt          DateTime?
+  quotedByUserId    String?
+  buyerId           String?
+  orderId           String?
+  sellerNote        String?
+  paidAt            DateTime?
+  createdAt         DateTime            @default(now())
 
   product       Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
   sellerProfile SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
+  buyer         User?         @relation("QuoteBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  quotedBy      User?         @relation("QuoteAuthor", fields: [quotedByUserId], references: [id], onDelete: SetNull)
+  order         Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   @@index([sellerProfileId])
+  @@index([buyerId, productId])
   @@map("shipping_quote_requests")
 }
 

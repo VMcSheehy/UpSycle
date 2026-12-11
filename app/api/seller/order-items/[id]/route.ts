@@ -15,6 +15,8 @@ import { prisma } from "@/lib/prisma";
 import { getApprovedSeller } from "@/lib/require-seller";
 import { getStripeClient } from "@/lib/stripe";
 import { refundStripePayment } from "@/lib/stripe-refund";
+import { isQuoteOnlyShipping, manualShipBlock, manualTrackingBlock } from "@/lib/shipping";
+import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
 import { planTrackingAddition } from "@/lib/tracking";
 import { getTrackingProvider } from "@/lib/tracking-provider";
 
@@ -40,8 +42,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   const orderItem = await prisma.orderItem.findUnique({
     where: { id },
     include: {
-      product: { select: { title: true } },
-      shipment: { select: { labelUrl: true } },
+      product: { select: { title: true, whiteGlove: true, needsFreightQuote: true } },
+      shipment: { select: { labelUrl: true, mode: true } },
       order: {
         select: {
           id: true,
@@ -59,12 +61,23 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: "Order item not found." }, { status: 404 });
   }
 
+  const whiteGlove = isQuoteOnlyShipping(orderItem.product) || orderItem.shipment?.mode === "white_glove";
   if (body.trackingNumber || body.carrier) {
+    const trackingBlock = manualTrackingBlock(whiteGlove);
+    if (trackingBlock) return NextResponse.json({ error: trackingBlock }, { status: 409 });
     return addTracking(orderItem, body);
   }
   if (!body.shippingStatus) {
     return NextResponse.json({ error: "Choose shipped, delivered, or cancelled." }, { status: 400 });
   }
+  const shipBlock = manualShipBlock({
+    fulfillment: orderItem.fulfillmentMethod,
+    whiteGlove,
+    requested: body.shippingStatus,
+    carrier: orderItem.carrier,
+    trackingNumber: orderItem.trackingNumber,
+  });
+  if (shipBlock) return NextResponse.json({ error: shipBlock }, { status: 409 });
 
   // Shipping and insurance go back to the buyer only when the label was not
   // bought. A purchased label means UpSycle already paid the carrier.
@@ -201,6 +214,10 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     orderItem.product.title,
     plan.refundCents + plan.buyerFeeRefundCents,
   );
+
+  if (plan.to === "DELIVERED" && orderItem.fulfillmentMethod === "PICKUP") {
+    await sendConnectTransfersForOrder(orderItem.order.id);
+  }
 
   return NextResponse.json({ orderItem: updated });
 }
