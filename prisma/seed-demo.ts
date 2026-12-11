@@ -337,12 +337,19 @@ async function clearDemo() {
   await prisma.socialVisit.deleteMany({ where: { visitorId: { startsWith: "demo-" } } });
   const users = await prisma.user.findMany({
     where: { email: { endsWith: `@${DEMO_EMAIL_DOMAIN}` } },
-    select: { id: true, sellerProfile: { select: { id: true } } },
+    select: {
+      id: true,
+      sellerProfile: { select: { id: true } },
+      tradeProfile: { select: { id: true } },
+    },
   });
   const userIds = users.map((user) => user.id);
   const sellerIds = users.flatMap((user) => (user.sellerProfile ? [user.sellerProfile.id] : []));
+  const tradeProfileIds = users.flatMap((user) => (user.tradeProfile ? [user.tradeProfile.id] : []));
 
   if (sellerIds.length > 0) {
+    // Seller delete is restricted while a transfer or line still points at the shop.
+    await prisma.connectTransfer.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.orderItem.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.shipment.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
     await prisma.featuredSlotPurchase.deleteMany({ where: { sellerProfileId: { in: sellerIds } } });
@@ -358,6 +365,23 @@ async function clearDemo() {
     });
     await prisma.order.deleteMany({ where: { buyerId: { in: userIds } } });
     await prisma.pendingCheckout.deleteMany({ where: { buyerId: { in: userIds } } });
+    // Trade profiles cascade from the user. Concierge projects restrict that
+    // delete, so they have to go first. Orders that still point at one are
+    // unlinked by the database (on delete set null).
+    if (tradeProfileIds.length > 0) {
+      const projects = await prisma.conciergeProject.findMany({
+        where: { tradeProfileId: { in: tradeProfileIds } },
+        select: { id: true },
+      });
+      const projectIds = projects.map((project) => project.id);
+      if (projectIds.length > 0) {
+        await prisma.order.updateMany({
+          where: { conciergeProjectId: { in: projectIds } },
+          data: { conciergeProjectId: null },
+        });
+        await prisma.conciergeProject.deleteMany({ where: { id: { in: projectIds } } });
+      }
+    }
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }
   await prisma.featuredSlotPurchase.deleteMany({ where: { stripePaymentId: { startsWith: "demo_slot_" } } });
