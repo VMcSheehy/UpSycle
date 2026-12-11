@@ -30,6 +30,7 @@ import { listingScopeKey, orderScopeKey } from "../lib/messages/keys";
 import { maskMessage } from "../lib/messages/mask";
 import { monthKeyFromDate, weeksInMonth } from "../lib/top-artist-rotation";
 import { planById } from "../lib/tiers";
+import { conciergeFeeOnSubtotal, priceTradeLine } from "../lib/trade-pricing";
 import { addonCycleConfig, upcomingAddonCycle } from "../lib/addon-cycle";
 import { PAID_SLOT_CYCLE_PRICE_CENTS } from "../lib/placement-terms";
 import { monthWeeks } from "../lib/included-highlight";
@@ -390,6 +391,87 @@ async function seedCategories() {
       create: { slug, name },
     });
   }
+}
+
+async function seedTradeSamples(buyerId: string, tradeProfileId: string) {
+  const piece = await prisma.product.findFirst({ where: { title: "Low Tide, Carmine" } });
+  if (!piece) throw new Error("Demo painting Low Tide, Carmine is missing.");
+  const listUnitPriceCents = 200_000;
+  await prisma.product.update({
+    where: { id: piece.id },
+    data: {
+      priceCents: listUnitPriceCents,
+      tradeDiscountEnabled: true,
+      tradeDiscountPercent: 15,
+      inventoryCount: 3,
+    },
+  });
+  const priced = priceTradeLine({
+    listUnitPriceCents,
+    quantity: 1,
+    tradeOrder: true,
+    tradeDiscountEnabled: true,
+    tradeDiscountPercent: 15,
+  });
+  const shipping = piece.shippingCostCents;
+  const address = await prisma.address.create({
+    data: {
+      userId: buyerId,
+      line1: "18 Grant Avenue",
+      city: "San Francisco",
+      state: "CA",
+      postalCode: "94108",
+      country: "US",
+      isDefault: true,
+    },
+  });
+  const item = {
+    productId: piece.id,
+    sellerProfileId: piece.sellerProfileId,
+    quantity: 1,
+    unitPriceCents: priced.unitPriceCents,
+    listUnitPriceCents: priced.listUnitPriceCents,
+    commissionCents: priced.commissionCents,
+    tradeDiscountPercent: 15,
+    shippingCostCents: shipping,
+  };
+  await prisma.order.create({
+    data: {
+      buyerId,
+      shippingAddressId: address.id,
+      tradeOrder: true,
+      buyerServiceFeeCents: 0,
+      conciergeFeeCents: 0,
+      totalAmountCents: priced.tradeTotalCents + shipping,
+      stripePaymentId: "demo_trade_order",
+      cardLast4: "4242",
+      items: { create: item },
+    },
+  });
+  const conciergeFeeCents = conciergeFeeOnSubtotal(priced.tradeTotalCents);
+  const project = await prisma.conciergeProject.create({
+    data: {
+      tradeProfileId,
+      name: "Harbor Hotel lobby",
+      projectType: "hospitality",
+      status: "OPEN",
+    },
+  });
+  await prisma.order.create({
+    data: {
+      buyerId,
+      shippingAddressId: address.id,
+      tradeOrder: true,
+      conciergeProjectId: project.id,
+      conciergeFeeCents,
+      buyerServiceFeeCents: 0,
+      totalAmountCents: priced.tradeTotalCents + conciergeFeeCents + shipping,
+      stripePaymentId: "demo_concierge_order",
+      cardLast4: "4242",
+      items: { create: item },
+    },
+  });
+  await prisma.product.update({ where: { id: piece.id }, data: { inventoryCount: 1 } });
 }
 
 async function seedApplicationQueue() {
@@ -1280,7 +1362,7 @@ async function main() {
   });
 
   const designer = DEMO_PERSONAS.designer;
-  await prisma.user.create({
+  const designerUser = await prisma.user.create({
     data: {
       cognitoSub: designer.cognitoSub,
       email: designer.email,
@@ -1297,13 +1379,17 @@ async function main() {
           city: "San Francisco",
           state: "CA",
           serviceArea: "California and the Southwest",
-          projectTypes: ["Residential", "Hospitality"],
+          projectTypes: ["residential", "hospitality"],
           approvalStatus: SellerApprovalStatus.APPROVED,
           foundingDesigner: true,
         },
       },
     },
+    include: { tradeProfile: true },
   });
+  if (designerUser.tradeProfile) {
+    await seedTradeSamples(designerUser.id, designerUser.tradeProfile.id);
+  }
 
   const openCall = {
     source: "instagram",
@@ -1581,6 +1667,7 @@ async function seedSocialLanding(input: {
           sellerProfileId: piece.sellerProfileId,
           quantity: 1,
           unitPriceCents: piece.priceCents,
+          listUnitPriceCents: piece.priceCents,
           shippingCostCents: piece.shippingCostCents,
         },
       },
@@ -1711,6 +1798,7 @@ async function seedDemoMessages() {
           sellerProfileId: jonah.sellerProfile.id,
           quantity: 1,
           unitPriceCents: cedar.priceCents,
+          listUnitPriceCents: cedar.priceCents,
           shippingCostCents: cedar.shippingCostCents,
           fulfillmentMethod: "SHIP",
           shippingStatus: "PENDING_SHIPMENT",

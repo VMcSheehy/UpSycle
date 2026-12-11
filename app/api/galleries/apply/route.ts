@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
         billingInterval: body.billingInterval === "year" ? "year" : "month",
         foundingClaim,
         applicationStatus: "PENDING",
+        tradeDisclosureAcknowledgedAt: new Date(),
         samplePhotos: { create: (body.samplePhotoUrls ?? []).filter((url) => url.trim()).map((url) => ({ url })) },
         artists: {
           create: roster.map((artist) => ({

@@ -22,6 +22,7 @@ export interface GalleryApplicationInput {
   billingInterval?: string;
   foundingClaim?: boolean;
   acceptedTerms?: boolean;
+  tradeDisclosureAcknowledged?: boolean;
   samplePhotoUrls?: string[];
 }
 
@@ -62,6 +63,9 @@ export function validateGalleryApplication(input: GalleryApplicationInput): stri
     errors.push("Choose monthly or annual billing.");
   }
   if (input.acceptedTerms !== true) errors.push("Please accept the Terms, Gallery Agreement, and Privacy Policy.");
+  if (input.tradeDisclosureAcknowledged !== true) {
+    errors.push("Please acknowledge selling to the trade before you apply.");
+  }
   const photos = (input.samplePhotoUrls ?? []).filter((url) => url.trim());
   if (photos.length !== 5) errors.push("Exactly 5 representative photographs are required.");
   else if (photos.some((url) => !isValidUrl(url))) errors.push("One or more photographs failed to upload.");

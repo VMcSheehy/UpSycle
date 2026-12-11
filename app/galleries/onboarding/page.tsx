@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import ConnectPayoutButton from "@/components/connect/ConnectPayoutButton";
+import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 
@@ -17,11 +18,19 @@ export default async function GalleryOnboardingPage() {
     include: { artists: true },
   });
   if (!gallery) redirect("/galleries/apply");
+  const sellerAck = gallery.sellerProfileId
+    ? await prisma.sellerProfile.findUnique({
+        where: { id: gallery.sellerProfileId },
+        select: { tradeDisclosureAcknowledgedAt: true },
+      })
+    : null;
+  const acknowledged = Boolean(sellerAck?.tradeDisclosureAcknowledgedAt ?? gallery.tradeDisclosureAcknowledgedAt);
   const approvedArtists = gallery.artists.filter((artist) => artist.approvalStatus === "APPROVED").length;
   return (
     <section className="mx-auto max-w-3xl px-6 pt-36 pb-24">
       <div className="eyebrow">Gallery</div>
       <h1 className="sec-title">{gallery.galleryName}</h1>
+      <TradeDisclosurePanel acknowledged={acknowledged} />
       <p className="mb-6 text-[var(--muted2)]">
         {approvedArtists} of {gallery.artists.length} artists are approved. The shop publishes only after payouts are verified and the gallery plan is active.
         Billing is {gallery.billingStatus.toLowerCase()}. Plan: {gallery.plan}, {gallery.billingInterval === "year" ? "annual" : "monthly"}.

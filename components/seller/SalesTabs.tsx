@@ -6,6 +6,7 @@ import type { FulfillmentMethod, ShippingStatus } from "@prisma/client";
 
 import { formatPriceCents, shippingStatusLabel } from "@/lib/format";
 import { buyerRefundForLine } from "@/lib/platform-settlement";
+import { CONCIERGE_FEE_LABEL, TRADE_COMMISSION_PERCENT } from "@/lib/trade-program";
 
 export interface SaleItemView {
   id: string;
@@ -13,6 +14,11 @@ export interface SaleItemView {
   thumbnailUrl: string | null;
   quantity: number;
   unitPriceCents: number;
+  listUnitPriceCents: number;
+  commissionCents: number;
+  tradeDiscountPercent: number;
+  tradeOrder: boolean;
+  conciergeFeeCents: number;
   shippingCostCents: number;
   refundedAmountCents: number;
   shippingStatus: ShippingStatus;
@@ -283,8 +289,42 @@ export default function SalesTabs({
                   )}
                 </div>
 
-                <div className="w-24 shrink-0 text-right text-[0.9rem] text-[var(--cream)]">
-                  {formatPriceCents(item.unitPriceCents * item.quantity)}
+                <div className="w-56 shrink-0 text-right text-[0.72rem] leading-relaxed text-[#ECB7A9]">
+                  {item.tradeOrder ? (
+                    <>
+                      <div>List price {formatPriceCents(item.listUnitPriceCents * item.quantity)}</div>
+                      <div>
+                        Trade discount ({item.tradeDiscountPercent}%){" "}
+                        {formatPriceCents((item.listUnitPriceCents - item.unitPriceCents) * item.quantity)}
+                      </div>
+                      <div className="text-[#FFEBE4]">
+                        Trade price {formatPriceCents(item.unitPriceCents * item.quantity)}
+                      </div>
+                      <div>
+                        UpSycle trade commission ({TRADE_COMMISSION_PERCENT}%) {formatPriceCents(item.commissionCents)}
+                      </div>
+                      {item.conciergeFeeCents > 0 ? (
+                        <div>
+                          {CONCIERGE_FEE_LABEL} {formatPriceCents(item.conciergeFeeCents)} · buyer pays
+                        </div>
+                      ) : null}
+                      <div>Shipping {formatPriceCents(item.shippingCostCents)}</div>
+                      <div className="text-[#FFFFFF]">
+                        Your net after {TRADE_COMMISSION_PERCENT}% commission{" "}
+                        {formatPriceCents(item.unitPriceCents * item.quantity - item.commissionCents)}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-[0.9rem] text-[#FFEBE4]">
+                        {formatPriceCents(item.unitPriceCents * item.quantity)}
+                      </div>
+                      <div>Shipping {formatPriceCents(item.shippingCostCents)}</div>
+                      <div className="text-[#FFFFFF]">
+                        Your net {formatPriceCents(item.unitPriceCents * item.quantity)} · 0% commission
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex w-52 shrink-0 flex-col items-end gap-2">

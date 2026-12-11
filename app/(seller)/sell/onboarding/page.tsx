@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import ConnectPayoutButton from "@/components/connect/ConnectPayoutButton";
+import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 import { sellerListingsArePublic } from "@/lib/public-catalog";
@@ -32,6 +33,7 @@ export default async function SellerOnboardingPage() {
     <section>
       <div className="eyebrow">Storefront</div>
       <h1 className="sec-title">Build your storefront</h1>
+      <TradeDisclosurePanel acknowledged={Boolean(seller.tradeDisclosureAcknowledgedAt)} />
       <p className="mb-8 max-w-xl text-[var(--muted2)]">
         You can save your progress and return with this same link. The shop is published only after payouts are verified.
         {live ? " Your shop is live." : " Your shop is not public yet."}

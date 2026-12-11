@@ -2,8 +2,7 @@
 // Shipping, insurance, and tax are not part of the base. Change the bands
 // here and every surface that charges or describes the fee follows.
 //
-// Trade orders are exempt. The Trade program is not built yet; pass
-// `tradeOrder: true` once an order is marked as trade.
+// Trade orders are exempt. Pass `tradeOrder: true` for an approved trade account.
 
 import { formatPriceCents } from "@/lib/format";
 

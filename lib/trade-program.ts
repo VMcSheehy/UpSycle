@@ -12,6 +12,14 @@ export const TRADE_DISCOUNT_DEFAULT_PERCENT = 15;
 export const TRADE_DISCOUNT_MIN_PERCENT = 10;
 export const TRADE_DISCOUNT_MAX_PERCENT = 25;
 
+/** Kept from the seller payout on trade orders only. Regular sales stay at 0%. */
+export const TRADE_COMMISSION_PERCENT = 10;
+
+/** Buyer-paid fee on a hospitality or commercial concierge project. UpSycle keeps all of it. */
+export const CONCIERGE_FEE_PERCENT = 10;
+
+export const CONCIERGE_FEE_LABEL = `Concierge project services (${CONCIERGE_FEE_PERCENT}%)`;
+
 export const DEFAULT_CONCIERGE_NAME = "your UpSycle art concierge";
 export const DEFAULT_CONCIERGE_EMAIL = "concierge@upsyclemarket.com";
 

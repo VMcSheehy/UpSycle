@@ -5,6 +5,13 @@ import { formatPriceCents } from "@/lib/format";
 import { galleryFaqItems } from "@/lib/gallery-plans";
 import { SELLER_TIER_OPTIONS, SELLER_TIER_VISIBILITY_COPY } from "@/lib/seller-tiers";
 import { SUPPORT_EMAIL } from "@/lib/support-email";
+import {
+  CONCIERGE_FEE_PERCENT,
+  TRADE_COMMISSION_PERCENT,
+  TRADE_DISCOUNT_DEFAULT_PERCENT,
+  TRADE_DISCOUNT_MAX_PERCENT,
+  TRADE_DISCOUNT_MIN_PERCENT,
+} from "@/lib/trade-program";
 
 export const metadata: Metadata = {
   title: "FAQ — UpSycle Market",
@@ -56,9 +63,10 @@ export default function FaqPage() {
               <div>
                 <h2 className={questionClass}>Is there a buyer fee?</h2>
                 <p className={answerClass}>
-                  Yes. {buyerFeeScheduleSentence()} A $15,000 order pays{" "}
+                  Yes, except on an approved trade order. {buyerFeeScheduleSentence()} A $15,000 order pays{" "}
                   {formatPriceCents(buyerServiceFeeCents(1_500_000))}. The fee is its own line in the
                   cart, at checkout, and on your receipt. A full refund of the order includes it.
+                  Approved trade accounts pay no buyer service fee.
                 </p>
               </div>
             </div>
@@ -142,6 +150,17 @@ export default function FaqPage() {
                 </p>
               </div>
               <div>
+                <h2 className={questionClass}>Selling to the trade</h2>
+                <p className={answerClass}>
+                  Approved interior designers and trade members buy at the trade price you set on each piece,
+                  10–25% off the list price, default 15%. You can turn that discount off for a piece. On trade
+                  orders only, UpSycle keeps {TRADE_COMMISSION_PERCENT}% of the trade price from your payout.
+                  Regular artist and gallery sales have 0% commission. The buyer pays shipping. A $2,000 piece
+                  at 15% off is a $1,700 trade price. UpSycle keeps $170. You receive $1,530. You confirm this
+                  before your first listing goes live.
+                </p>
+              </div>
+              <div>
                 <h2 className={questionClass}>When is a shop approved?</h2>
                 <p className={answerClass}>
                   The terms say sellers are approved based on authenticity and quality. Your
@@ -168,7 +187,9 @@ export default function FaqPage() {
               <div>
                 <h2 className={questionClass}>What does a seller pay?</h2>
                 <p className={answerClass}>
-                  There are three monthly tiers and no per-sale commission. {SELLER_TIER_OPTIONS[0].label}{" "}
+                  There are three monthly tiers. Regular artist and gallery sales have no per-sale commission.
+                  On a trade order, UpSycle keeps {TRADE_COMMISSION_PERCENT}% of the trade price from the seller
+                  payout. {SELLER_TIER_OPTIONS[0].label}{" "}
                   is {SELLER_TIER_OPTIONS[0].monthlyPrice} per month, {SELLER_TIER_OPTIONS[1].label} is{" "}
                   {SELLER_TIER_OPTIONS[1].monthlyPrice} per month, and {SELLER_TIER_OPTIONS[2].label} is{" "}
                   {SELLER_TIER_OPTIONS[2].monthlyPrice} per month. {SELLER_TIER_VISIBILITY_COPY}
@@ -199,6 +220,47 @@ export default function FaqPage() {
             </div>
           </section>
 
+          <section id="trade" className={sectionClass}>
+            <div className="mb-6 text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-[var(--rg-core)]">
+              Trade
+            </div>
+            <div className="flex flex-col gap-7">
+              <div>
+                <h2 className={questionClass}>Who sees trade pricing?</h2>
+                <p className={answerClass}>
+                  Only a signed-in, approved trade account. Each artist or gallery sets a trade discount
+                  per listing, from {TRADE_DISCOUNT_MIN_PERCENT}% to {TRADE_DISCOUNT_MAX_PERCENT}%, and the
+                  default is {TRADE_DISCOUNT_DEFAULT_PERCENT}%. The discount can be turned off on a listing.
+                  Everyone else sees the list price.
+                </p>
+              </div>
+              <div>
+                <h2 className={questionClass}>What does a trade order cost?</h2>
+                <p className={answerClass}>
+                  You pay the trade price, shipping, and any concierge fee. There is no buyer service fee.
+                  UpSycle keeps {TRADE_COMMISSION_PERCENT}% of the trade price from the seller&apos;s payout.
+                  Regular sales stay at 0% commission. You always pay shipping. Payment is by card through
+                  Stripe Checkout before the order is placed. Net terms and invoicing are not offered.
+                  Payment terms are still under research.
+                </p>
+              </div>
+              <div>
+                <h2 className={questionClass}>What is the concierge fee?</h2>
+                <p className={answerClass}>
+                  An admin can open a concierge project for an approved trade account. The project type is
+                  hospitality or commercial. If you attach a cart or checkout to an open project, the order
+                  adds {CONCIERGE_FEE_PERCENT}% for concierge project services on the trade price, before
+                  shipping. You pay that fee, and UpSycle keeps all of it. It is not part of the seller payout.
+                </p>
+              </div>
+            </div>
+            <p className="mt-7 text-[0.8rem] text-[var(--muted)]">
+              <Link href="/trade" className="text-[var(--rg-light)] underline">
+                UpSycle Trade
+              </Link>
+            </p>
+          </section>
+
           <section id="galleries" className={sectionClass}>
             <div className="mb-6 text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-[var(--rg-core)]">
               Gallery plans
@@ -226,11 +288,12 @@ export default function FaqPage() {
               <div>
                 <h2 className={questionClass}>How is a purchase paid?</h2>
                 <p className={answerClass}>
-                  Checkout is processed by Stripe. The homepage calls this secure processing. The
-                  terms say you authorize a charge to your chosen card for the purchase and any
-                  applicable shipping, in US dollars. If a cart includes more than one seller, the
-                  checkout page says it is still a single charge to UpSycle Market, and each seller
-                  ships their own items.
+                  Checkout is processed by Stripe. You pay by card through Stripe Checkout before the
+                  order is placed. UpSycle does not offer net terms or invoicing. Payment terms are still
+                  under research. The terms say you authorize a charge to your chosen card for the purchase
+                  and any applicable shipping, in US dollars. If a cart includes more than one seller, the
+                  checkout page says it is still a single charge to UpSycle Market, and each seller ships
+                  their own items.
                 </p>
               </div>
             </div>

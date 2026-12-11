@@ -22,6 +22,8 @@ import {
 import { listingSubscriptionSelect, sellerListingsArePublic, publicSellerWhere } from "@/lib/public-catalog";
 import { handlingLabel, isQuoteOnlyShipping } from "@/lib/shipping";
 import { listingAvailability } from "@/lib/sold-listing";
+import { priceTradeLine } from "@/lib/trade-pricing";
+import { viewerSeesTradePrices } from "@/lib/trade-viewer";
 import { personName } from "@/lib/messages/access";
 import { listingScopeKey, routeListingThread } from "@/lib/messages/keys";
 import { participantMessageSelect } from "@/lib/messages/threads";
@@ -205,6 +207,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
   const stock = stockLabel(product.inventoryCount);
   const location = product.sellerProfile.user.addresses[0];
+  const showTrade = await viewerSeesTradePrices();
+  const priced = priceTradeLine({
+    listUnitPriceCents: product.priceCents,
+    quantity: 1,
+    tradeOrder: showTrade,
+    tradeDiscountEnabled: product.tradeDiscountEnabled,
+    tradeDiscountPercent: product.tradeDiscountPercent,
+  });
 
   const quoteOnly = isQuoteOnlyShipping(product);
   const acceptedQuote = quoteOnly && currentUser
@@ -286,8 +296,18 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               </h1>
               <ShareLink title={product.title} path={`/products/${product.id}`} />
             </div>
-            <div className="grad-text mb-6 font-serif text-[2rem] font-semibold">
-              {formatPriceCents(product.priceCents)}
+            <div className="mb-6 font-serif text-[2rem] font-semibold text-[#C78A6E]">
+              {priced.tradeDiscountCents > 0 ? (
+                <span className="mr-3 text-[1.2rem] font-normal text-[#D9A188] line-through">
+                  {formatPriceCents(product.priceCents)}
+                </span>
+              ) : null}
+              {formatPriceCents(priced.unitPriceCents)}
+              {priced.tradeDiscountCents > 0 ? (
+                <div className="mt-1 text-[0.7rem] font-medium uppercase tracking-[0.14em] text-[#ECB7A9]">
+                  Trade price · {product.tradeDiscountPercent}% off the list price
+                </div>
+              ) : null}
             </div>
 
             <span

@@ -4,6 +4,8 @@ import { isDemoMode } from "@/lib/demo-mode";
 import { getStripeClient } from "@/lib/stripe";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatPriceCents } from "@/lib/format";
+import { breakdownFromLines } from "@/lib/trade-pricing";
+import { TradeOrderBreakdown } from "@/components/trade/TradeOrderBreakdown";
 import ClearCartOnMount from "@/components/checkout/ClearCartOnMount";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +45,14 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
         })
       : null;
   const order = demoOrder ?? (await findOrderForSession(sessionId));
+  const tradeBreakdown = order?.tradeOrder
+    ? breakdownFromLines({
+        tradeOrder: true,
+        conciergeFeeCents: order.conciergeFeeCents,
+        buyerServiceFeeCents: order.buyerServiceFeeCents,
+        lines: order.items,
+      })
+    : null;
 
   return (
     <section className="px-6 py-32 md:px-14">
@@ -85,22 +95,38 @@ export default async function CheckoutSuccessPage({ searchParams }: SuccessPageP
                   </div>
                 ))}
               </div>
-              {order.items.some((item) => item.shippingCostCents > 0) ? (
-                <div className="mt-4 flex justify-between text-[0.85rem]">
-                  <span className="text-[var(--muted)]">Shipping</span>
-                  <span className="text-[var(--cream)]">
-                    {formatPriceCents(order.items.reduce((sum, item) => sum + item.shippingCostCents, 0))}
-                  </span>
+              {tradeBreakdown ? (
+                <div className="mt-4">
+                  <TradeOrderBreakdown
+                    listPriceCents={tradeBreakdown.listPriceCents}
+                    tradeDiscountCents={tradeBreakdown.tradeDiscountCents}
+                    tradePriceCents={tradeBreakdown.tradePriceCents}
+                    conciergeFeeCents={tradeBreakdown.conciergeFeeCents}
+                    shippingCents={tradeBreakdown.shippingCents}
+                    sellerNetCents={tradeBreakdown.sellerNetCents}
+                    totalCents={order.totalAmountCents}
+                  />
                 </div>
-              ) : null}
-              <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 text-[0.85rem]">
-                <span className="text-[var(--muted)]">{BUYER_FEE_LABEL}</span>
-                <span className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</span>
-              </div>
-              <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 font-semibold">
-                <span className="text-[var(--cream)]">Total</span>
-                <span className="grad-text">{formatPriceCents(order.totalAmountCents)}</span>
-              </div>
+              ) : (
+                <>
+                  {order.items.some((item) => item.shippingCostCents > 0) ? (
+                    <div className="mt-4 flex justify-between text-[0.85rem]">
+                      <span className="text-[var(--muted)]">Shipping</span>
+                      <span className="text-[var(--cream)]">
+                        {formatPriceCents(order.items.reduce((sum, item) => sum + item.shippingCostCents, 0))}
+                      </span>
+                    </div>
+                  ) : null}
+                  <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 text-[0.85rem]">
+                    <span className="text-[var(--muted)]">{BUYER_FEE_LABEL}</span>
+                    <span className="text-[var(--cream)]">{formatPriceCents(order.buyerServiceFeeCents)}</span>
+                  </div>
+                  <div className="mt-4 flex justify-between border-t border-[var(--border)] pt-4 font-semibold">
+                    <span className="text-[var(--cream)]">Total</span>
+                    <span className="grad-text">{formatPriceCents(order.totalAmountCents)}</span>
+                  </div>
+                </>
+              )}
             </div>
           </>
         ) : (

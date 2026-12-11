@@ -11,6 +11,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
 import { inchesToTenths, isParcelCarrier, ouncesToGrams } from "@/lib/shipping";
+import { TRADE_LISTING_BLOCKED, tradeListingBlocked } from "@/lib/trade-disclosure";
+import { TRADE_DISCOUNT_DEFAULT_PERCENT } from "@/lib/trade-program";
 import { maxListingPhotos, type ProductInput, validateProductInput } from "@/lib/validation/product";
 
 export async function POST(request: NextRequest) {
@@ -37,6 +39,14 @@ export async function POST(request: NextRequest) {
   });
   if (errors.length > 0) {
     return NextResponse.json({ errors }, { status: 400 });
+  }
+
+  const disclosure = await prisma.sellerProfile.findUnique({
+    where: { id: auth.seller.sellerProfileId },
+    select: { tradeDisclosureAcknowledgedAt: true },
+  });
+  if (tradeListingBlocked(disclosure?.tradeDisclosureAcknowledgedAt)) {
+    return NextResponse.json({ errors: [TRADE_LISTING_BLOCKED] }, { status: 403 });
   }
 
   const input = body as ProductInput & { galleryArtistId?: string };
@@ -88,6 +98,8 @@ export async function POST(request: NextRequest) {
           title: input.title.trim(),
           description: input.description.trim(),
           priceCents: input.priceCents,
+          tradeDiscountEnabled: input.tradeDiscountEnabled ?? true,
+          tradeDiscountPercent: input.tradeDiscountPercent ?? TRADE_DISCOUNT_DEFAULT_PERCENT,
           shippingCostCents: 0,
           offersLocalPickup: input.offersLocalPickup ?? false,
           needsFreightQuote: input.whiteGlove === true,

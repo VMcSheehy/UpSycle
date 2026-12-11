@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { formatPriceCents, sellerDisplayName } from "@/lib/format";
 import { soldListingIsPublic } from "@/lib/sold-listing";
+import { priceTradeLine } from "@/lib/trade-pricing";
+import { viewerSeesTradePrices } from "@/lib/trade-viewer";
 
 export interface ProductCardData {
   id: string;
   title: string;
   priceCents: number;
+  tradeDiscountEnabled?: boolean;
+  tradeDiscountPercent?: number;
   inventoryCount: number;
   soldAt?: Date | string | null;
   photos: { url: string }[];
@@ -15,7 +19,15 @@ export interface ProductCardData {
 }
 
 /** Product grid card — photo (or placeholder), title, price, seller. */
-export default function ProductCard({ product }: { product: ProductCardData }) {
+export default async function ProductCard({ product }: { product: ProductCardData }) {
+  const showTrade = await viewerSeesTradePrices();
+  const priced = priceTradeLine({
+    listUnitPriceCents: product.priceCents,
+    quantity: 1,
+    tradeOrder: showTrade,
+    tradeDiscountEnabled: product.tradeDiscountEnabled ?? false,
+    tradeDiscountPercent: product.tradeDiscountPercent ?? 0,
+  });
   const photo = product.photos[0];
   const soldAt = product.soldAt ? new Date(product.soldAt) : null;
   const sold = product.inventoryCount <= 0 && soldListingIsPublic(soldAt);
@@ -51,8 +63,16 @@ export default function ProductCard({ product }: { product: ProductCardData }) {
         <div className="mb-1.5 font-serif text-[1.05rem] leading-tight text-[var(--cream)]">
           {product.title}
         </div>
-        <div className="grad-text font-serif text-[1.1rem] font-semibold">
-          {formatPriceCents(product.priceCents)}
+        <div className="font-serif text-[1.1rem] font-semibold text-[#C78A6E]">
+          {priced.tradeDiscountCents > 0 ? (
+            <span className="mr-2 text-[0.85rem] font-normal text-[#D9A188] line-through">
+              {formatPriceCents(product.priceCents)}
+            </span>
+          ) : null}
+          {formatPriceCents(priced.unitPriceCents)}
+          {priced.tradeDiscountCents > 0 ? (
+            <div className="text-[0.62rem] font-medium uppercase tracking-[0.12em] text-[#ECB7A9]">Trade price</div>
+          ) : null}
         </div>
       </div>
     </Link>

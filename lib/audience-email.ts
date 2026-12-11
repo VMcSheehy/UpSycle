@@ -17,7 +17,9 @@ import {
   galleryPriceCents,
 } from "@/lib/gallery-plans";
 import {
+  CONCIERGE_FEE_PERCENT,
   FOUNDING_TRADE_PRO_MONTHS,
+  TRADE_COMMISSION_PERCENT,
   TRADE_DISCOUNT_DEFAULT_PERCENT,
   TRADE_DISCOUNT_MAX_PERCENT,
   TRADE_DISCOUNT_MIN_PERCENT,
@@ -91,7 +93,8 @@ function artistPlanSentences(): string[] {
     `• ${top.name}, ${dollars(top.monthlyPriceCents)} a month: unlimited listings, top search ranking, ${top.name} badge, first consideration for Artist of the Week.`,
     `• ${featured.name}, ${dollars(featured.monthlyPriceCents)} a month: up to 50 listings, category placement, sales stats.`,
     `• ${artist.name}, ${dollars(artist.monthlyPriceCents)} a month: up to 15 listings, optional highlight spots.`,
-    "• No commission at launch. You set your prices and receive the full price of the work; buyers pay shipping and a service fee.",
+    "• No commission on regular sales. You set your prices and receive the full price of the work; buyers pay shipping and a service fee.",
+    `• On a trade order, UpSycle keeps ${TRADE_COMMISSION_PERCENT}% of the trade price from your payout.`,
   ];
 }
 
@@ -108,7 +111,8 @@ function galleryPlanSentences(): string[] {
     }),
     "Included",
     "• Exhibition visibility for every artist; Masterwork upgrade $12 a month.",
-    "• No commission. Payouts go to your gallery at the full price of the work; you settle with your artists.",
+    "• No commission on regular sales. Payouts go to your gallery at the full price of the work; you settle with your artists.",
+    `• On a trade order, UpSycle keeps ${TRADE_COMMISSION_PERCENT}% of the trade price from the gallery payout.`,
     `• Founding Galleries (first ${FOUNDING_GALLERY_CAP}): 3 months free, then ${FOUNDING_GALLERY_DISCOUNT_PERCENT}% off for ${FOUNDING_GALLERY_DISCOUNT_MONTHS} months, plan only.`,
     `• Every gallery plan begins with a ${TRIAL_DAYS}-day free trial, whether you pay monthly or annually.`,
   ];
@@ -285,10 +289,12 @@ export function buildAudienceEmail(input: AudienceEmailInput): AudienceLetter {
         `Hi ${first},`,
         "Welcome to UpSycle Trade: original, personally reviewed fine art in jewelry, painting, photography, glass and woodworking, with one account, one invoice and a named art concierge.",
         "Your trade account",
-        `• Free, with trade pricing typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off (artists set ${TRADE_DISCOUNT_MIN_PERCENT}–${TRADE_DISCOUNT_MAX_PERCENT}%), visible when signed in.`,
+        `• Free, with trade pricing typically ${TRADE_DISCOUNT_DEFAULT_PERCENT}% off (artists set ${TRADE_DISCOUNT_MIN_PERCENT}–${TRADE_DISCOUNT_MAX_PERCENT}%), visible when signed in. A listing can turn trade pricing off.`,
         "• No buyer service fee on trade orders.",
+        `• UpSycle keeps ${TRADE_COMMISSION_PERCENT}% of the trade price from the seller payout on trade orders.`,
+        `• Hospitality and commercial concierge projects add ${CONCIERGE_FEE_PERCENT}% for project services, paid by you.`,
         `• Trade Pro, ${pro} a year: priority proposals, ${TRADE_PRO_PAYMENT_TERMS}. Waived after ${waiver} spent; free for ${FOUNDING_TRADE_PRO_MONTHS} months for founding designers.`,
-        "• Buyer pays shipping; white-glove delivery and installation quoted at cost.",
+        "• Buyer pays shipping; white-glove delivery and installation quoted at cost. Payment is by card before the order is placed.",
         "Next steps",
         "• Upload your resale certificate and firm website or portfolio. We aim to review within 1 business day.",
         "• Once approved, trade prices unlock and your concierge answers project briefs with curated proposals.",

@@ -4,8 +4,10 @@ import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { ensureOrderThreads } from "@/lib/messages/threads";
 import { sendOrderEmail } from "@/lib/order-email";
+import { notifySellersOfTradeOrder } from "@/lib/seller-trade-email";
 import { prisma } from "@/lib/prisma";
 import { parseStoredCartLines } from "@/lib/stored-cart";
+import { breakdownFromLines } from "@/lib/trade-pricing";
 
 /**
  * Records a paid order without calling Stripe. Used when DEMO_MODE is on and
@@ -25,6 +27,9 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
       shippingAddressId: pending.shippingAddressId,
       totalAmountCents: pending.totalAmountCents,
       buyerServiceFeeCents: pending.buyerServiceFeeCents,
+      tradeOrder: pending.tradeOrder,
+      conciergeProjectId: pending.conciergeProjectId,
+      conciergeFeeCents: pending.conciergeFeeCents,
       lines: parseStoredCartLines(pending.linesJson),
       status: pending.status,
       stripePaymentId: pending.stripePaymentId,
@@ -59,6 +64,7 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
   if (order) {
     const itemSubtotalCents = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
     const shippingCents = order.items.reduce((sum, item) => sum + item.shippingCostCents, 0);
+    await notifySellersOfTradeOrder(order.id);
     await sendOrderEmail({
       to: order.buyer.email,
       kind: "placed",
@@ -68,6 +74,14 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
       shippingCents,
       totalAmountCents: order.totalAmountCents,
       pieceNames: order.items.map((item) => item.product?.title ?? "Piece"),
+      tradeBreakdown: order.tradeOrder
+        ? breakdownFromLines({
+            tradeOrder: true,
+            conciergeFeeCents: order.conciergeFeeCents,
+            buyerServiceFeeCents: order.buyerServiceFeeCents,
+            lines: order.items,
+          })
+        : null,
     });
   }
 

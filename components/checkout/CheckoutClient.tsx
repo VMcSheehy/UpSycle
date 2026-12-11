@@ -4,8 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/hooks/useCart";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
+import { readConciergeProjectId, writeConciergeProjectId } from "@/lib/concierge-selection";
 import { formatPriceCents } from "@/lib/format";
 import { checkoutChargeLines, checkoutItemLineCents } from "@/lib/platform-settlement";
+import { conciergeFeeOnSubtotal } from "@/lib/trade-pricing";
+import { ConciergeProjectPicker, type OpenConciergeProject } from "@/components/trade/ConciergeProjectPicker";
+import { TradeOrderBreakdown } from "@/components/trade/TradeOrderBreakdown";
 
 interface AddressOption {
   id: string;
@@ -24,6 +28,9 @@ interface ResolvedLine {
   title?: string;
   sellerName?: string;
   priceCents?: number;
+  listPriceCents?: number;
+  tradeDiscountCents?: number;
+  sellerNetCents?: number;
   shippingCostCents?: number;
   inventoryCount?: number;
   available?: boolean;
@@ -71,6 +78,9 @@ export default function CheckoutClient({
   const { items, hydrated } = useCart();
   const [lines, setLines] = useState<ResolvedLine[]>([]);
   const [buyerServiceFeeCents, setBuyerServiceFeeCents] = useState(0);
+  const [tradeOrder, setTradeOrder] = useState(false);
+  const [projects, setProjects] = useState<OpenConciergeProject[]>([]);
+  const [conciergeProjectId, setConciergeProjectId] = useState("");
   const [loading, setLoading] = useState(false);
   const [addressId, setAddressId] = useState<string | undefined>(addresses[0]?.id);
   const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
@@ -108,6 +118,11 @@ export default function CheckoutClient({
         if (!cancelled) {
           setLines(data.lines ?? []);
           setBuyerServiceFeeCents(Number.isInteger(data.buyerServiceFeeCents) ? data.buyerServiceFeeCents : 0);
+          setTradeOrder(data.tradeOrder === true);
+          const open = Array.isArray(data.openConciergeProjects) ? data.openConciergeProjects : [];
+          setProjects(open);
+          const stored = readConciergeProjectId();
+          setConciergeProjectId(open.some((project: OpenConciergeProject) => project.id === stored) ? stored : "");
         }
       })
       .finally(() => {
@@ -174,6 +189,16 @@ export default function CheckoutClient({
     (sum, line) => sum + checkoutItemLineCents(line.priceCents ?? 0, line.quantity),
     0,
   );
+  const listPriceCents = validLines.reduce(
+    (sum, line) => sum + checkoutItemLineCents(line.listPriceCents ?? line.priceCents ?? 0, line.quantity),
+    0,
+  );
+  const tradeDiscountCents = validLines.reduce((sum, line) => sum + (line.tradeDiscountCents ?? 0), 0);
+  const sellerNetCents = validLines.reduce(
+    (sum, line) => sum + (line.sellerNetCents ?? checkoutItemLineCents(line.priceCents ?? 0, line.quantity)),
+    0,
+  );
+  const conciergeFeeCents = tradeOrder && conciergeProjectId ? conciergeFeeOnSubtotal(subtotalCents) : 0;
   const shippingCents = rateGroups.reduce((sum, group) => {
     if (group.mode === "quoted") return sum + (group.quotedCents ?? 0);
     if (group.mode !== "calculated") return sum;
@@ -189,7 +214,7 @@ export default function CheckoutClient({
     shippingCents,
     insuranceCents,
   });
-  const totalCents = charges.totalCents + buyerServiceFeeCents;
+  const totalCents = charges.totalCents + buyerServiceFeeCents + conciergeFeeCents;
   const distinctSellers = new Set(validLines.map((l) => l.sellerName).filter(Boolean));
   const hasShippingLine = validLines.some(
     (l) => !(l.offersLocalPickup && fulfillmentFor(l.productId) === "PICKUP"),
@@ -231,6 +256,7 @@ export default function CheckoutClient({
               }
             : {}),
           ...(guest ? { guest: { email: guestEmail, firstName: guestName } } : {}),
+          ...(conciergeProjectId ? { conciergeProjectId } : {}),
           shipments: rateGroups
             .filter((group) => group.mode === "calculated")
             .map((group) => ({
@@ -459,7 +485,12 @@ export default function CheckoutClient({
                 )}
               </div>
               {line.priceCents != null && (
-                <div className="shrink-0 text-[var(--cream)]">
+                <div className="shrink-0 text-right text-[#FFEBE4]">
+                  {tradeOrder && (line.tradeDiscountCents ?? 0) > 0 ? (
+                    <div className="text-[0.72rem] text-[#D9A188] line-through">
+                      {formatPriceCents(checkoutItemLineCents(line.listPriceCents ?? line.priceCents, line.quantity))}
+                    </div>
+                  ) : null}
                   {formatPriceCents(checkoutItemLineCents(line.priceCents, line.quantity))}
                 </div>
               )}
@@ -475,30 +506,54 @@ export default function CheckoutClient({
         )}
       </div>
 
-      <aside className="h-fit border border-[var(--border)] bg-[var(--charcoal)] p-6">
-        <h2 className="mb-5 font-serif text-[1.2rem] text-[var(--cream)]">Order Total</h2>
+      <aside className="h-fit border border-[#C78A6E] bg-[#000000] p-6">
+        <h2 className="mb-5 font-serif text-[1.2rem] text-[#FFEBE4]">Order Total</h2>
+        <ConciergeProjectPicker
+          projects={projects}
+          value={conciergeProjectId}
+          onChange={(id) => {
+            setConciergeProjectId(id);
+            writeConciergeProjectId(id);
+          }}
+        />
+        {tradeOrder ? (
+          <div className="mb-6">
+            <TradeOrderBreakdown
+              listPriceCents={listPriceCents}
+              tradeDiscountCents={tradeDiscountCents}
+              tradePriceCents={charges.itemCents}
+              conciergeFeeCents={conciergeFeeCents}
+              shippingCents={charges.shippingCents}
+              insuranceCents={charges.insuranceCents}
+              sellerNetCents={sellerNetCents}
+              totalCents={totalCents}
+            />
+            <p className="mt-3 text-[0.72rem] text-[#ECB7A9]">No buyer service fee on trade orders. Payment is by card, up front.</p>
+          </div>
+        ) : (
         <dl className="mb-6 space-y-2 text-[0.85rem]">
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">Subtotal</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(charges.itemCents)}</dd>
+            <dt className="text-[#D9A188]">Subtotal</dt>
+            <dd className="text-[#FFEBE4]">{formatPriceCents(charges.itemCents)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(buyerServiceFeeCents)}</dd>
+            <dt className="text-[#D9A188]">{BUYER_FEE_LABEL}</dt>
+            <dd className="text-[#FFEBE4]">{formatPriceCents(buyerServiceFeeCents)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">Shipping</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(charges.shippingCents)}</dd>
+            <dt className="text-[#D9A188]">Shipping</dt>
+            <dd className="text-[#FFEBE4]">{formatPriceCents(charges.shippingCents)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">Shipping insurance</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(charges.insuranceCents)}</dd>
+            <dt className="text-[#D9A188]">Shipping insurance</dt>
+            <dd className="text-[#FFEBE4]">{formatPriceCents(charges.insuranceCents)}</dd>
           </div>
-          <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">
-            <dt className="text-[var(--cream)]">Total</dt>
-            <dd className="grad-text">{formatPriceCents(totalCents)}</dd>
+          <div className="flex justify-between border-t border-[#C78A6E] pt-2 font-semibold">
+            <dt className="text-[#FFFFFF]">Total</dt>
+            <dd className="text-[#C78A6E]">{formatPriceCents(totalCents)}</dd>
           </div>
         </dl>
+        )}
 
         {error && <div className="form-error">{error}</div>}
 

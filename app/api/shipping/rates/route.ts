@@ -25,6 +25,8 @@ import {
   type ServiceLevel,
 } from "@/lib/shipping";
 import { getTrackingProvider } from "@/lib/tracking-provider";
+import { tradeCheckoutExempt } from "@/lib/trade-program";
+import { priceTradeLine } from "@/lib/trade-pricing";
 
 interface RatesBody {
   items?: Array<{ productId?: string; quantity?: number; fulfillmentMethod?: string }>;
@@ -83,13 +85,26 @@ export async function POST(request: NextRequest) {
     orderBy: { quotedAt: "desc" },
   });
 
+  const tradeProfile = await prisma.tradeProfile.findUnique({
+    where: { userId: user.id },
+    select: { approvalStatus: true },
+  });
+  const tradeOrder = tradeCheckoutExempt(tradeProfile);
+
   const lines = [];
   for (const item of items) {
     const product = byId.get(item.productId);
     if (!product || item.fulfillment !== "SHIP" || !sellerListingsArePublic(product.sellerProfile)) continue;
     const sellerName = sellerDisplayName(product.sellerProfile);
     const serviceLevel: ServiceLevel = product.serviceLevel === "EXPEDITED" ? "expedited" : "ground";
-    const merchandiseCents = declaredValueCents(product.priceCents, item.quantity);
+    const priced = priceTradeLine({
+      listUnitPriceCents: product.priceCents,
+      quantity: item.quantity,
+      tradeOrder,
+      tradeDiscountEnabled: product.tradeDiscountEnabled,
+      tradeDiscountPercent: product.tradeDiscountPercent,
+    });
+    const merchandiseCents = declaredValueCents(priced.unitPriceCents, item.quantity);
     const base = {
       productId: product.id,
       sellerProfileId: product.sellerProfileId,

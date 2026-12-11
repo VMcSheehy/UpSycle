@@ -31,6 +31,7 @@ import { checkoutEventShouldFulfill } from "@/lib/stripe-events";
 import { attachOrderShipments } from "@/lib/order-shipments";
 import { cardLast4FromPaymentMethod } from "@/lib/invoice";
 import { sendOrderEmail } from "@/lib/order-email";
+import { notifySellersOfTradeOrder } from "@/lib/seller-trade-email";
 import { logError } from "@/lib/log";
 import { getSiteUrl } from "@/lib/site-url";
 import {
@@ -39,6 +40,7 @@ import {
   snapshotFromSubscription,
 } from "@/lib/stripe-subscription-sync";
 import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
+import { breakdownFromLines } from "@/lib/trade-pricing";
 import { syncConnectAccount } from "@/lib/connect-account-sync";
 import { ensureOrderThreads } from "@/lib/messages/threads";
 import { fulfillCommissionDeposit } from "@/lib/messages/commission";
@@ -201,6 +203,9 @@ async function handleCartCheckout(
         shippingAddressId: pending.shippingAddressId,
         totalAmountCents: pending.totalAmountCents,
         buyerServiceFeeCents: pending.buyerServiceFeeCents,
+        tradeOrder: pending.tradeOrder,
+        conciergeProjectId: pending.conciergeProjectId,
+        conciergeFeeCents: pending.conciergeFeeCents,
         lines: parseStoredCartLines(pending.linesJson),
         status: pending.status,
         stripePaymentId: pending.stripePaymentId,
@@ -238,6 +243,7 @@ async function handleCartCheckout(
     await sendConnectTransfersForOrder(result.orderId);
     await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
     await notifyOrderPlaced(result.orderId, result.refundedCents);
+    await notifySellersOfTradeOrder(result.orderId);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });
   } catch (err) {
     console.error("Failed to record order after Stripe payment confirmation:", err, {
@@ -316,8 +322,18 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
         id: true,
         totalAmountCents: true,
         buyerServiceFeeCents: true,
+        tradeOrder: true,
+        conciergeFeeCents: true,
         buyer: { select: { email: true } },
-        items: { select: { unitPriceCents: true, quantity: true, shippingCostCents: true } },
+        items: {
+          select: {
+            unitPriceCents: true,
+            listUnitPriceCents: true,
+            quantity: true,
+            commissionCents: true,
+            shippingCostCents: true,
+          },
+        },
       },
     });
     if (!order?.buyer.email) return;
@@ -339,6 +355,14 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
       shippingCents: shipping,
       totalAmountCents: order.totalAmountCents,
       invoiceUrl,
+      tradeBreakdown: order.tradeOrder
+        ? breakdownFromLines({
+            tradeOrder: true,
+            conciergeFeeCents: order.conciergeFeeCents,
+            buyerServiceFeeCents: order.buyerServiceFeeCents,
+            lines: order.items,
+          })
+        : null,
     });
   } catch (err) {
     logError("order-email.placed", err, { orderId });

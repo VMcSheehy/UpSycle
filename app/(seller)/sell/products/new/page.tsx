@@ -6,6 +6,7 @@ import { PACKAGE_PRESETS, type ParcelCarrier } from "@/lib/shipping";
 import { maxListingPhotos } from "@/lib/validation/product";
 import { requireSellerPageAuth, sellerAuthFailureMessage } from "@/lib/seller-auth";
 import ProductForm, { type CategoryOption, type ShippingDefaults } from "@/components/seller/ProductForm";
+import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 
 export const metadata: Metadata = {
   title: "Add a Product — UpSycle Market",
@@ -55,6 +56,10 @@ export default async function NewProductPage() {
     name: c.name,
     parentName: c.parent?.name ?? "Other",
   }));
+  const disclosure = await prisma.sellerProfile.findUnique({
+    where: { id: auth.seller.sellerProfileId },
+    select: { tradeDisclosureAcknowledgedAt: true },
+  });
 
   const [profile, presets] = await Promise.all([
     prisma.sellerShippingProfile.findUnique({ where: { sellerProfileId: auth.seller.sellerProfileId } }),
@@ -115,6 +120,7 @@ export default async function NewProductPage() {
           15, 10, or 5.
         </p>
       </div>
+      <TradeDisclosurePanel acknowledged={Boolean(disclosure?.tradeDisclosureAcknowledgedAt)} />
       <ProductForm
         categories={categories}
         maxPhotos={auth.ok ? maxListingPhotos(auth.seller.tier) : undefined}

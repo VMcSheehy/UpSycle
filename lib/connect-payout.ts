@@ -22,7 +22,15 @@ export async function sendConnectTransfersForOrder(orderId: string): Promise<voi
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
-      items: { select: { sellerProfileId: true, unitPriceCents: true, quantity: true, shippingStatus: true } },
+      items: {
+        select: {
+          sellerProfileId: true,
+          unitPriceCents: true,
+          quantity: true,
+          commissionCents: true,
+          shippingStatus: true,
+        },
+      },
     },
   });
   if (!order?.stripePaymentId) return;

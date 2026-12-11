@@ -146,6 +146,7 @@ export async function sendOrderEmail(input: {
   pieceNames?: string[];
   carrier?: string | null;
   estimatedDelivery?: string | null;
+  tradeBreakdown?: import("@/lib/trade-pricing").OrderMoneyBreakdown | null;
 }): Promise<"sent" | "skipped" | "failed"> {
   const content = orderEmailContent(input);
   if (isDemoMode()) {

@@ -30,6 +30,7 @@ export default function GalleryApplyForm() {
   const [foundingClaim, setFoundingClaim] = useState(false);
   const [consignmentConfirmed, setConsignmentConfirmed] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [tradeDisclosureAcknowledged, setTradeDisclosureAcknowledged] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const count = Number.parseInt(artistCount, 10) || 0;
@@ -78,6 +79,7 @@ export default function GalleryApplyForm() {
         billingInterval: interval,
         foundingClaim,
         acceptedTerms,
+        tradeDisclosureAcknowledged,
         samplePhotoUrls: photos,
       }),
     });
@@ -139,11 +141,32 @@ export default function GalleryApplyForm() {
       <GalleryPlanPicker interval={interval} onChange={setInterval} artistCount={count} selected={plan} onSelect={setPlan} />
       <label className="flex gap-3 text-sm"><input type="checkbox" checked={foundingClaim} onChange={(e) => setFoundingClaim(e.target.checked)} /> Claim a Founding Gallery place, if one of the first 20 remains.</label>
       <label className="flex gap-3 text-sm"><input type="checkbox" checked={consignmentConfirmed} onChange={(e) => setConsignmentConfirmed(e.target.checked)} /> I hold a consignment agreement with each artist.</label>
+      <div className="border border-[#C78A6E] bg-[#000000] p-4 text-[#FFEBE4]">
+        <h2 className="font-serif text-2xl text-[#FFFFFF]">Selling to the trade</h2>
+        <p className="mt-3 text-sm font-light leading-relaxed text-[#ECB7A9]">
+          Approved interior designers and trade members buy at the trade price: the list price minus the
+          discount you set on each piece (10–25%, default 15%). UpSycle keeps 10% of the trade price on
+          trade orders only, taken from the gallery payout. Regular sales have 0% commission. You can turn
+          trade pricing off for a piece. The buyer pays shipping.{" "}
+          <Link href="/sell#selling-to-the-trade" className="text-[#D9A188] underline">
+            Full explanation
+          </Link>
+        </p>
+        <label className="mt-4 flex items-start gap-3 text-sm leading-relaxed">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={tradeDisclosureAcknowledged}
+            onChange={(event) => setTradeDisclosureAcknowledged(event.target.checked)}
+          />
+          <span>I understand that trade members buy at my trade discount and UpSycle keeps 10% of the trade price on trade orders</span>
+        </label>
+      </div>
       <label className="flex gap-3 text-sm">
         <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
         <span>I agree to the <Link href="/terms" className="underline">Terms</Link>, the <Link href="/terms/gallery" className="underline">Gallery Agreement</Link>, and the <Link href="/privacy" className="underline">Privacy Policy</Link>.</span>
       </label>
-      <button className="btn-primary" type="submit" disabled={submitting || !acceptedTerms || !consignmentConfirmed}>{submitting ? "Submitting…" : "Submit gallery application"}</button>
+      <button className="btn-primary" type="submit" disabled={submitting || !acceptedTerms || !consignmentConfirmed || !tradeDisclosureAcknowledged}>{submitting ? "Submitting…" : "Submit gallery application"}</button>
     </form>
   );
 }

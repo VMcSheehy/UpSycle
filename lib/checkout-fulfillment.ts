@@ -1,6 +1,7 @@
 import type { Attribution } from "@/lib/attribution";
 import { orderTotalCents, paymentIsPaidAndMatches, type StoredCartLine } from "@/lib/stored-cart";
 import { publicSellerWhere } from "@/lib/public-catalog";
+import { conciergeFeeOnSubtotal } from "@/lib/trade-pricing";
 
 export interface PendingCheckoutState {
   status: "OPEN" | "FULFILLED" | "REFUNDED";
@@ -21,6 +22,9 @@ export interface CreateOrderInput {
   shippingAddressId: string | null;
   totalAmountCents: number;
   buyerServiceFeeCents: number;
+  tradeOrder?: boolean;
+  conciergeProjectId?: string | null;
+  conciergeFeeCents?: number;
   stripePaymentId: string;
   lines: StoredCartLine[];
   attribution?: Attribution | null;
@@ -55,6 +59,9 @@ export interface CartFulfillmentInput {
     shippingAddressId: string | null;
     totalAmountCents: number;
     buyerServiceFeeCents?: number;
+    tradeOrder?: boolean;
+    conciergeProjectId?: string | null;
+    conciergeFeeCents?: number;
     lines: StoredCartLine[] | null;
     attribution?: Attribution | null;
   };
@@ -164,8 +171,13 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
     // A partial stock refund returns only the missing lines. The fee stays
     // on the order because the rest of the order was still purchased.
     const buyerServiceFeeCents = pending.buyerServiceFeeCents ?? 0;
+    const originalConcierge = pending.conciergeFeeCents ?? 0;
+    const fulfilledSubtotal = fulfilled.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
+    const keptConcierge =
+      originalConcierge > 0 && fulfilled.length > 0 ? conciergeFeeOnSubtotal(fulfilledSubtotal) : 0;
+    const conciergeRefund = Math.max(0, originalConcierge - keptConcierge);
     const refundDueCents =
-      orderTotalCents(skipped) + (fulfilled.length === 0 ? buyerServiceFeeCents : 0);
+      orderTotalCents(skipped) + (fulfilled.length === 0 ? buyerServiceFeeCents : 0) + conciergeRefund;
     if (fulfilled.length === 0) {
       await tx.savePending({
         status: "REFUNDED",
@@ -179,8 +191,11 @@ export async function fulfillPaidCart(input: CartFulfillmentInput): Promise<Cart
     const order = await tx.createOrder({
       buyerId: pending.buyerId,
       shippingAddressId: pending.shippingAddressId,
-      totalAmountCents: orderTotalCents(fulfilled) + buyerServiceFeeCents,
+      totalAmountCents: orderTotalCents(fulfilled) + buyerServiceFeeCents + keptConcierge,
       buyerServiceFeeCents,
+      tradeOrder: pending.tradeOrder === true,
+      conciergeProjectId: pending.conciergeProjectId ?? null,
+      conciergeFeeCents: keptConcierge,
       stripePaymentId,
       lines: fulfilled,
       attribution: pending.attribution ?? null,

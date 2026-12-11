@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { PlacementPageType } from "@prisma/client";
 import AnnualCostComparison from "@/components/plans/AnnualCostComparison";
 import PlanPricing from "@/components/sell/PlanPricing";
+import SellingToTheTrade from "@/components/trade/SellingToTheTrade";
 import { PAID_SLOT_PRICE_CENTS, placementCycleSavingsCents, placementSlotPriceCents } from "@/lib/placement";
 import { TRIAL_DAYS, formatTierPrice, sellerApplyHref, sellerFaqItems, startingPlan } from "@/lib/tiers";
 
@@ -10,7 +11,7 @@ const fromPrice = formatTierPrice(startingPlan().monthlyPriceCents);
 
 export const metadata: Metadata = {
   title: "Sell on UpSycle — UpSycle Market",
-  description: `Open a shop on UpSycle, a curated fine-art marketplace. Plans from ${fromPrice}/mo, with a ${TRIAL_DAYS}-day free trial. Artists pay a flat monthly plan and no commission on sales.`,
+    description: `Open a shop on UpSycle, a curated fine-art marketplace. Plans from ${fromPrice}/mo, with a ${TRIAL_DAYS}-day free trial. Regular sales have no commission. Trade orders keep 10% of the trade price from the payout.`,
   alternates: { canonical: "/sell" },
   openGraph: {
     title: "Sell on UpSycle",
@@ -39,7 +40,7 @@ const steps = [
   {
     num: "04",
     title: "Get paid",
-    body: "Buyers check out on UpSycle. Your plan is a flat monthly or annual price, with no per-sale commission.",
+    body: "Buyers check out on UpSycle. Your plan is a flat monthly or annual price. Regular sales have no commission. On a trade order, UpSycle keeps 10% of the trade price from your payout.",
   },
 ];
 
@@ -149,6 +150,8 @@ export default function SellPage() {
       </section>
 
       <PlanPricing />
+
+      <SellingToTheTrade />
 
       <section className="px-6 pb-16 md:px-14">
         <div className="sec-max">

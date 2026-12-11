@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/hooks/useCart";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
+import { readConciergeProjectId, writeConciergeProjectId } from "@/lib/concierge-selection";
 import { formatPriceCents } from "@/lib/format";
+import { conciergeFeeOnSubtotal } from "@/lib/trade-pricing";
+import { ConciergeProjectPicker, type OpenConciergeProject } from "@/components/trade/ConciergeProjectPicker";
+import { TradeOrderBreakdown } from "@/components/trade/TradeOrderBreakdown";
 
 interface ResolvedLine {
   productId: string;
@@ -14,6 +18,9 @@ interface ResolvedLine {
   photoUrl?: string | null;
   sellerName?: string;
   priceCents?: number;
+  listPriceCents?: number;
+  tradeDiscountCents?: number;
+  sellerNetCents?: number;
   shippingCostCents?: number;
   shippingMode?: "live" | "unavailable" | "white_glove";
   handlingLabel?: string;
@@ -26,6 +33,9 @@ export default function CartPageClient() {
   const { items, hydrated, updateQuantity, removeFromCart } = useCart();
   const [lines, setLines] = useState<ResolvedLine[]>([]);
   const [buyerServiceFeeCents, setBuyerServiceFeeCents] = useState(0);
+  const [tradeOrder, setTradeOrder] = useState(false);
+  const [projects, setProjects] = useState<OpenConciergeProject[]>([]);
+  const [conciergeProjectId, setConciergeProjectId] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -47,6 +57,11 @@ export default function CartPageClient() {
         if (!cancelled) {
           setLines(data.lines ?? []);
           setBuyerServiceFeeCents(Number.isInteger(data.buyerServiceFeeCents) ? data.buyerServiceFeeCents : 0);
+          setTradeOrder(data.tradeOrder === true);
+          const open = Array.isArray(data.openConciergeProjects) ? data.openConciergeProjects : [];
+          setProjects(open);
+          const stored = readConciergeProjectId();
+          setConciergeProjectId(open.some((project: OpenConciergeProject) => project.id === stored) ? stored : "");
         }
       })
       .catch(() => {
@@ -81,8 +96,18 @@ export default function CartPageClient() {
 
   const validLines = lines.filter((l) => l.priceCents != null);
   const subtotalCents = validLines.reduce((sum, l) => sum + (l.priceCents ?? 0) * l.quantity, 0);
+  const listPriceCents = validLines.reduce(
+    (sum, line) => sum + (line.listPriceCents ?? line.priceCents ?? 0) * line.quantity,
+    0,
+  );
+  const tradeDiscountCents = validLines.reduce((sum, line) => sum + (line.tradeDiscountCents ?? 0), 0);
+  const sellerNetCents = validLines.reduce(
+    (sum, line) => sum + (line.sellerNetCents ?? (line.priceCents ?? 0) * line.quantity),
+    0,
+  );
+  const conciergeFeeCents = tradeOrder && conciergeProjectId ? conciergeFeeOnSubtotal(subtotalCents) : 0;
   const quoteOnly = validLines.some((line) => line.shippingMode === "white_glove");
-  const totalCents = subtotalCents + buyerServiceFeeCents;
+  const totalCents = subtotalCents + buyerServiceFeeCents + conciergeFeeCents;
   const hasUnavailable = lines.some((l) => !l.priceCents || l.available === false);
 
   return (
@@ -142,7 +167,12 @@ export default function CartPageClient() {
             </select>
 
             {line.priceCents != null && (
-              <div className="w-24 text-right font-serif text-[1rem] text-[var(--cream)]">
+              <div className="w-28 text-right font-serif text-[1rem] text-[#FFEBE4]">
+                {tradeOrder && (line.tradeDiscountCents ?? 0) > 0 ? (
+                  <div className="text-[0.72rem] font-light text-[#D9A188] line-through">
+                    {formatPriceCents((line.listPriceCents ?? line.priceCents) * line.quantity)}
+                  </div>
+                ) : null}
                 {formatPriceCents(line.priceCents * line.quantity)}
               </div>
             )}
@@ -158,28 +188,52 @@ export default function CartPageClient() {
         ))}
       </div>
 
-      <aside className="h-fit border border-[var(--border)] bg-[var(--charcoal)] p-6">
-        <h2 className="mb-5 font-serif text-[1.2rem] text-[var(--cream)]">Order Summary</h2>
+      <aside className="h-fit border border-[#C78A6E] bg-[#000000] p-6">
+        <h2 className="mb-5 font-serif text-[1.2rem] text-[#FFEBE4]">Order Summary</h2>
+        <ConciergeProjectPicker
+          projects={projects}
+          value={conciergeProjectId}
+          onChange={(id) => {
+            setConciergeProjectId(id);
+            writeConciergeProjectId(id);
+          }}
+        />
+        {tradeOrder ? (
+          <div className="mb-6">
+            <TradeOrderBreakdown
+              listPriceCents={listPriceCents}
+              tradeDiscountCents={tradeDiscountCents}
+              tradePriceCents={subtotalCents}
+              conciergeFeeCents={conciergeFeeCents}
+              shippingCents={0}
+              sellerNetCents={sellerNetCents}
+              totalCents={totalCents}
+              shippingNote={quoteOnly ? "Quoted before shipment" : "Calculated at checkout"}
+            />
+            <p className="mt-3 text-[0.72rem] text-[#ECB7A9]">No buyer service fee on trade orders.</p>
+          </div>
+        ) : (
         <dl className="mb-6 space-y-2 text-[0.85rem]">
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">Subtotal</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(subtotalCents)}</dd>
+            <dt className="text-[#D9A188]">Subtotal</dt>
+            <dd className="text-[#FFEBE4]">{formatPriceCents(subtotalCents)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">{BUYER_FEE_LABEL}</dt>
-            <dd className="text-[var(--cream)]">{formatPriceCents(buyerServiceFeeCents)}</dd>
+            <dt className="text-[#D9A188]">{BUYER_FEE_LABEL}</dt>
+            <dd className="text-[#FFEBE4]">{formatPriceCents(buyerServiceFeeCents)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-[var(--muted)]">Shipping</dt>
-            <dd className="text-[var(--cream)]">
+            <dt className="text-[#D9A188]">Shipping</dt>
+            <dd className="text-[#FFEBE4]">
               {quoteOnly ? "Quoted before shipment" : "Calculated at checkout"}
             </dd>
           </div>
-          <div className="flex justify-between border-t border-[var(--border)] pt-2 font-semibold">
-            <dt className="text-[var(--cream)]">Total</dt>
-            <dd className="grad-text">{formatPriceCents(totalCents)}</dd>
+          <div className="flex justify-between border-t border-[#C78A6E] pt-2 font-semibold">
+            <dt className="text-[#FFFFFF]">Total</dt>
+            <dd className="text-[#C78A6E]">{formatPriceCents(totalCents)}</dd>
           </div>
         </dl>
+        )}
 
         {hasUnavailable && (
           <p className="form-error mb-4 !mb-4">
