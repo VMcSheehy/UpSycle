@@ -763,7 +763,7 @@ async function seedApplicationQueue() {
       findings: [
         { rule: "Original work", detail: "Listings repeat a catalog shared with other shops.", url: "https://tessline.example" },
       ],
-      rulesFailed: ["Original work"],
+      rulesFailed: ["original_work"],
       checkedAt: ago(6),
       events: [
         { action: "SUBMITTED", actor: "system", createdAt: ago(6) },
@@ -786,7 +786,7 @@ async function seedApplicationQueue() {
       confidence: VettingConfidence.HIGH,
       summary: "The first links did not show a consistent studio.",
       findings: [{ rule: "Verifiable presence", detail: "The old site and Instagram used different names." }],
-      rulesFailed: ["Verifiable presence"],
+      rulesFailed: ["verifiable_presence"],
       checkedAt: ago(8),
       appealMessage: "The earlier links were old. I show at two rooms now, and the studio site is current.",
       appealLinks: ["https://idapell.example", "https://instagram.com/idapell.example"],
@@ -864,6 +864,7 @@ async function seedApplicationQueue() {
         summary: row.summary,
         findings: row.findings,
         rulesFailed: row.rulesFailed ?? [],
+        originalWorkAttested: true,
         checkedAt: row.checkedAt,
         checkedBy: row.checkedAt ? "Vivian" : null,
         appealMessage: row.appealMessage,

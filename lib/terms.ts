@@ -1,10 +1,10 @@
 // Terms versions recorded at signup. The pages are placeholders until counsel
 // writes the agreements. A newer version forces a fresh acceptance.
 
-export const TERMS_VERSION = "2026-08-25";
+export const TERMS_VERSION = "2026-12-11";
 export const PRIVACY_VERSION = "2026-08-25";
-export const SELLER_AGREEMENT_VERSION = "2026-12-03";
-export const GALLERY_AGREEMENT_VERSION = "2026-12-03";
+export const SELLER_AGREEMENT_VERSION = "2026-12-11";
+export const GALLERY_AGREEMENT_VERSION = "2026-12-11";
 export const TRADE_TERMS_VERSION = "2026-12-03";
 
 export type TermsDocument =

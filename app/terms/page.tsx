@@ -38,6 +38,7 @@ const toc: LegalTocItem[] = [
   { id: "california", label: "California Users & Residents" },
   { id: "misc", label: "Miscellaneous" },
   { id: "seller-approval", label: "Seller Approval" },
+  { id: "original-work", label: "Original Work" },
   { id: "no-resale", label: "No Resale, Commercial & Large-Production Goods" },
   { id: "third-party-marketing", label: "Third-Party Marketing on Site" },
   { id: "seller-buyer", label: "Seller Interaction with Buyer" },
@@ -50,14 +51,14 @@ export default function TermsPage() {
       eyebrow="UpSycle Market"
       title="Terms & Conditions"
       effectiveDate="August 25, 2026"
-      lastUpdated="August 25, 2026"
+      lastUpdated="December 11, 2026"
       toc={toc}
     >
       <LegalSection id="agreement" num="01" title="Agreement to These Terms">
         <p>
           We are <strong>UpSycle Market LLC</strong> (&ldquo;Company,&rdquo; &ldquo;we,&rdquo;
           &ldquo;us,&rdquo; &ldquo;our&rdquo;), a company registered in California, United States
-          at 3020 Alta Vista Dr, Fallbrook, CA 92028.
+          at 3020 Alta Vista Dr., Fallbrook, CA 92028.
         </p>
         <p>
           We operate the website{" "}
@@ -70,9 +71,9 @@ export default function TermsPage() {
           provide a marketplace for independent sellers to market their work.
         </p>
         <p>
-          You can contact us by phone at (760) 695-2784, email at{" "}
+          You can contact us by phone at (442) 419-0834, email at{" "}
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>, or by mail
-          to 3020 Alta Vista Dr, Fallbrook, CA 92028, United States.
+          to 3020 Alta Vista Dr., Fallbrook, CA 92028, United States.
         </p>
         <p>
           These Legal Terms constitute a legally binding agreement made between you, whether
@@ -235,6 +236,11 @@ export default function TermsPage() {
           </li>
           <li>warrant and represent that your Submissions and/or Contributions do not constitute confidential information.</li>
         </ul>
+        <p>
+          Artwork, listings, and application samples must be original work created by the artist.
+          AI-generated work, including work made with AI assistance, is not permitted, whether or not
+          it is disclosed. We may remove such a listing and may remove the account.
+        </p>
         <p>
           You are solely responsible for your Submissions and/or Contributions and you expressly
           agree to reimburse us for any and all losses that we may suffer because of your breach of
@@ -984,7 +990,7 @@ export default function TermsPage() {
           If you have any questions or need assistance regarding our SMS communications, please
           reply with the keyword HELP. You can also email us at{" "}
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a> or call at
-          (760) 695-2784.
+          (442) 419-0834.
         </p>
       </LegalSection>
 
@@ -1022,7 +1028,16 @@ export default function TermsPage() {
         <p>All sellers will be approved based on authenticity and quality.</p>
       </LegalSection>
 
-      <LegalSection id="no-resale" num="33" title="No Resale, Commercial & Large-Production Goods">
+      <LegalSection id="original-work" num="33" title="Original Work">
+        <p>
+          UpSycle Market accepts only original work created by the artist. AI-generated work is not
+          permitted. This includes work made with AI assistance, whether or not the seller discloses
+          it. A listing found to be AI-generated will be removed and may lead to removal of the
+          seller&apos;s account and subscription, without advance notice.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="no-resale" num="34" title="No Resale, Commercial & Large-Production Goods">
         <p>
           If a seller is promoting resale, commercial, and/or large-production goods, UpSycle Market
           has the right to remove the seller from the Site and revoke their subscription with no
@@ -1030,15 +1045,15 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="third-party-marketing" num="34" title="Third-Party Marketing on Site">
+      <LegalSection id="third-party-marketing" num="35" title="Third-Party Marketing on Site">
         <p>Third-party marketing is prohibited unless approved by UpSycle Market.</p>
       </LegalSection>
 
-      <LegalSection id="seller-buyer" num="35" title="Seller Interaction with Buyer">
+      <LegalSection id="seller-buyer" num="36" title="Seller Interaction with Buyer">
         <p>Sellers are prohibited from contacting UpSycle Market customers to sell goods outside of UpSycle Market.</p>
       </LegalSection>
 
-      <LegalSection id="contact" num="36" title="Contact Us">
+      <LegalSection id="contact" num="37" title="Contact Us">
         <p>
           In order to resolve a complaint regarding the Services or to receive further information
           regarding use of the Services, please contact us at:
@@ -1046,13 +1061,13 @@ export default function TermsPage() {
         <p>
           UpSycle Market LLC
           <br />
-          3020 Alta Vista Dr
+          3020 Alta Vista Dr.
           <br />
           Fallbrook, CA 92028
           <br />
           United States
           <br />
-          Phone: (760) 695-2784
+          Phone: (442) 419-0834
           <br />
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>
         </p>

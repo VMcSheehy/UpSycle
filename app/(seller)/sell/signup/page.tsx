@@ -11,7 +11,7 @@ import { isSellerTierId, parseBillingInterval, sellerApplyHref } from "@/lib/tie
 export const metadata: Metadata = {
   title: "Sell on UpSycle Market — Seller Signup",
   description:
-    "Apply to open a shop on UpSycle Market. Every seller is hand-vetted before their shop goes live.",
+    "Apply to open a shop on UpSycle Market. Every seller is hand-vetted before their shop goes live. AI-generated work is not permitted.",
 };
 
 // Always fetched live — branches on the current session (see below).
@@ -102,6 +102,7 @@ export default async function SellerSignupPage({
         <p className="mx-auto max-w-xl text-[0.95rem] font-light leading-loose text-[var(--muted2)]">
           UpSycle Market hand-vets every seller. Tell us about your work below — your account
           will be created in a pending state until an admin reviews your application.
+          UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted.
         </p>
       </div>
       <SellerSignupForm existingAccount={existingAccount} initialTier={initialTier} initialInterval={initialInterval} />

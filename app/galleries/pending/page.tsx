@@ -22,6 +22,7 @@ export default async function GalleryPendingPage() {
       <h1 className="sec-title">Your gallery is under review</h1>
       <p className="mx-auto mb-8 max-w-xl text-[var(--muted2)]">
         We look at the gallery, the website, and the representative works. Each artist is reviewed individually after the gallery is approved.
+        UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted.
       </p>
       {applications.length > 0 ? (
         <div className="mb-8 space-y-4 text-left">

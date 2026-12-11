@@ -1,5 +1,6 @@
 import { isArtFormId, isTradeProjectType } from "@/lib/art-forms";
 import { galleryPlanBandMessage, isGalleryPlanId, planFitsArtistCount, rosterFitsPlan } from "@/lib/gallery-plans";
+import { GALLERY_ORIGINAL_WORK_REQUIRED } from "@/lib/original-work";
 import { isValidEmail, isValidUrl } from "@/lib/validation/sellerSignup";
 
 export interface GalleryApplicationInput {
@@ -23,6 +24,7 @@ export interface GalleryApplicationInput {
   foundingClaim?: boolean;
   acceptedTerms?: boolean;
   tradeDisclosureAcknowledged?: boolean;
+  originalWorkAttested?: boolean;
   samplePhotoUrls?: string[];
 }
 
@@ -66,6 +68,7 @@ export function validateGalleryApplication(input: GalleryApplicationInput): stri
   if (input.tradeDisclosureAcknowledged !== true) {
     errors.push("Please acknowledge selling to the trade before you apply.");
   }
+  if (input.originalWorkAttested !== true) errors.push(GALLERY_ORIGINAL_WORK_REQUIRED);
   const photos = (input.samplePhotoUrls ?? []).filter((url) => url.trim());
   if (photos.length !== 5) errors.push("Exactly 5 representative photographs are required.");
   else if (photos.some((url) => !isValidUrl(url))) errors.push("One or more photographs failed to upload.");

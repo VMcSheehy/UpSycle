@@ -53,7 +53,7 @@ export default async function CategoryBrowsePage({ params, searchParams }: Categ
 
   return (
     <BrowseCatalog
-      eyebrow="Shop by craft"
+      eyebrow="Shop by medium"
       headingLead="Browsing"
       title={category.name}
       breadcrumbs={[{ label: "Browse", href: "/browse" }, { label: category.name }]}

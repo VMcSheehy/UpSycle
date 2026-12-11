@@ -6,6 +6,7 @@ import { useState } from "react";
 import { uploadViaPresignedPost } from "@/lib/browser-upload";
 
 import { centsToDollarsInput, dollarsToCents } from "@/lib/format";
+import { LISTING_ORIGINAL_WORK_ATTESTATION } from "@/lib/original-work";
 import { PACKAGE_PRESETS, type ParcelCarrier, type ServiceLevel } from "@/lib/shipping";
 import {
   TRADE_DISCOUNT_DEFAULT_PERCENT,
@@ -75,6 +76,7 @@ export interface ExistingProduct {
   inventoryCount: number;
   categoryId: string;
   proofOfHandcraftedUrl: string;
+  originalWorkAttested?: boolean;
   photos: { url: string }[];
 }
 
@@ -228,6 +230,7 @@ export default function ProductForm({
       : { ...emptySlot },
   );
 
+  const [originalWorkAttested, setOriginalWorkAttested] = useState(product?.originalWorkAttested ?? false);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -323,6 +326,7 @@ export default function ProductForm({
       categoryId,
       proofOfHandcraftedUrl: proof.uploadedUrl ?? "",
       photoUrls: photos.map((p) => p.uploadedUrl ?? ""),
+      originalWorkAttested,
     };
 
     const errors = validateProductInput(payload, {
@@ -773,10 +777,10 @@ export default function ProductForm({
         )}
       </div>
 
-      {/* PROOF OF HANDCRAFTED */}
+      {/* PROCESS PHOTOGRAPH */}
       <div className={sectionClass}>
         <h2 className={sectionHeadingClass}>
-          Proof of Handcrafted <span className="text-[var(--rg-core)]">*</span>
+          Process photograph <span className="text-[var(--rg-core)]">*</span>
         </h2>
         <p className="mb-4 text-[0.78rem] font-light text-[var(--muted2)]">
           A photo of the piece in progress, in your studio. Not shown to buyers; used
@@ -787,7 +791,7 @@ export default function ProductForm({
             // eslint-disable-next-line @next/next/no-img-element -- local blob:/S3 preview URL, next/image can't optimize these
             <img
               src={proof.previewUrl}
-              alt="Proof of handcrafted"
+              alt="Process photograph"
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
@@ -805,7 +809,7 @@ export default function ProductForm({
               accept="image/jpeg,image/png,image/webp"
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               onChange={(e) => handleProofSelect(e.target.files)}
-              aria-label="Upload proof of handcrafted"
+              aria-label="Upload a process photograph"
             />
           )}
 
@@ -833,7 +837,7 @@ export default function ProductForm({
               type="button"
               className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[rgba(0,0,0,0.7)] text-[0.65rem] text-[var(--cream)]"
               onClick={() => setProof({ ...emptySlot })}
-              aria-label="Remove proof of handcrafted upload"
+              aria-label="Remove the process photograph"
             >
               ✕
             </button>
@@ -841,10 +845,21 @@ export default function ProductForm({
         </div>
       </div>
 
+      <label className="mb-6 flex items-start gap-3 text-sm font-light leading-relaxed text-[var(--muted2)]">
+        <input
+          type="checkbox"
+          className="mt-1 accent-[var(--rg-core)]"
+          checked={originalWorkAttested}
+          onChange={(e) => setOriginalWorkAttested(e.target.checked)}
+          required
+        />
+        <span>{LISTING_ORIGINAL_WORK_ATTESTATION}</span>
+      </label>
+
       <button
         type="submit"
         className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={submitting}
+        disabled={submitting || !originalWorkAttested}
       >
         {submitting ? "Saving…" : isEdit ? "Save Changes" : "Create Listing"}
       </button>

@@ -80,11 +80,19 @@ export default function ShippingPolicyPage() {
       </LegalSection>
 
       <LegalSection id="contact" num="05" title="Contact Us About This Policy">
-        <p>If you have any further questions or comments, you may contact us by:</p>
+        <p>If you have any further questions or comments, you may contact us at:</p>
         <p>
+          UpSycle Market LLC
+          <br />
+          3020 Alta Vista Dr.
+          <br />
+          Fallbrook, CA 92028
+          <br />
+          United States
+          <br />
           Email: <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>
           <br />
-          Phone: (760) 695-2784
+          Phone: (442) 419-0834
         </p>
       </LegalSection>
     </LegalPageLayout>

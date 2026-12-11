@@ -16,6 +16,7 @@ import {
   type BillingInterval,
   type SellerTierId,
 } from "@/lib/tiers";
+import { ARTIST_ORIGINAL_WORK_ATTESTATION } from "@/lib/original-work";
 import {
   type AddressInput,
   MAX_STORY_LENGTH,
@@ -84,6 +85,7 @@ export default function SellerSignupForm({
   const [exhibitions, setExhibitions] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [tradeDisclosureAcknowledged, setTradeDisclosureAcknowledged] = useState(false);
+  const [originalWorkAttested, setOriginalWorkAttested] = useState(false);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [socialMediaUrls, setSocialMediaUrls] = useState<string[]>([""]);
   const [expectedMonthlySales, setExpectedMonthlySales] = useState("");
@@ -200,6 +202,7 @@ export default function SellerSignupForm({
       exhibitions: exhibitions.trim() || undefined,
       acceptedTerms,
       tradeDisclosureAcknowledged,
+      originalWorkAttested,
       tier,
       billingInterval,
       referralEmail: referralEmail.trim() || undefined,
@@ -420,7 +423,7 @@ export default function SellerSignupForm({
             className={inputClass}
             value={story}
             onChange={(e) => setStory(e.target.value)}
-            placeholder="I've been upcycling reclaimed wood into furniture since..."
+            placeholder="I have been making furniture from reclaimed wood since..."
           />
         </div>
 
@@ -691,6 +694,17 @@ export default function SellerSignupForm({
         </label>
       </div>
 
+      <label className="mb-4 flex items-start gap-3 text-sm font-light leading-relaxed text-[var(--muted2)]">
+        <input
+          type="checkbox"
+          className="mt-1 accent-[var(--rg-core)]"
+          checked={originalWorkAttested}
+          onChange={(e) => setOriginalWorkAttested(e.target.checked)}
+          required
+        />
+        <span>{ARTIST_ORIGINAL_WORK_ATTESTATION}</span>
+      </label>
+
       <label className="mb-6 flex items-start gap-3 text-sm font-light leading-relaxed text-[var(--muted2)]">
         <input
           type="checkbox"
@@ -705,7 +719,7 @@ export default function SellerSignupForm({
         </span>
       </label>
 
-      <button type="submit" className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={submitting || !acceptedTerms || !tradeDisclosureAcknowledged}>
+      <button type="submit" className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={submitting || !acceptedTerms || !tradeDisclosureAcknowledged || !originalWorkAttested}>
         {submitting ? "Submitting Application…" : "Submit Application"}
       </button>
     </form>

@@ -2,6 +2,7 @@
 // client-side form (for immediate feedback) and the API routes (as the
 // authoritative check), same pattern as lib/validation/sellerSignup.ts.
 
+import { LISTING_ORIGINAL_WORK_REQUIRED } from "@/lib/original-work";
 import { isParcelCarrier, presetById, type ServiceLevel } from "@/lib/shipping";
 import { TRADE_DISCOUNT_DEFAULT_PERCENT, TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
 import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
@@ -42,6 +43,7 @@ export interface ProductInput {
   categoryId: string;
   proofOfHandcraftedUrl: string;
   photoUrls: string[];
+  originalWorkAttested?: boolean;
 }
 
 function assetHosts(): { cdnHost: string | null; vettingHost: string | null } {
@@ -209,11 +211,15 @@ export function validateProductInput(
     errors.push("Category is required.");
   }
 
+  if (input.originalWorkAttested !== true) {
+    errors.push(LISTING_ORIGINAL_WORK_REQUIRED);
+  }
+
   const checkHosts = enforceAssetHosts();
   if (!input.proofOfHandcraftedUrl || !input.proofOfHandcraftedUrl.trim()) {
-    errors.push("A proof-of-handcrafted photo is required.");
+    errors.push("A process photograph is required.");
   } else if (checkHosts && !isAllowedProofUrl(input.proofOfHandcraftedUrl, options?.ownerUserId)) {
-    errors.push("The proof-of-handcrafted file must be uploaded to UpSycle.");
+    errors.push("The process photograph must be uploaded to UpSycle.");
   }
 
   const photoUrls = (input.photoUrls ?? []).filter((u) => u.trim());

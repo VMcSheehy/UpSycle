@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { ART_FORMS } from "@/lib/art-forms";
+import { GALLERY_ORIGINAL_WORK_ATTESTATION } from "@/lib/original-work";
 import GalleryPlanPicker from "@/components/galleries/GalleryPlanPicker";
 import { suggestedGalleryPlan, type GalleryPlanId } from "@/lib/gallery-plans";
 import type { BillingInterval } from "@/lib/tiers";
@@ -29,6 +30,7 @@ export default function GalleryApplyForm() {
   const [plan, setPlan] = useState<GalleryPlanId>("STUDIO");
   const [foundingClaim, setFoundingClaim] = useState(false);
   const [consignmentConfirmed, setConsignmentConfirmed] = useState(false);
+  const [originalWorkAttested, setOriginalWorkAttested] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [tradeDisclosureAcknowledged, setTradeDisclosureAcknowledged] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -75,6 +77,7 @@ export default function GalleryApplyForm() {
         mediums,
         roster: artists,
         consignmentConfirmed,
+        originalWorkAttested,
         plan,
         billingInterval: interval,
         foundingClaim,
@@ -163,10 +166,14 @@ export default function GalleryApplyForm() {
         </label>
       </div>
       <label className="flex gap-3 text-sm">
+        <input type="checkbox" checked={originalWorkAttested} onChange={(e) => setOriginalWorkAttested(e.target.checked)} required />
+        <span>{GALLERY_ORIGINAL_WORK_ATTESTATION}</span>
+      </label>
+      <label className="flex gap-3 text-sm">
         <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
         <span>I agree to the <Link href="/terms" className="underline">Terms</Link>, the <Link href="/terms/gallery" className="underline">Gallery Agreement</Link>, and the <Link href="/privacy" className="underline">Privacy Policy</Link>.</span>
       </label>
-      <button className="btn-primary" type="submit" disabled={submitting || !acceptedTerms || !consignmentConfirmed || !tradeDisclosureAcknowledged}>{submitting ? "Submitting…" : "Submit gallery application"}</button>
+      <button className="btn-primary" type="submit" disabled={submitting || !acceptedTerms || !consignmentConfirmed || !tradeDisclosureAcknowledged || !originalWorkAttested}>{submitting ? "Submitting…" : "Submit gallery application"}</button>
     </form>
   );
 }

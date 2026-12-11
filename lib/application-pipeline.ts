@@ -32,6 +32,7 @@ export interface QueuedApplicationInput {
   websiteUrl: string | null;
   instagramUrl: string | null;
   portfolioUrl: string | null;
+  originalWorkAttested?: boolean;
 }
 
 type LinkedApplication = {
@@ -109,6 +110,7 @@ export async function queueApplication(tx: Prisma.TransactionClient, input: Queu
       websiteUrl: input.websiteUrl,
       instagramUrl: input.instagramUrl,
       portfolioUrl: input.portfolioUrl,
+      originalWorkAttested: input.originalWorkAttested === true,
     },
   });
   await tx.applicationAuditEvent.create({

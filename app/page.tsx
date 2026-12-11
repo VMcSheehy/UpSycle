@@ -25,6 +25,7 @@ export const dynamic = "force-dynamic";
 
 const trustItems = [
   "No factory goods. Ever.",
+  "No AI-generated work",
   "Strict no-resellers policy",
   "Every piece one-of-a-kind",
   "100% independent artists",
@@ -49,7 +50,7 @@ const howItWorksCards = [
   {
     num: "02",
     type: "For Artists",
-    title: "Your Craft, Your Platform",
+    title: "Your Work, Your Platform",
     desc: "List your work in a space built specifically for makers. No competing with factory goods. No getting lost in a catalog of millions.",
     feeAmount: "Plan",
     feeLabel: "flat monthly plan · prices are on the Sell page for artists",
@@ -65,8 +66,8 @@ const howItWorksCards = [
 ];
 
 const artistValues = [
-  "Every listing is work made by the artist. Resale is not allowed.",
-  "Each artist receives a featured profile with their story, craft, and creative vision front and center",
+  "Every listing is work made by the artist. Resale is not allowed. AI-generated work is not permitted.",
+  "Each artist receives a featured profile with their story, practice, and creative vision front and center",
   "A monthly subscription — makers keep more of every sale with no per-transaction commissions",
   "Our founder personally travels to discover makers — city by city, market by market, studio by studio",
 ];
@@ -80,11 +81,11 @@ const artistFeatures = [
   {
     label: "Community",
     title: "No Resellers. Ever.",
-    desc: "Every piece is created by the person selling it. Our strict policy keeps the marketplace pure.",
+    desc: "Every piece is created by the person selling it. AI-generated work is not permitted.",
   },
   {
     label: "Storytelling",
-    title: "Craft Deserves Context",
+    title: "The Work Deserves Context",
     desc: "Buyers don't just see the object — they learn the maker's story, materials, and creative process.",
   },
   {
@@ -97,17 +98,17 @@ const artistFeatures = [
 const storyVignettes = [
   {
     loc: "New Mexico",
-    craft: "Jewelry Maker",
+    discipline: "Jeweler",
     desc: "Reclaimed silver and stones pulled from the high desert earth — work so precise and alive with culture that wearing one feels like carrying a piece of the land itself.",
   },
   {
     loc: "Seattle, WA",
-    craft: "Glass Blower",
+    discipline: "Glass artist",
     desc: "Salvaged glass transformed into vessels of breathtaking color and form — each one shaped by breath and fire into something that could never be replicated twice.",
   },
   {
     loc: "Connecticut",
-    craft: "Potter",
+    discipline: "Ceramic artist",
     desc: "Forgotten clay traditions pulled forward by hand — functional pieces of such quiet beauty that you instinctively reach out to hold them.",
   },
 ];
@@ -376,13 +377,13 @@ export default async function Home() {
             can actually see
           </h3>
           <p className="mb-5 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
-            Woodworkers. Jewelers. Potters. Glass blowers. Upcycle furniture makers. The finest
+            Woodworkers. Jewelers. Painters. Photographers. Glass artists. The finest
             independent artists deserve more than a weekend audience. UpSycle Market hand-picks the
             artists and showcases them to buyers worldwide &mdash; a permanent home beyond the
             local market, built exclusively for true artistry.
           </p>
           <p className="text-[0.97rem] font-medium leading-loose text-[var(--cream)]">
-            All artists will be vetted; there will be NO commercial or resale products.
+            All artists will be vetted; there will be NO commercial or resale products. AI-generated work is not permitted.
           </p>
         </div>
       </section>
@@ -543,7 +544,7 @@ export default async function Home() {
         <div className="sec-max">
           <div className="eyebrow">Browse the Market</div>
           <h2 className="sec-title">
-            Find work across every <em>craft &amp; category</em>
+            Find work across every <em>medium &amp; category</em>
           </h2>
           <div className="mt-12 flex snap-x snap-mandatory gap-px overflow-x-auto bg-[var(--border)] lg:grid lg:grid-cols-3 lg:overflow-visible">
             {categoryTree.map((cat) => (
@@ -678,7 +679,7 @@ export default async function Home() {
             <p className="mb-10 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
               Every artist on UpSycle Market is hand-selected. We don&rsquo;t just open a door and
               let anyone in &mdash; we find extraordinary makers working in relative obscurity and
-              give their craft the audience it has always deserved.
+              give their work the audience it has always deserved.
             </p>
             <ul className="flex flex-col gap-5 list-none">
               {artistValues.map((value) => (
@@ -769,7 +770,7 @@ export default async function Home() {
 
           <p className="mb-7 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
             Traveling this country, I found artists whose work stopped me cold &mdash; a jewelry
-            maker in New Mexico crafting pieces from reclaimed silver and desert stone, a glass
+            maker in New Mexico making work from reclaimed silver and desert stone, a glass
             blower in Seattle turning salvaged glass into unrepeatable vessels of color, a potter
             in Connecticut whose quiet work you instinctively reach out to hold. Masters,
             every one of them. Known only to the communities lucky enough to live nearby.
@@ -796,7 +797,7 @@ export default async function Home() {
                   {v.loc}
                 </div>
                 <div className="mb-2.5 font-serif text-[1.1rem] font-normal text-[var(--cream)]">
-                  {v.craft}
+                  {v.discipline}
                 </div>
                 <p className="text-[0.82rem] font-light leading-relaxed text-[var(--muted)]">{v.desc}</p>
               </div>
@@ -805,7 +806,7 @@ export default async function Home() {
 
           <p className="mb-4 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
             UpSycle Market is a curated fine-art marketplace. Every artist is reviewed. Every work
-            is one of a kind. Nothing here is mass-produced.
+            is one of a kind. Nothing here is mass-produced. AI-generated work is not permitted.
           </p>
           <p className="mb-4 text-[0.97rem] font-light leading-loose text-[var(--muted2)]">
             We are not trying to be the biggest marketplace. We are trying to be a careful one.

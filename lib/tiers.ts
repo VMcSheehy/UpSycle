@@ -324,6 +324,11 @@ export interface SellerFaqItem {
 export function sellerFaqItems(): SellerFaqItem[] {
   return [
     {
+      question: "What work can I list?",
+      answer:
+        "UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted. A listing found to be AI-generated will be removed and may lead to account removal.",
+    },
+    {
       question: "What highlight week is included?",
       answer: `Every plan includes one highlight week each month, and it does not roll over. Masterwork includes a homepage week. Exhibition includes a subcategory week. Atelier includes a category week. Reserve it from your marketing page. Paid spots are extra: one week is ${formatTierPrice(placementSlotPriceCents("HOME"))} on the homepage, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY"))} on a subcategory, and ${formatTierPrice(placementSlotPriceCents("CATEGORY"))} on a category. All 4 weeks of a cycle are ${formatTierPrice(placementSlotPriceCents("HOME", "CYCLE"))}, ${formatTierPrice(placementSlotPriceCents("SUBCATEGORY", "CYCLE"))}, and ${formatTierPrice(placementSlotPriceCents("CATEGORY", "CYCLE"))}.`,
     },

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { reorderProductPriority } from "@/lib/product-priority";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
+import { LISTING_ORIGINAL_WORK_REQUIRED } from "@/lib/original-work";
 import { inchesToTenths, isParcelCarrier, ouncesToGrams } from "@/lib/shipping";
 import { TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
 import { isValidTradeDiscountPercent } from "@/lib/trade-pricing";
@@ -120,11 +121,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     body.proofOfHandcraftedUrl !== undefined &&
     !isAllowedProofUrl(body.proofOfHandcraftedUrl, auth.seller.userId)
   ) {
-    errors.push("The proof-of-handcrafted file must be uploaded to UpSycle.");
+    errors.push("The process photograph must be uploaded to UpSycle.");
   }
   errors.push(...validateInventoryAdjustment(body));
   if (body.marketingPriority !== undefined && !Number.isInteger(body.marketingPriority)) {
     errors.push("Marketing priority must be a whole number.");
+  }
+  const contentEdit =
+    body.title !== undefined ||
+    body.description !== undefined ||
+    body.photoUrls !== undefined ||
+    body.proofOfHandcraftedUrl !== undefined ||
+    body.categoryId !== undefined;
+  if (contentEdit && body.originalWorkAttested !== true) {
+    errors.push(LISTING_ORIGINAL_WORK_REQUIRED);
+  } else if (body.originalWorkAttested !== undefined && body.originalWorkAttested !== true) {
+    errors.push(LISTING_ORIGINAL_WORK_REQUIRED);
   }
 
   let category: { id: string } | null = null;
@@ -205,6 +217,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           ...(body.proofOfHandcraftedUrl !== undefined && {
             proofOfHandcraftedUrl: body.proofOfHandcraftedUrl.trim(),
           }),
+          ...(body.originalWorkAttested === true && { originalWorkAttested: true }),
           ...(body.inventoryCount !== undefined && { inventoryCount: body.inventoryCount }),
         },
         include: { photos: { orderBy: { position: "asc" } } },

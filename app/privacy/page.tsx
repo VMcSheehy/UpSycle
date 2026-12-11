@@ -568,11 +568,13 @@ export default function PrivacyPolicyPage() {
         <p>
           UpSycle Market LLC
           <br />
-          3020 Alta Vista Dr
+          3020 Alta Vista Dr.
           <br />
           Fallbrook, CA 92028
           <br />
           United States
+          <br />
+          Phone: (442) 419-0834
           <br />
           <a href="mailto:support@upsyclemarket.com">support@upsyclemarket.com</a>
         </p>

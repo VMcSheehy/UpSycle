@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import ApplicationDecisionButtons from "@/components/admin/ApplicationDecisionButtons";
 import { prisma } from "@/lib/prisma";
 import { presignVettingPhotoUrl } from "@/lib/s3";
-import { applicationChip, normalizeFindings, vivianRecommendation } from "@/lib/vetting";
+import { applicationChip, normalizeFindings, vettingRuleLabel, vivianRecommendation } from "@/lib/vetting";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +98,10 @@ export default async function AdminApplicationDetailPage({
             <dd>{when(application.createdAt)}</dd>
           </div>
           <div className="admin-review-field">
+            <dt>Original work</dt>
+            <dd>{application.originalWorkAttested ? "Attested. Not AI-generated." : "Not attested."}</dd>
+          </div>
+          <div className="admin-review-field">
             <dt>Website</dt>
             <dd>
               <External href={application.websiteUrl} />
@@ -175,7 +179,11 @@ export default async function AdminApplicationDetailPage({
               </div>
               <div className="admin-review-field">
                 <dt>Rule that failed</dt>
-                <dd>{application.rulesFailed.length > 0 ? application.rulesFailed.join(", ") : "None"}</dd>
+                <dd>
+                  {application.rulesFailed.length > 0
+                    ? application.rulesFailed.map((rule) => vettingRuleLabel(rule)).join(", ")
+                    : "None"}
+                </dd>
               </div>
             </dl>
             {application.summary ? (

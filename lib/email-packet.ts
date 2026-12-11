@@ -135,7 +135,7 @@ export const UNSENT_EMAIL_PACKET: PacketLetter[] = [
     name: "Newsletter welcome",
     subject: "Welcome to the UpSycle weekly letter",
     preview: "",
-    body: "Hi there,\n\nThank you for joining the UpSycle weekly letter.\n\n• Every Monday: the artists featured on UpSycle that week.\n• Original work in jewelry, painting, photography, glass and woodworking.\n• Change or stop any time.\n\nExplore the collection: https://upsyclemarket.com/browse\n\nWith appreciation, Victoria McSheehy, Founder, UpSycle Market\n\nSent from hello@upsyclemarket.com · UpSycle Market LLC, 3020 Alta Vista Dr, Fallbrook, CA 92028 · Unsubscribe: [Unsubscribe link] · Email preferences: [Email preferences link]",
+    body: "Hi there,\n\nThank you for joining the UpSycle weekly letter.\n\n• Every Monday: the artists featured on UpSycle that week.\n• Original work in jewelry, painting, photography, glass and woodworking.\n• Change or stop any time.\n\nExplore the collection: https://upsyclemarket.com/browse\n\nWith appreciation, Victoria McSheehy, Founder, UpSycle Market\n\nSent from hello@upsyclemarket.com · UpSycle Market LLC, 3020 Alta Vista Dr., Fallbrook, CA 92028 · Unsubscribe: [Unsubscribe link] · Email preferences: [Email preferences link]",
   },
   {
     id: "37",

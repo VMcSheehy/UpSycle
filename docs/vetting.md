@@ -2,7 +2,7 @@
 
 Victoria reviews every artist and gallery application from `/admin/applications`. Vivian, her assistant, runs an authenticity check and posts a verdict. The owner always gets an email when someone applies, when a check needs a person, and when an applicant reaches out after a decision.
 
-Visible copy on the site never uses the words crafts, handmade, or upcycled. Status chips use only `#C78A6E`, `#D9A188`, `#ECB7A9`, `#FFEBE4`, `#FFFFFF`, and `#000000`.
+Visible copy on the site never uses craft, crafts, handmade, or upcycled. The name UpSycle is fine. Status chips use only `#C78A6E`, `#D9A188`, `#ECB7A9`, `#FFEBE4`, `#FFFFFF`, and `#000000`.
 
 ## Statuses
 
@@ -46,11 +46,12 @@ The hex is HMAC SHA-256 of the exact request body, using `VETTING_WEBHOOK_SECRET
     "instagram": "https://instagram.com/sorenblake.example",
     "portfolio": "https://sorenblake.example/works"
   },
+  "originalWorkAttested": true,
   "callbackUrl": "https://upsyclemarket.com/api/admin/vetting/uuid"
 }
 ```
 
-`kind` is `artist` or `gallery`. A missing link is `null`.
+`kind` is `artist` or `gallery`. A missing link is `null`. `originalWorkAttested` is true when the applicant checked that the work is their own and is not AI-generated.
 
 ## Callback
 
@@ -73,7 +74,7 @@ Content-Type: application/json
 }
 ```
 
-`verdict` is `pass`, `review`, or `fail`. `confidence` is `high`, `medium`, or `low`. `summary` is required. `findings` is an array of `{ rule, detail, url? }` or plain strings. `rulesFailed` is an array of rule names. Leave it empty when nothing failed.
+`verdict` is `pass`, `review`, or `fail`. `confidence` is `high`, `medium`, or `low`. `summary` is required. `findings` is an array of `{ rule, detail, url? }` or plain strings. `rulesFailed` is an array of rule keys from the table below. Leave it empty when nothing failed. A `pass` that includes `ai_generated` is stored as a `fail`.
 
 The route accepts the body only while the application is `SUBMITTED` or `VETTING`. A later post returns 409. On success the JSON is `{ "applicationId", "status" }` where status is `AUTO_APPROVED`, `NEEDS_REVIEW`, or `AUTO_DECLINED`. `checkedBy` is stored as `Vivian`.
 
@@ -91,6 +92,7 @@ The route accepts the body only while the application is `SUBMITTED` or `VETTING
       "submittedAt": "2026-12-10T18:00:00.000Z",
       "applicant": { "name": "Atelier Sol", "email": "atelier@example.com", "discipline": "Glass, Jewelry" },
       "links": { "website": "https://ateliersol.example", "instagram": "https://instagram.com/ateliersol.example", "portfolio": null },
+      "originalWorkAttested": true,
       "callbackUrl": "https://upsyclemarket.com/api/admin/vetting/uuid",
       "status": "SUBMITTED"
     }
@@ -102,17 +104,20 @@ The route accepts the body only while the application is `SUBMITTED` or `VETTING
 
 ## Rules Vivian follows
 
-Accept only when all of these hold:
+Accept only when all of these hold. Put the key in `rulesFailed` when a rule does not.
 
-- The applicant is an independent artist or a real gallery.
-- The work is in an in-scope discipline: jewelry, painting, photography, glass, or woodworking.
-- The work is original. It is not resold, mass-produced, dropshipped, generated and passed off as original, or copied from someone else.
-- There is a verifiable presence: a website, social accounts, shows, or press, with a consistent identity.
-- The quality fits an elite fine-art marketplace for collectors, galleries, and interior designers.
-- There is no clothing.
-- There are no prohibited items.
+| Key | Rule |
+| --- | --- |
+| `independent_artist` | The applicant is an independent artist or a real gallery. |
+| `in_scope_discipline` | The work is jewelry, painting, photography, glass, or woodworking. |
+| `original_work` | The work is original. It is not resold, mass-produced, dropshipped, or copied from someone else. |
+| `ai_generated` | AI-generated work is not permitted. This includes AI-assisted work. Disclosure does not make it acceptable. This is an outright ban. |
+| `verifiable_presence` | There is a verifiable presence: a website, social accounts, shows, or press, with a consistent identity. |
+| `quality` | The quality fits an elite fine-art marketplace for collectors, galleries, and interior designers. |
+| `no_clothing` | There is no clothing. |
+| `prohibited_items` | There are no prohibited items. |
 
-A high-confidence pass means every rule holds. A high-confidence fail means a rule clearly does not. Anything uncertain, including medium or low confidence, is `review` or a pass/fail that the owner must see. Name the failed rule in `rulesFailed` when there is one.
+A high-confidence pass means every rule holds. A high-confidence fail means a rule clearly does not. Anything uncertain, including medium or low confidence, is `review` or a pass/fail that the owner must see. Name the failed rule by its key in `rulesFailed`. `ai_generated` fails the application even when the applicant discloses the work.
 
 ## Reach-out
 

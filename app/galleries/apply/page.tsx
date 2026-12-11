@@ -26,7 +26,7 @@ export default async function GalleryApplyPage() {
     <section className="mx-auto max-w-3xl px-6 pt-36 pb-24">
       <div className="eyebrow">Gallery</div>
       <h1 className="sec-title">Gallery application</h1>
-      <p className="mb-8 text-[var(--muted2)]">Gallery plans only. Each artist on the roster is reviewed on their own.</p>
+      <p className="mb-8 text-[var(--muted2)]">Gallery plans only. Each artist on the roster is reviewed on their own. UpSycle Market accepts only original work created by the artist. AI-generated work is not permitted.</p>
       <GalleryApplyForm />
     </section>
   );
