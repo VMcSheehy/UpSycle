@@ -423,7 +423,7 @@ export default function SellerSignupForm({
             className={inputClass}
             value={story}
             onChange={(e) => setStory(e.target.value)}
-            placeholder="I've been upcycling reclaimed wood into furniture since..."
+            placeholder="I have been making furniture from reclaimed wood since..."
           />
         </div>
 

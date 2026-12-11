@@ -1042,7 +1042,7 @@ const PRODUCTS: SeedProduct[] = [
   {
     sellerSlug: "pallet-and-pine-co",
     categorySlug: "furniture-dresser",
-    title: "Upcycled Pallet Wood Dresser",
+    title: "Pallet-Wood Five-Drawer Dresser",
     description: "Hand-planed shipping pallet boards reassembled into a five-drawer dresser, with visible nail-hole character left intact.",
     priceCents: 32000,
     shippingCostCents: 12000,

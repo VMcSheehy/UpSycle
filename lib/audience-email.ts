@@ -30,7 +30,6 @@ import {
 } from "@/lib/trade-program";
 import { BUYER_FEE_BANDS, BUYER_FEE_MINIMUM_CENTS } from "@/lib/buyer-fee";
 import { LISTING_REMOVAL_NOTICE, ORIGINAL_WORK_POLICY } from "@/lib/original-work";
-import { TERMS_VERSION } from "@/lib/terms";
 
 export const AUDIENCE_FROM_EMAIL = "hello@upsyclemarket.com";
 

@@ -2,7 +2,7 @@
 
 Victoria reviews every artist and gallery application from `/admin/applications`. Vivian, her assistant, runs an authenticity check and posts a verdict. The owner always gets an email when someone applies, when a check needs a person, and when an applicant reaches out after a decision.
 
-Visible copy on the site never uses the words crafts, handmade, or upcycled. Status chips use only `#C78A6E`, `#D9A188`, `#ECB7A9`, `#FFEBE4`, `#FFFFFF`, and `#000000`.
+Visible copy on the site never uses craft, crafts, handmade, or upcycled. The name UpSycle is fine. Status chips use only `#C78A6E`, `#D9A188`, `#ECB7A9`, `#FFEBE4`, `#FFFFFF`, and `#000000`.
 
 ## Statuses
 

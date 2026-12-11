@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { buildAudienceEmail } from "@/lib/audience-email";
@@ -20,7 +22,28 @@ import { validateGalleryApplication } from "@/lib/validation/pathApplications";
 import { validateProductInput } from "@/lib/validation/product";
 import { validateSellerSignup, type SellerSignupInput } from "@/lib/validation/sellerSignup";
 
-const BANNED = /\b(crafts|handmade|upcycled)\b/i;
+const BANNED = /\b(crafts?|handmade|upcycl\w*|crafting|handcrafted)\b/i;
+
+function stripNonVisible(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/.*$/gm, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/proof-of-handcrafted/g, " ")
+    .replace(/proofOfHandcrafted\w*/g, " ");
+}
+
+function walkSources(dir: string, into: string[]) {
+  for (const entry of readdirSync(dir)) {
+    if (entry === "node_modules" || entry === ".next") continue;
+    const full = path.join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      walkSources(full, into);
+      continue;
+    }
+    if (/\.(tsx|ts)$/.test(entry)) into.push(full);
+  }
+}
 
 const POLICY_COPY = [
   ORIGINAL_WORK_POLICY,
@@ -43,6 +66,7 @@ function seller(overrides: Partial<SellerSignupInput> = {}): SellerSignupInput {
     tier: "TIER_3",
     primaryArtForm: "painting",
     acceptedTerms: true,
+    tradeDisclosureAcknowledged: true,
     originalWorkAttested: true,
     ...overrides,
   };
@@ -66,6 +90,7 @@ function gallery(originalWorkAttested?: boolean) {
     plan: "STUDIO",
     billingInterval: "month",
     acceptedTerms: true,
+    tradeDisclosureAcknowledged: true,
     originalWorkAttested,
     samplePhotoUrls: [1, 2, 3, 4, 5].map((n) => `https://example.com/gallery-${n}.jpg`),
   };
@@ -110,6 +135,29 @@ describe("AI-generated work is an outright ban", () => {
       expect(line).not.toMatch(BANNED);
     }
   });
+
+  it("keeps craft, handmade, and upcycled out of visible site text", () => {
+    const files: string[] = [];
+    for (const dir of ["app", "components"]) walkSources(dir, files);
+    for (const file of [
+      "lib/audience-email.ts",
+      "lib/campaign-email.ts",
+      "lib/email-packet.ts",
+      "lib/order-email.ts",
+      "lib/order-email-content.ts",
+      "lib/seller-trade-email.ts",
+      "prisma/seed.ts",
+      "prisma/seed-demo.ts",
+    ]) {
+      files.push(file);
+    }
+    const hits: string[] = [];
+    for (const file of files) {
+      const text = stripNonVisible(readFileSync(file, "utf8"));
+      if (BANNED.test(text)) hits.push(file);
+    }
+    expect(hits).toEqual([]);
+  });
 });
 
 describe("original-work attestation", () => {
@@ -145,6 +193,14 @@ describe("original-work attestation", () => {
       shippingCostCents: 2500,
       inventoryCount: 1,
       categoryId: "cat-1",
+      carriers: ["USPS" as const],
+      serviceLevel: "ground" as const,
+      handlingDays: 3,
+      packagePreset: "wood-small",
+      parcelLengthIn: 12,
+      parcelWidthIn: 8,
+      parcelHeightIn: 4,
+      parcelWeightOz: 32,
       proofOfHandcraftedUrl: proof,
       photoUrls: photos,
     };

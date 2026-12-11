@@ -57,7 +57,7 @@ export default function ShopStoryEditor({ initialStory }: { initialStory: string
           setStory(e.target.value);
           setSuccess(false);
         }}
-        placeholder="I've been upcycling reclaimed wood into furniture since..."
+        placeholder="I have been making furniture from reclaimed wood since..."
       />
       <div className="mt-3 flex items-center gap-4">
         <button

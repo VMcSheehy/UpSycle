@@ -121,7 +121,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     body.proofOfHandcraftedUrl !== undefined &&
     !isAllowedProofUrl(body.proofOfHandcraftedUrl, auth.seller.userId)
   ) {
-    errors.push("The proof-of-handcrafted file must be uploaded to UpSycle.");
+    errors.push("The process photograph must be uploaded to UpSycle.");
   }
   errors.push(...validateInventoryAdjustment(body));
   if (body.marketingPriority !== undefined && !Number.isInteger(body.marketingPriority)) {

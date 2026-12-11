@@ -217,9 +217,9 @@ export function validateProductInput(
 
   const checkHosts = enforceAssetHosts();
   if (!input.proofOfHandcraftedUrl || !input.proofOfHandcraftedUrl.trim()) {
-    errors.push("A proof-of-handcrafted photo is required.");
+    errors.push("A process photograph is required.");
   } else if (checkHosts && !isAllowedProofUrl(input.proofOfHandcraftedUrl, options?.ownerUserId)) {
-    errors.push("The proof-of-handcrafted file must be uploaded to UpSycle.");
+    errors.push("The process photograph must be uploaded to UpSycle.");
   }
 
   const photoUrls = (input.photoUrls ?? []).filter((u) => u.trim());
