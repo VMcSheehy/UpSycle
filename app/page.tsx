@@ -3,7 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCategoryTree } from "@/lib/categories";
 import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placement";
-import { publicSellerWhere, publiclyListedProductWhere } from "@/lib/public-catalog";
+import { publicArtistShopWhere, publiclyListedProductWhere } from "@/lib/public-catalog";
 import { publicStockWhere } from "@/lib/sold-listing";
 import {
   homepagePlacement,
@@ -149,10 +149,19 @@ export default async function Home() {
       take: 6,
       include: {
         photos: { orderBy: { position: "asc" }, take: 1 },
+        galleryArtist: {
+          select: {
+            name: true,
+            slug: true,
+            approvalStatus: true,
+            galleryProfile: { select: { galleryName: true, slug: true } },
+          },
+        },
         sellerProfile: {
           include: {
             user: { select: { firstName: true, lastName: true, email: true } },
             subscription: { select: { status: true, delinquentSince: true } },
+            galleryShop: { select: { galleryName: true, slug: true } },
           },
         },
       },
@@ -164,7 +173,7 @@ export default async function Home() {
   const monthKey = monthKeyFromDate(now);
   const [topArtists, weekOverrides, homeClaims] = await Promise.all([
     prisma.sellerProfile.findMany({
-      where: { tier: "TIER_1", ...publicSellerWhere(now) },
+      where: { tier: "TIER_1", ...publicArtistShopWhere(now) },
       select: { id: true },
     }),
     prisma.homepageCuration.findMany({
@@ -199,10 +208,19 @@ export default async function Home() {
           orderBy: { createdAt: "desc" },
           include: {
             photos: { orderBy: { position: "asc" }, take: 1 },
+            galleryArtist: {
+              select: {
+                name: true,
+                slug: true,
+                approvalStatus: true,
+                galleryProfile: { select: { galleryName: true, slug: true } },
+              },
+            },
             sellerProfile: {
               include: {
                 user: { select: { firstName: true, lastName: true, email: true } },
                 subscription: { select: { status: true, delinquentSince: true } },
+                galleryShop: { select: { galleryName: true, slug: true } },
               },
             },
           },
@@ -245,7 +263,7 @@ export default async function Home() {
       include: productCardInclude,
     }),
     prisma.sellerProfile.findMany({
-      where: publicSellerWhere(now),
+      where: publicArtistShopWhere(now),
       orderBy: [{ searchRankWeight: "desc" }, { slug: "asc" }],
       take: PREVIEW_COUNT,
       select: {

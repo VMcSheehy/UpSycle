@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
-import { sellerDisplayName } from "@/lib/format";
+import { creditFromListing } from "@/lib/gallery-roster";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/current-user";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
@@ -65,9 +65,20 @@ export async function POST(request: NextRequest) {
   const products = await prisma.product.findMany({
     where: { id: { in: items.map((item) => item.productId) } },
     include: {
+      galleryArtist: {
+        select: {
+          name: true,
+          slug: true,
+          approvalStatus: true,
+          galleryProfile: { select: { galleryName: true, slug: true } },
+        },
+      },
       sellerProfile: {
         include: {
           subscription: { select: listingSubscriptionSelect },
+          galleryShop: {
+            select: { applicationStatus: true, billingStatus: true, galleryName: true, slug: true },
+          },
           user: { select: { firstName: true, lastName: true, email: true } },
         },
       },
@@ -95,7 +106,11 @@ export async function POST(request: NextRequest) {
   for (const item of items) {
     const product = byId.get(item.productId);
     if (!product || item.fulfillment !== "SHIP" || !sellerListingsArePublic(product.sellerProfile)) continue;
-    const sellerName = sellerDisplayName(product.sellerProfile);
+    const sellerName = creditFromListing({
+      sellerProfileId: product.sellerProfileId,
+      sellerProfile: product.sellerProfile,
+      galleryArtist: product.galleryArtist,
+    }).line;
     const serviceLevel: ServiceLevel = product.serviceLevel === "EXPEDITED" ? "expedited" : "ground";
     const priced = priceTradeLine({
       listUnitPriceCents: product.priceCents,

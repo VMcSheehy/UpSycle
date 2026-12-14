@@ -44,10 +44,21 @@ export async function getPendingPlacementPeriod() {
 
 const featuredProductInclude = {
   photos: { orderBy: { position: "asc" as const }, take: 1 },
+  galleryArtist: {
+    select: {
+      name: true,
+      slug: true,
+      approvalStatus: true,
+      galleryProfile: { select: { galleryName: true, slug: true } },
+    },
+  },
   sellerProfile: {
     include: {
       user: { select: { firstName: true, lastName: true, email: true } },
       subscription: { select: { status: true, delinquentSince: true } },
+      galleryShop: {
+        select: { applicationStatus: true, billingStatus: true, galleryName: true, slug: true },
+      },
     },
   },
 };

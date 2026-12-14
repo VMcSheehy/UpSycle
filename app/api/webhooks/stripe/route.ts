@@ -332,6 +332,9 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
             quantity: true,
             commissionCents: true,
             shippingCostCents: true,
+            artistCreditName: true,
+            galleryCreditName: true,
+            product: { select: { title: true } },
           },
         },
       },
@@ -355,6 +358,13 @@ async function notifyOrderPlaced(orderId: string, refundedCents: number): Promis
       shippingCents: shipping,
       totalAmountCents: order.totalAmountCents,
       invoiceUrl,
+      pieceNames: order.items.map((item) => {
+        const title = item.product?.title ?? "Piece";
+        if (item.artistCreditName && item.galleryCreditName) {
+          return `${title} — ${item.artistCreditName}, represented by ${item.galleryCreditName}`;
+        }
+        return title;
+      }),
       tradeBreakdown: order.tradeOrder
         ? breakdownFromLines({
             tradeOrder: true,

@@ -71,6 +71,9 @@ export const GRACE_LISTING_STATUSES = ["PAST_DUE", "UNPAID", "CANCELED"] as cons
 
 export const GOOD_LISTING_STATUSES = ["ACTIVE", "TRIALING", "COMPED"] as const satisfies readonly SellerSubscriptionStatus[];
 
+/** Gallery plan states that keep a gallery shop's works public. */
+export const GALLERY_PUBLIC_BILLING_STATUSES = ["ACTIVE", "TRIALING", "COMPED"] as const;
+
 const GRACE_STATUSES: ReadonlySet<string> = new Set(GRACE_LISTING_STATUSES);
 const GOOD_STATUSES: ReadonlySet<string> = new Set(GOOD_LISTING_STATUSES);
 
@@ -116,6 +119,7 @@ export function sellerListingsArePublic(
     approvalStatus: string;
     payoutsEnabled?: boolean;
     subscription: { status: string; delinquentSince: Date | null } | null;
+    galleryShop?: { applicationStatus: string; billingStatus: string } | null;
   },
   now = new Date(),
   graceDays = billingGraceDays(),
@@ -125,6 +129,14 @@ export function sellerListingsArePublic(
   // reports payouts enabled. Callers that have not loaded the flag must pass
   // it; a missing flag hides the shop.
   if (seller.payoutsEnabled !== true) return false;
+  const gallery = seller.galleryShop;
+  if (
+    gallery &&
+    gallery.applicationStatus === "APPROVED" &&
+    (GALLERY_PUBLIC_BILLING_STATUSES as readonly string[]).includes(gallery.billingStatus)
+  ) {
+    return true;
+  }
   const subscription = seller.subscription;
   if (!subscription) return false;
   if (GOOD_STATUSES.has(subscription.status as SellerSubscriptionStatus)) return true;

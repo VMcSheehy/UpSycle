@@ -30,6 +30,7 @@ export default function FilterPanel({
 }: FilterPanelProps) {
   const preserved: Partial<BrowseQuery> = {
     q: query.q,
+    artist: query.artist,
     minPrice: query.minPrice,
     maxPrice: query.maxPrice,
     sort: query.sort,
@@ -96,7 +97,20 @@ export default function FilterPanel({
             type="search"
             name="q"
             defaultValue={query.q}
-            placeholder="Title or description"
+            placeholder="Title, artist, or description"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="browse-artist">
+            Artist
+          </label>
+          <input
+            id="browse-artist"
+            type="search"
+            name="artist"
+            defaultValue={query.artist}
+            placeholder="Artist name"
             className={fieldClass}
           />
         </div>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import WorkListing from "@/components/catalog/WorkListing";
 import { pagedProducts, readPage } from "@/lib/catalog-lists";
@@ -14,9 +14,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const seller = await prisma.sellerProfile.findUnique({
     where: { slug },
-    include: { user: { select: { firstName: true, lastName: true, email: true } } },
+    include: {
+      user: { select: { firstName: true, lastName: true, email: true } },
+      galleryShop: { select: { galleryName: true, slug: true } },
+    },
   });
-  const name = seller ? sellerDisplayName(seller) : "Artist";
+  const name = seller?.galleryShop?.galleryName ?? (seller ? sellerDisplayName(seller) : "Artist");
   return { title: `All works — ${name} — UpSycle Market` };
 }
 
@@ -33,8 +36,10 @@ export default async function ArtistWorksPage({
     include: {
       user: { select: { firstName: true, lastName: true, email: true } },
       subscription: { select: listingSubscriptionSelect },
+      galleryShop: { select: { slug: true, applicationStatus: true, billingStatus: true } },
     },
   });
+  if (seller?.galleryShop) redirect(`/galleries/${seller.galleryShop.slug}`);
   if (!seller || !sellerListingsArePublic(seller)) notFound();
   const page = readPage((await searchParams).page);
   const result = await pagedProducts({ sellerProfileId: seller.id, ...publicStockWhere() }, page);

@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/current-user";
 import { formatDate, sellerDisplayName } from "@/lib/format";
+import { orderLineParts } from "@/lib/gallery-roster";
 import { buildInvoice, invoiceNumberForOrder, renderInvoicePdf } from "@/lib/invoice";
 import { prisma } from "@/lib/prisma";
 
@@ -29,8 +30,20 @@ export async function GET(_request: Request, { params }: RouteContext) {
       shipments: true,
       items: {
         include: {
-          product: { select: { title: true } },
-          sellerProfile: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
+          product: {
+            select: {
+              title: true,
+              galleryArtist: {
+                select: { name: true, galleryProfile: { select: { galleryName: true } } },
+              },
+            },
+          },
+          sellerProfile: {
+            include: {
+              user: { select: { firstName: true, lastName: true, email: true } },
+              galleryShop: { select: { galleryName: true } },
+            },
+          },
         },
       },
     },
@@ -61,11 +74,22 @@ export async function GET(_request: Request, { params }: RouteContext) {
           country: order.shippingAddress.country,
         }
       : null,
-    pieces: order.items.map((item) => ({
-      title: item.product?.title ?? "Piece",
-      artist: sellerDisplayName(item.sellerProfile),
-      priceCents: item.unitPriceCents * item.quantity,
-    })),
+    pieces: order.items.map((item) => {
+      const parts = orderLineParts({
+        artistCreditName: item.artistCreditName,
+        galleryCreditName: item.galleryCreditName,
+        galleryArtist: item.product?.galleryArtist,
+        sellerPersonalName: sellerDisplayName(item.sellerProfile),
+        sellerIsGallery: Boolean(item.sellerProfile.galleryShop),
+        galleryShopName: item.sellerProfile.galleryShop?.galleryName,
+      });
+      return {
+        title: item.product?.title ?? "Piece",
+        artist: parts.artist,
+        gallery: parts.gallery,
+        priceCents: item.unitPriceCents * item.quantity,
+      };
+    }),
     shippingCents,
     insuranceCents,
     buyerServiceFeeCents: order.buyerServiceFeeCents,

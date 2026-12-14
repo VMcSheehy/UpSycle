@@ -13,6 +13,7 @@ import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
 import { inchesToTenths, isParcelCarrier, ouncesToGrams } from "@/lib/shipping";
 import { TRADE_LISTING_BLOCKED, tradeListingBlocked } from "@/lib/trade-disclosure";
 import { TRADE_DISCOUNT_DEFAULT_PERCENT } from "@/lib/trade-program";
+import { rosterArtistSelectionError } from "@/lib/gallery-roster";
 import { maxListingPhotos, type ProductInput, validateProductInput } from "@/lib/validation/product";
 
 export async function POST(request: NextRequest) {
@@ -57,23 +58,22 @@ export async function POST(request: NextRequest) {
   });
   let galleryArtistId: string | null = null;
   if (gallery) {
-    if (!input.galleryArtistId) {
-      return NextResponse.json(
-        { errors: ["Choose an approved gallery artist. Each artist is reviewed individually."] },
-        { status: 400 },
-      );
-    }
-    const artist = await prisma.galleryArtist.findFirst({
-      where: { id: input.galleryArtistId, galleryProfileId: gallery.id, approvalStatus: "APPROVED" },
-      select: { id: true },
+    const artist = input.galleryArtistId
+      ? await prisma.galleryArtist.findFirst({
+          where: { id: input.galleryArtistId, galleryProfileId: gallery.id },
+          select: { id: true, galleryProfileId: true, approvalStatus: true },
+        })
+      : null;
+    const message = rosterArtistSelectionError({
+      isGalleryShop: true,
+      galleryArtistId: input.galleryArtistId,
+      artist,
+      galleryProfileId: gallery.id,
     });
-    if (!artist) {
-      return NextResponse.json(
-        { errors: ["That artist is not approved for this gallery yet."] },
-        { status: 400 },
-      );
+    if (message) {
+      return NextResponse.json({ errors: [message] }, { status: 400 });
     }
-    galleryArtistId = artist.id;
+    galleryArtistId = artist!.id;
   }
 
   const category = await prisma.category.findUnique({ where: { id: input.categoryId } });

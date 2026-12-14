@@ -14,6 +14,7 @@ import {
   TRADE_DISCOUNT_MIN_PERCENT,
 } from "@/lib/trade-program";
 import TradeListingDisclosure from "@/components/seller/TradeListingDisclosure";
+import { GALLERY_ARTIST_REQUIRED } from "@/lib/gallery-roster";
 import {
   MAX_PRODUCT_PHOTOS,
   MIN_PRODUCT_PHOTOS,
@@ -50,9 +51,15 @@ export interface ShippingDefaults {
   savedPresets: SavedPackagePreset[];
 }
 
+export interface RosterArtistOption {
+  id: string;
+  name: string;
+}
+
 export interface ExistingProduct {
   id: string;
   title: string;
+  galleryArtistId?: string | null;
   description: string;
   priceCents: number;
   tradeDiscountEnabled?: boolean;
@@ -119,6 +126,8 @@ interface ProductFormProps {
   /** Present => edit mode (PATCH an existing product); absent => create (POST). */
   product?: ExistingProduct;
   shippingDefaults?: ShippingDefaults;
+  /** Approved roster for a gallery shop. Absent for an independent artist. */
+  rosterArtists?: RosterArtistOption[] | null;
 }
 
 /**
@@ -134,6 +143,7 @@ export default function ProductForm({
   product,
   maxPhotos = MAX_PRODUCT_PHOTOS,
   shippingDefaults,
+  rosterArtists = null,
 }: ProductFormProps) {
   const router = useRouter();
   const photoCap = maxPhotos;
@@ -206,6 +216,8 @@ export default function ProductForm({
     product ? String(product.inventoryCount) : "0",
   );
   const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
+  const [galleryArtistId, setGalleryArtistId] = useState(product?.galleryArtistId ?? "");
+  const isGalleryShop = rosterArtists != null;
 
   const [photos, setPhotos] = useState<UploadSlot[]>(() => {
     if (product && product.photos.length > 0) {
@@ -333,6 +345,7 @@ export default function ProductForm({
       maxPhotos: photoCap,
       savedPresetIds: savedPresets.map((preset) => preset.id),
     });
+    if (isGalleryShop && !galleryArtistId) errors.push(GALLERY_ARTIST_REQUIRED);
     if (errors.length > 0) {
       setFormErrors(errors);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -344,7 +357,9 @@ export default function ProductForm({
       const res = await fetch(isEdit ? `/api/products/${product!.id}` : "/api/products", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(
+          isGalleryShop ? { ...payload, galleryArtistId } : payload,
+        ),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -436,6 +451,38 @@ export default function ProductForm({
             ))}
           </select>
         </div>
+        {isGalleryShop ? (
+          <div>
+            <label className={labelClass} htmlFor="galleryArtistId">
+              Artist *
+            </label>
+            <select
+              id="galleryArtistId"
+              required
+              className={inputClass}
+              value={galleryArtistId}
+              onChange={(event) => setGalleryArtistId(event.target.value)}
+            >
+              <option value="" disabled>
+                Choose the artist
+              </option>
+              {(rosterArtists ?? []).map((artist) => (
+                <option key={artist.id} value={artist.id}>
+                  {artist.name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-2 text-[0.8rem] font-light leading-relaxed text-[var(--muted2)]">
+              Buyers see this artist as the creator, with your gallery named beside the work. Questions and payout go to
+              the gallery. Only approved artists can be chosen.
+            </p>
+            {(rosterArtists ?? []).length === 0 ? (
+              <p className="mt-2 text-[0.8rem] text-[#C78A6E]">
+                No approved artist is on the roster yet. A listing can be added once an artist is approved.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* PRICING & LOGISTICS */}

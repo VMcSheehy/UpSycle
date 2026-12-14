@@ -1287,14 +1287,33 @@ async function main() {
   }
 
   const gallery = DEMO_PERSONAS.gallery;
-  await prisma.user.create({
+  const northlightUser = await prisma.user.create({
     data: {
       cognitoSub: gallery.cognitoSub,
       email: gallery.email,
       firstName: gallery.firstName,
       lastName: gallery.lastName,
       signupPath: SignupPath.GALLERY,
-      roles: { create: { role: Role.GALLERY } },
+      roles: { create: [{ role: Role.GALLERY }, { role: Role.SELLER }] },
+      sellerProfile: {
+        create: {
+          slug: "northlight",
+          story: "Northlight shows painting and photography from a downtown Los Angeles room.",
+          approvalStatus: SellerApprovalStatus.APPROVED,
+          payoutsEnabled: true,
+          chargesEnabled: true,
+          connectDetailsSubmitted: true,
+          stripeConnectAccountId: "acct_demo_northlight",
+          tradeDisclosureAcknowledgedAt: now,
+          shipFromName: "Northlight Gallery",
+          shipFromLine1: "120 Artisan Row",
+          shipFromCity: "Los Angeles",
+          shipFromState: "CA",
+          shipFromPostalCode: "90012",
+          shipFromCountry: "US",
+          websiteUrl: "https://northlight.example",
+        },
+      },
       galleryProfile: {
         create: {
           slug: "northlight",
@@ -1316,16 +1335,40 @@ async function main() {
           billingStatus: "ACTIVE",
           payoutsEnabled: true,
           chargesEnabled: true,
+          connectDetailsSubmitted: true,
+          stripeConnectAccountId: "acct_demo_northlight",
+          tradeDisclosureAcknowledgedAt: now,
           story: "Northlight shows painting and photography from a downtown Los Angeles room.",
           artists: {
             create: [
-              { name: "Ines Moreau", email: `ines.moreau@${DEMO_EMAIL_DOMAIN}`, approvalStatus: SellerApprovalStatus.APPROVED },
-              { name: "Samir El-Sayed", email: `samir.elsayed@${DEMO_EMAIL_DOMAIN}`, approvalStatus: SellerApprovalStatus.PENDING },
+              {
+                name: "Ines Moreau",
+                slug: "ines-moreau",
+                email: `ines.moreau@${DEMO_EMAIL_DOMAIN}`,
+                approvalStatus: SellerApprovalStatus.APPROVED,
+                photoUrl: "/demo/artists/ines-moreau.svg",
+                bio: "Ines paints broad fields of color from a Los Angeles studio. Northlight has shown her work since 2019.",
+              },
+              {
+                name: "Samir El-Sayed",
+                slug: "samir-el-sayed",
+                email: `samir.elsayed@${DEMO_EMAIL_DOMAIN}`,
+                approvalStatus: SellerApprovalStatus.PENDING,
+                bio: "Samir is under review. His photographs stay off the public roster until they are approved.",
+              },
             ],
           },
         },
       },
     },
+    include: { sellerProfile: true, galleryProfile: true },
+  });
+  if (!northlightUser.sellerProfile || !northlightUser.galleryProfile) {
+    throw new Error("Northlight shop was not created.");
+  }
+  await prisma.galleryProfile.update({
+    where: { id: northlightUser.galleryProfile.id },
+    data: { sellerProfileId: northlightUser.sellerProfile.id },
   });
 
   await prisma.user.create({
@@ -1479,9 +1522,9 @@ async function seedSocialLanding(input: {
   const hoops = input.productsByTitle.get("River Hoops");
   const bottle = input.productsByTitle.get("Night Bottle");
   const bench = input.productsByTitle.get("Walnut Bench");
+  const ochre = input.productsByTitle.get("Ochre Field");
   const amara = input.sellerIds.get("amara-okonkwo");
-  const mateo = input.sellerIds.get("mateo-alvarez");
-  if (!piece || !hoops || !bottle || !bench || !amara || !mateo) {
+  if (!piece || !hoops || !bottle || !bench || !ochre || !amara) {
     throw new Error("Demo social seed is missing a listing or artist.");
   }
 
@@ -1516,8 +1559,8 @@ async function seedSocialLanding(input: {
     {
       image: "/demo/works/ochre-field.svg",
       platform: SocialPlatform.INSTAGRAM,
-      targetType: SocialTargetType.ARTIST,
-      sellerProfileId: mateo,
+      targetType: SocialTargetType.LISTING,
+      productId: ochre.id,
       createdAt: hours(20),
     },
     {
@@ -1704,11 +1747,35 @@ async function seedDemoMessages() {
     where: { title: "Cedar Box", sellerProfileId: jonah.sellerProfile?.id },
   });
   const ochre = await prisma.product.findFirst({ where: { title: "Ochre Field" } });
+  const northlightShop = await prisma.galleryProfile.findUnique({
+    where: { slug: "northlight" },
+    select: { sellerProfileId: true },
+  });
   const ines = await prisma.galleryArtist.findFirst({
     where: { name: "Ines Moreau", galleryProfile: { slug: "northlight" } },
   });
-  if (ochre && ines) {
-    await prisma.product.update({ where: { id: ochre.id }, data: { galleryArtistId: ines.id } });
+  if (!ochre || !ines || !northlightShop?.sellerProfileId) {
+    throw new Error("Demo gallery work is missing Ochre Field, Ines Moreau, or the Northlight shop.");
+  }
+  const previousSellerId = ochre.sellerProfileId;
+  await prisma.product.update({
+    where: { id: ochre.id },
+    data: {
+      sellerProfileId: northlightShop.sellerProfileId,
+      galleryArtistId: ines.id,
+      marketingPriority: 1,
+      description: "Ochre Field, painted by Ines Moreau and offered by Northlight Gallery.",
+    },
+  });
+  const remaining = await prisma.product.findMany({
+    where: { sellerProfileId: previousSellerId },
+    orderBy: { marketingPriority: "asc" },
+  });
+  for (const [index, row] of remaining.entries()) {
+    await prisma.product.update({ where: { id: row.id }, data: { marketingPriority: 1000 + index } });
+  }
+  for (const [index, row] of remaining.entries()) {
+    await prisma.product.update({ where: { id: row.id }, data: { marketingPriority: index + 1 } });
   }
   if (!amara.sellerProfile || !hana.sellerProfile || !jonah.sellerProfile || !maya.addresses[0]) {
     throw new Error("Demo message seed is missing a shop or an address.");

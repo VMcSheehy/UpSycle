@@ -816,6 +816,10 @@ model OrderItem {
   // Percent the seller offered on this line. Zero when trade pricing was off.
   tradeDiscountPercent Int @default(0)
   shippingCostCents Int // 0 when fulfillmentMethod is PICKUP
+  // Snapshot of the public credit at purchase. The seller account on the line
+  // stays the gallery shop; these names are what the buyer sees.
+  artistCreditName  String?
+  galleryCreditName String?
 
   fulfillmentMethod FulfillmentMethod @default(SHIP)
 
@@ -1182,8 +1186,11 @@ model GalleryArtist {
   id               String               @id @default(uuid())
   galleryProfileId String
   name             String
+  slug             String
   email            String?
   links            String[]
+  photoUrl         String?
+  bio              String?
   approvalStatus   SellerApprovalStatus @default(PENDING)
   reviewNote       String?
   createdAt        DateTime             @default(now())
@@ -1192,6 +1199,7 @@ model GalleryArtist {
   galleryProfile GalleryProfile @relation(fields: [galleryProfileId], references: [id], onDelete: Cascade)
   products       Product[]
 
+  @@unique([galleryProfileId, slug])
   @@index([galleryProfileId])
   @@map("gallery_artists")
 }

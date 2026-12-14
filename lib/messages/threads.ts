@@ -208,6 +208,7 @@ export async function openListingThread(input: {
           approvalStatus: true,
           payoutsEnabled: true,
           subscription: { select: listingSubscriptionSelect },
+          galleryShop: { select: { applicationStatus: true, billingStatus: true } },
         },
       },
       galleryArtist: {

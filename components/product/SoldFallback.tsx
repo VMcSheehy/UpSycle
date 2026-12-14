@@ -41,6 +41,8 @@ export default function SoldFallback({
   title,
   artistName,
   artistHref,
+  representedByName,
+  representedByHref,
   priceCents,
   imageUrl,
   description,
@@ -51,6 +53,8 @@ export default function SoldFallback({
   title: string;
   artistName: string;
   artistHref: string;
+  representedByName?: string | null;
+  representedByHref?: string | null;
   priceCents: number;
   imageUrl: string | null;
   description: string;
@@ -76,6 +80,14 @@ export default function SoldFallback({
         >
           {artistName}
         </Link>
+        {representedByName && representedByHref ? (
+          <p className="mt-1 text-[0.75rem] text-[#ECB7A9]">
+            Represented by{" "}
+            <Link href={representedByHref} className="text-[#C78A6E] no-underline hover:text-[#FFFFFF]">
+              {representedByName}
+            </Link>
+          </p>
+        ) : null}
         <h1 className="font-serif text-[1.8rem] font-normal leading-tight text-[#FFFFFF]">{title}</h1>
         <p className="mt-1 font-serif text-[1.4rem] text-[#ECB7A9]">{formatPriceCents(priceCents)}</p>
         <p className="mt-2 text-[0.85rem] text-[#ECB7A9]">

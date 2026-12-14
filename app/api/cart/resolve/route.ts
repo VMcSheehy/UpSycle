@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sellerDisplayName } from "@/lib/format";
+import { creditFromListing } from "@/lib/gallery-roster";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import { MAX_QUANTITY_PER_LINE, type CartItem } from "@/lib/cart";
 import { buyerServiceFeeCents, itemSubtotalCents } from "@/lib/buyer-fee";
@@ -62,9 +62,20 @@ export async function POST(request: NextRequest) {
     where: { id: { in: productIds } },
     include: {
       photos: { orderBy: { position: "asc" }, take: 1 },
+      galleryArtist: {
+        select: {
+          name: true,
+          slug: true,
+          approvalStatus: true,
+          galleryProfile: { select: { galleryName: true, slug: true } },
+        },
+      },
       sellerProfile: {
         include: {
           subscription: { select: listingSubscriptionSelect },
+          galleryShop: {
+            select: { applicationStatus: true, billingStatus: true, galleryName: true, slug: true },
+          },
           user: {
             select: {
               firstName: true,
@@ -116,7 +127,11 @@ export async function POST(request: NextRequest) {
       title: product.title,
       photoUrl: product.photos[0]?.url ?? null,
       sellerProfileId: product.sellerProfileId,
-      sellerName: sellerDisplayName(product.sellerProfile),
+      sellerName: creditFromListing({
+        sellerProfileId: product.sellerProfileId,
+        sellerProfile: product.sellerProfile,
+        galleryArtist: product.galleryArtist,
+      }).line,
       needsFreightQuote: quoteOnly,
       whiteGlove: product.whiteGlove,
       handlingDays: product.handlingDays,

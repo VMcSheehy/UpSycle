@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatPriceCents, sellerDisplayName } from "@/lib/format";
+import { formatPriceCents } from "@/lib/format";
+import { creditFromListing, type GalleryArtistCredit } from "@/lib/gallery-roster";
 import { soldListingIsPublic } from "@/lib/sold-listing";
 import { priceTradeLine } from "@/lib/trade-pricing";
 import { viewerSeesTradePrices } from "@/lib/trade-viewer";
@@ -14,8 +15,12 @@ export interface ProductCardData {
   soldAt?: Date | string | null;
   photos: { url: string }[];
   sellerProfile: {
+    id?: string;
+    slug?: string | null;
     user: { firstName: string | null; lastName: string | null; email: string };
+    galleryShop?: { galleryName: string; slug: string } | null;
   };
+  galleryArtist?: GalleryArtistCredit | null;
 }
 
 /** Product grid card — photo (or placeholder), title, price, seller. */
@@ -31,12 +36,15 @@ export default async function ProductCard({ product }: { product: ProductCardDat
   const photo = product.photos[0];
   const soldAt = product.soldAt ? new Date(product.soldAt) : null;
   const sold = product.inventoryCount <= 0 && soldListingIsPublic(soldAt);
+  const credit = creditFromListing({
+    sellerProfileId: product.sellerProfile.id ?? "",
+    sellerProfile: product.sellerProfile,
+    galleryArtist: product.galleryArtist,
+  });
 
   return (
-    <Link
-      href={`/products/${product.id}`}
-      className="group block bg-[var(--charcoal)] no-underline transition-colors hover:bg-[var(--panel)]"
-    >
+    <article className="group bg-[var(--charcoal)] transition-colors hover:bg-[var(--panel)]">
+      <Link href={`/products/${product.id}`} className="block no-underline">
       <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-[var(--deep)]">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- external/S3 photo URLs, no fixed domain to configure yet
@@ -56,10 +64,7 @@ export default async function ProductCard({ product }: { product: ProductCardDat
           </span>
         )}
       </div>
-      <div className="p-4">
-        <div className="mb-1 text-[0.62rem] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-          {sellerDisplayName(product.sellerProfile)}
-        </div>
+      <div className="px-4 pt-4">
         <div className="mb-1.5 font-serif text-[1.05rem] leading-tight text-[var(--cream)]">
           {product.title}
         </div>
@@ -75,6 +80,24 @@ export default async function ProductCard({ product }: { product: ProductCardDat
           ) : null}
         </div>
       </div>
-    </Link>
+      </Link>
+      <div className="px-4 pb-4 pt-2 text-[0.62rem] font-medium uppercase tracking-[0.12em]">
+        {credit.creatorHref ? (
+          <Link href={credit.creatorHref} className="text-[var(--muted)] no-underline hover:text-[#ECB7A9]">
+            {credit.creatorName}
+          </Link>
+        ) : (
+          <span className="text-[var(--muted)]">{credit.creatorName}</span>
+        )}
+        {credit.representedByName && credit.representedByHref ? (
+          <div className="mt-1 normal-case tracking-normal text-[#D9A188]">
+            Represented by{" "}
+            <Link href={credit.representedByHref} className="text-[#C78A6E] no-underline hover:text-[#FFFFFF]">
+              {credit.representedByName}
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    </article>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ProductCard from "@/components/ProductCard";
 import ViewAllLink from "@/components/ViewAllLink";
@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     where: { slug },
     select: {
       story: true,
+      galleryShop: { select: { galleryName: true, slug: true } },
       user: { select: { firstName: true, lastName: true, email: true } },
       products: {
         orderBy: { createdAt: "desc" },
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     },
   });
   if (!seller) return { title: "Artist — UpSycle Market" };
-  const name = sellerDisplayName(seller);
+  const name = seller.galleryShop?.galleryName ?? sellerDisplayName(seller);
   const title = `${name} — UpSycle Market`;
   const piece = seller.products[0];
   const description = seller.story?.slice(0, 180) || (piece ? `${piece.title} · ${formatPriceCents(piece.priceCents)}` : `Shop ${name} on UpSycle Market`);
@@ -66,8 +67,13 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
     include: {
       user: { select: { firstName: true, lastName: true, email: true } },
       subscription: { select: listingSubscriptionSelect },
+      galleryShop: { select: { slug: true, galleryName: true, applicationStatus: true, billingStatus: true } },
     },
   });
+
+  if (sellerProfile?.galleryShop) {
+    redirect(`/galleries/${sellerProfile.galleryShop.slug}`);
+  }
 
   if (!sellerProfile || !sellerListingsArePublic(sellerProfile)) {
     notFound();
@@ -83,8 +89,19 @@ export default async function SellerStorefrontPage({ params, searchParams }: Sel
       take: worksOnArtistPage(sellerProfile.tier),
       include: {
         photos: { orderBy: { position: "asc" }, take: 1 },
+        galleryArtist: {
+          select: {
+            name: true,
+            slug: true,
+            approvalStatus: true,
+            galleryProfile: { select: { galleryName: true, slug: true } },
+          },
+        },
         sellerProfile: {
-          include: { user: { select: { firstName: true, lastName: true, email: true } } },
+          include: {
+            user: { select: { firstName: true, lastName: true, email: true } },
+            galleryShop: { select: { galleryName: true, slug: true } },
+          },
         },
       },
     }),

@@ -5,6 +5,7 @@ import ShippingStatusBadge from "@/components/ShippingStatusBadge";
 import { requireCurrentUser } from "@/lib/current-user";
 import { BUYER_FEE_LABEL } from "@/lib/buyer-fee";
 import { formatDate, formatPriceCents, sellerDisplayName } from "@/lib/format";
+import { orderLineCredit } from "@/lib/gallery-roster";
 import { personName } from "@/lib/messages/access";
 import { ensureOrderThreads } from "@/lib/messages/threads";
 import { prisma } from "@/lib/prisma";
@@ -29,10 +30,18 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
       items: {
         include: {
           product: {
-            include: { photos: { orderBy: { position: "asc" }, take: 1 } },
+            include: {
+              photos: { orderBy: { position: "asc" }, take: 1 },
+              galleryArtist: {
+                select: { name: true, galleryProfile: { select: { galleryName: true } } },
+              },
+            },
           },
           sellerProfile: {
-            include: { user: { select: { firstName: true, lastName: true, email: true } } },
+            include: {
+              user: { select: { firstName: true, lastName: true, email: true } },
+              galleryShop: { select: { galleryName: true } },
+            },
           },
           shipment: true,
         },
@@ -137,7 +146,14 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             return (
               <div key={first.shipmentId ?? first.id} className="border border-[var(--border)] bg-[var(--charcoal)] p-5">
                 <div className="mb-1 text-[0.78rem] text-[var(--cream)]">
-                  {sellerDisplayName(first.sellerProfile)}
+                  {orderLineCredit({
+                    artistCreditName: first.artistCreditName,
+                    galleryCreditName: first.galleryCreditName,
+                    galleryArtist: first.product?.galleryArtist,
+                    sellerPersonalName: sellerDisplayName(first.sellerProfile),
+                    sellerIsGallery: Boolean(first.sellerProfile.galleryShop),
+                    galleryShopName: first.sellerProfile.galleryShop?.galleryName,
+                  })}
                 </div>
                 <div className="mb-3 text-[0.85rem] font-light text-[var(--muted2)]">
                   {group.map((item) => item.product?.title ?? "Piece").join(", ")}
@@ -189,7 +205,14 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
 
               <div className="min-w-0 flex-1">
                 <div className="mb-1 text-[0.62rem] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                  {sellerDisplayName(item.sellerProfile)}
+                  {orderLineCredit({
+                    artistCreditName: item.artistCreditName,
+                    galleryCreditName: item.galleryCreditName,
+                    galleryArtist: item.product?.galleryArtist,
+                    sellerPersonalName: sellerDisplayName(item.sellerProfile),
+                    sellerIsGallery: Boolean(item.sellerProfile.galleryShop),
+                    galleryShopName: item.sellerProfile.galleryShop?.galleryName,
+                  })}
                 </div>
                 {item.product ? (
                   <Link

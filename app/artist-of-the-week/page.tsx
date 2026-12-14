@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 
 import ArtistListing from "@/components/catalog/ArtistListing";
 import { pagedArtists, readPage } from "@/lib/catalog-lists";
-import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicArtistShopWhere } from "@/lib/public-catalog";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Artist of the Week — UpSycle Market" };
 
 export default async function ArtistOfTheWeekPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const page = readPage((await searchParams).page);
-  const result = await pagedArtists({ tier: "TIER_1", ...publicSellerWhere() }, page);
+  const result = await pagedArtists({ tier: "TIER_1", ...publicArtistShopWhere() }, page);
   return (
     <ArtistListing
       eyebrow="This month"

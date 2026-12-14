@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 
 import { sellerDisplayName } from "@/lib/format";
+import { orderLineCredit } from "@/lib/gallery-roster";
 import { aggregateOrderStatus } from "@/lib/order-status";
 import { sendOrderEmail } from "@/lib/order-email";
 import { prisma } from "@/lib/prisma";
@@ -27,8 +28,18 @@ export async function POST(_request: Request, { params }: RouteContext) {
     where: { id },
     include: {
       shipment: true,
-      product: { select: { title: true } },
-      sellerProfile: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
+      product: {
+        select: {
+          title: true,
+          galleryArtist: { select: { name: true, galleryProfile: { select: { galleryName: true } } } },
+        },
+      },
+      sellerProfile: {
+        include: {
+          user: { select: { firstName: true, lastName: true, email: true } },
+          galleryShop: { select: { galleryName: true } },
+        },
+      },
       order: {
         select: {
           id: true,
@@ -107,7 +118,14 @@ export async function POST(_request: Request, { params }: RouteContext) {
     to: orderItem.order.buyer.email,
     kind: "shipped",
     orderId: orderItem.order.id,
-    artistName: sellerDisplayName(orderItem.sellerProfile),
+    artistName: orderLineCredit({
+      artistCreditName: orderItem.artistCreditName,
+      galleryCreditName: orderItem.galleryCreditName,
+      galleryArtist: orderItem.product.galleryArtist,
+      sellerPersonalName: sellerDisplayName(orderItem.sellerProfile),
+      sellerIsGallery: Boolean(orderItem.sellerProfile.galleryShop),
+      galleryShopName: orderItem.sellerProfile.galleryShop?.galleryName,
+    }),
     pieceNames: pieceNames.length > 0 ? pieceNames : [orderItem.product.title],
     carrier: orderItem.shipment.carrier ?? undefined,
     trackingNumber: purchased.trackingNumber,

@@ -45,7 +45,7 @@ import { fulfillDemoCheckout } from "@/lib/demo-checkout";
 import { demoStripeKeyMode, isDemoMode } from "@/lib/demo-mode";
 import { getStripeClient } from "@/lib/stripe";
 import { getSiteUrl } from "@/lib/site-url";
-import { sellerDisplayName } from "@/lib/format";
+import { creditFromListing } from "@/lib/gallery-roster";
 import { listingSubscriptionSelect, sellerListingsArePublic } from "@/lib/public-catalog";
 import {
   applyCheckoutShipping,
@@ -162,9 +162,18 @@ export async function POST(request: NextRequest) {
   const products = await prisma.product.findMany({
     where: { id: { in: productIds } },
     include: {
+      galleryArtist: {
+        select: {
+          name: true,
+          slug: true,
+          approvalStatus: true,
+          galleryProfile: { select: { galleryName: true, slug: true } },
+        },
+      },
       sellerProfile: {
         select: {
           id: true,
+          slug: true,
           approvalStatus: true,
           payoutsEnabled: true,
           shipFromLine1: true,
@@ -172,6 +181,9 @@ export async function POST(request: NextRequest) {
           shipFromState: true,
           shipFromPostalCode: true,
           subscription: { select: listingSubscriptionSelect },
+          galleryShop: {
+            select: { applicationStatus: true, billingStatus: true, galleryName: true, slug: true },
+          },
           user: { select: { firstName: true, lastName: true, email: true } },
         },
       },
@@ -220,6 +232,11 @@ export async function POST(request: NextRequest) {
       tradeDiscountEnabled: product.tradeDiscountEnabled,
       tradeDiscountPercent: product.tradeDiscountPercent,
     });
+    const credit = creditFromListing({
+      sellerProfileId: product.sellerProfileId,
+      sellerProfile: product.sellerProfile,
+      galleryArtist: product.galleryArtist,
+    });
     validatedLines.push({
       productId: product.id,
       quantity,
@@ -228,9 +245,11 @@ export async function POST(request: NextRequest) {
       commissionCents: priced.commissionCents,
       tradeDiscountPercent: tradeOrder && product.tradeDiscountEnabled ? product.tradeDiscountPercent : 0,
       shippingCostCents: 0,
-      sellerProfileId: product.sellerProfileId,
+      sellerProfileId: credit.payoutSellerProfileId,
       title: product.title,
       fulfillmentMethod: requestedFulfillment,
+      artistCreditName: credit.representedByName ? credit.creatorName : null,
+      galleryCreditName: credit.representedByName,
     });
   }
 
@@ -273,7 +292,11 @@ export async function POST(request: NextRequest) {
       return {
         productId: line.productId,
         sellerProfileId: line.sellerProfileId,
-        sellerName: sellerDisplayName(product.sellerProfile),
+        sellerName: creditFromListing({
+          sellerProfileId: product.sellerProfileId,
+          sellerProfile: product.sellerProfile,
+          galleryArtist: product.galleryArtist,
+        }).line,
         quantity: line.quantity,
         unitPriceCents: line.unitPriceCents,
         fulfillment: line.fulfillmentMethod,

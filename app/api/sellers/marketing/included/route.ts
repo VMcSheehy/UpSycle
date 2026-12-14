@@ -21,7 +21,7 @@ import {
 } from "@/lib/included-highlight";
 import { reserveDecision, weekKey } from "@/lib/placement-terms";
 import { monthKeyFromDate, weeksInMonth } from "@/lib/top-artist-rotation";
-import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicArtistShopWhere } from "@/lib/public-catalog";
 import type { SellerTierId } from "@/lib/tiers";
 
 interface ClaimBody {
@@ -150,7 +150,7 @@ async function claimFits(input: {
     const { weekCount } = weeksInMonth(input.now);
     const [artists, claims] = await Promise.all([
       prisma.sellerProfile.findMany({
-        where: { tier: "TIER_1", ...publicSellerWhere(input.now) },
+        where: { tier: "TIER_1", ...publicArtistShopWhere(input.now) },
         select: { id: true },
       }),
       prisma.placementBooking.findMany({

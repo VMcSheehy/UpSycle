@@ -24,7 +24,7 @@ import {
   homeClaimFits,
 } from "@/lib/included-highlight";
 import { monthKeyFromDate, weeksInMonth } from "@/lib/top-artist-rotation";
-import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicArtistShopWhere } from "@/lib/public-catalog";
 import { formatDate, formatPriceCents } from "@/lib/format";
 import type { SellerTierId } from "@/lib/tiers";
 import PlacementSlotPurchase from "@/components/seller/PlacementSlotPurchase";
@@ -201,7 +201,7 @@ export default async function SellerMarketingPage() {
       where: { sellerProfileId, term: "INCLUDED", monthKey },
     }),
     prisma.sellerProfile.findMany({
-      where: { tier: "TIER_1", ...publicSellerWhere(now) },
+      where: { tier: "TIER_1", ...publicArtistShopWhere(now) },
       select: { id: true },
     }),
     prisma.placementBooking.findMany({

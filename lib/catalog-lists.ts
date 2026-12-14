@@ -4,7 +4,7 @@ import { productCardInclude, type BrowseProduct } from "@/lib/browse";
 import { listingWindow, pageParam } from "@/lib/listing-page";
 import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placement";
 import { prisma } from "@/lib/prisma";
-import { publiclyListedProductWhere, publicSellerWhere } from "@/lib/public-catalog";
+import { publiclyListedProductWhere, publicArtistShopWhere } from "@/lib/public-catalog";
 import { publicStockWhere } from "@/lib/sold-listing";
 
 export function readPage(value: string | undefined): number {
@@ -38,7 +38,11 @@ export async function pagedProducts(where: Prisma.ProductWhereInput, page: numbe
 
 export function topArtistWorksWhere(now = new Date()): Prisma.ProductWhereInput {
   return {
-    AND: [publiclyListedProductWhere(now), publicStockWhere(now), { sellerProfile: { tier: "TIER_1" } }],
+    AND: [
+      publiclyListedProductWhere(now),
+      publicStockWhere(now),
+      { sellerProfile: { tier: "TIER_1", galleryShop: { is: null } } },
+    ],
   };
 }
 
@@ -83,5 +87,5 @@ export async function highlightedHomeWorks(page: number): Promise<{ products: Br
 }
 
 export function publicArtistsWhere(now = new Date()): Prisma.SellerProfileWhereInput {
-  return publicSellerWhere(now);
+  return publicArtistShopWhere(now);
 }

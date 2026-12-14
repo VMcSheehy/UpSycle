@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicArtistShopWhere } from "@/lib/public-catalog";
 import { monthKeyFromDate, weeksInMonth, TOP_ARTIST_HOME_SLOTS, PAID_HOME_ADDON_SLOTS } from "@/lib/top-artist-rotation";
 import { planIncludedHomeWeeks } from "@/lib/included-highlight";
 import { coveredWeekKeys, placementTermLabel } from "@/lib/placement-terms";
@@ -24,7 +24,7 @@ export default async function AdminHomepagePage() {
       select: { id: true, title: true },
     }),
     prisma.sellerProfile.findMany({
-      where: { tier: "TIER_1", ...publicSellerWhere(now) },
+      where: { tier: "TIER_1", ...publicArtistShopWhere(now) },
       select: { id: true, slug: true },
     }),
     prisma.homepageCuration.findMany({
