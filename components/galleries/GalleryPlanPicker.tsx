@@ -1,9 +1,9 @@
 "use client";
 
-import BillingIntervalToggle from "@/components/billing/BillingIntervalToggle";
 import PlanBenefitList, { SocialFeaturesNote } from "@/components/plans/PlanBenefitList";
 import { galleryPlanCard } from "@/lib/plan-benefits";
-import { TRIAL_DAYS, formatTierPrice, type BillingInterval } from "@/lib/tiers";
+import { ANNUAL_PRICING, TRIAL_DAYS, formatTierPrice } from "@/lib/tiers";
+import type { GalleryBillingInterval } from "@/lib/gallery-plans";
 import {
   FOUNDING_GALLERY_CAP,
   FOUNDING_GALLERY_DISCOUNT_MONTHS,
@@ -21,15 +21,32 @@ export default function GalleryPlanPicker({
   selected,
   onSelect,
 }: {
-  interval: BillingInterval;
-  onChange: (next: BillingInterval) => void;
+  interval: GalleryBillingInterval;
+  onChange: (next: GalleryBillingInterval) => void;
   artistCount: number;
   selected?: GalleryPlanId;
   onSelect?: (id: GalleryPlanId) => void;
 }) {
   return (
     <div>
-      <BillingIntervalToggle interval={interval} onChange={onChange} />
+      <div className="mb-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Billing interval">
+          <button type="button" className={interval === "month" ? "btn-primary" : "btn-secondary"} aria-pressed={interval === "month"} onClick={() => onChange("month")}>
+            Monthly
+          </button>
+          <button type="button" className={interval === "quarter" ? "btn-primary" : "btn-secondary"} aria-pressed={interval === "quarter"} onClick={() => onChange("quarter")}>
+            Quarterly · Showcase
+          </button>
+          <button type="button" className={interval === "year" ? "btn-primary" : "btn-secondary"} aria-pressed={interval === "year"} onClick={() => onChange("year")}>
+            Annual · {ANNUAL_PRICING.monthsFree} months included
+          </button>
+        </div>
+        <p className="mt-3 max-w-xl text-[0.75rem] font-light leading-relaxed text-[rgba(255,235,228,0.72)]">
+          {interval === "quarter"
+            ? "Showcase can be billed every 3 months. The monthly amount is still a placeholder, and the quarterly charge is that amount times 3. Other plans stay monthly or annual."
+            : ANNUAL_PRICING.summary}
+        </p>
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         {GALLERY_PLANS.map((plan) => {
           const quoted =

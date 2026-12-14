@@ -735,6 +735,13 @@ model Order {
   // Receipt details. Tax is zero while Stripe Tax is not collecting.
   taxCents   Int     @default(0)
   cardLast4  String?
+  // Set from charge.refunded. Separate from a seller cancel, which stores
+  // the refund on the line. chargeRefundedCents is the amount Stripe reports.
+  refundedAt          DateTime?
+  chargeRefundedCents Int       @default(0)
+  stripeDisputeId     String?
+  disputedAt          DateTime?
+  disputeStatus       String?
   // Unique so a retried Stripe webhook cannot insert a second order for the
   // same charge. Nulls stay allowed (Postgres unique indexes permit them).
   stripePaymentId  String? @unique
@@ -752,6 +759,7 @@ model Order {
   // First-touch and last-touch social attribution copied from checkout.
   attribution      Json?
   messageThreads   MessageThread[]
+  tradeApprovalHold TradeApprovalHold?
 
   @@index([conciergeProjectId])
 
@@ -1117,6 +1125,14 @@ enum GalleryBillingStatus {
   COMPED
 }
 
+enum TradeBillingStatus {
+  NONE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
 model GalleryProfile {
   id     String @id @default(uuid())
   userId String @unique
@@ -1237,13 +1253,45 @@ model TradeProfile {
   reviewNote           String?
   stripeCustomerId     String?
   stripeSubscriptionId String?              @unique
+  billingStatus        TradeBillingStatus   @default(NONE)
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   conciergeProjects ConciergeProject[]
+  approvalHolds     TradeApprovalHold[]
 
   @@map("trade_profiles")
+}
+
+enum TradeHoldStatus {
+  HELD
+  CAPTURED
+  RELEASED
+}
+
+// A 7-day card authorization on a Trade Pro order. The charge is the full
+// amount, including carrier shipping. It is captured on approval and cancelled
+// if the hold expires or an admin releases it. Nothing ships before capture.
+model TradeApprovalHold {
+  id                     String          @id @default(uuid())
+  orderId                String          @unique
+  tradeProfileId         String
+  stripePaymentIntentId  String          @unique
+  amountCents            Int
+  shippingCents          Int
+  status                 TradeHoldStatus @default(HELD)
+  expiresAt              DateTime
+  capturedAt             DateTime?
+  releasedAt             DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  tradeProfile TradeProfile @relation(fields: [tradeProfileId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@map("trade_approval_holds")
 }
 
 enum ConciergeProjectStatus {

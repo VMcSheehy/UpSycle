@@ -77,7 +77,12 @@ export async function POST(request: NextRequest) {
         mediums: (body.mediums ?? []).filter(Boolean),
         consignmentConfirmed: true,
         plan: body.plan as GalleryPlan,
-        billingInterval: body.billingInterval === "year" ? "year" : "month",
+        billingInterval:
+          body.billingInterval === "quarter" && body.plan === "SHOWCASE"
+            ? "quarter"
+            : body.billingInterval === "year"
+              ? "year"
+              : "month",
         foundingClaim,
         applicationStatus: "PENDING",
         tradeDisclosureAcknowledgedAt: new Date(),

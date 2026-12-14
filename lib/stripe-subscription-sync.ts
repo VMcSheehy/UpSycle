@@ -1,6 +1,7 @@
-import type { SellerTier } from "@prisma/client";
+import type { GalleryBillingStatus, SellerTier, TradeBillingStatus } from "@prisma/client";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
+import { logWarning } from "@/lib/log";
 import { getStripeClient } from "@/lib/stripe";
 import {
   applyBillingEvent,
@@ -307,4 +308,148 @@ export async function applyStripeBillingSignal(signal: BillingSignal, eventType:
 
   const saved = await persistBillingApply(result, { id: signal.eventId, type: eventType }, current?.tier ?? null);
   return saved === "duplicate" ? "duplicate" : "saved";
+}
+
+export type SubscriptionAudience = "seller" | "gallery_plan" | "gallery_addon" | "trade_pro" | "unknown";
+
+const PATH_KINDS = new Set<SubscriptionAudience>(["gallery_plan", "gallery_addon", "trade_pro"]);
+
+/** Route a subscription by metadata.kind. Unknown kinds are not seller retries. */
+export function subscriptionAudience(
+  metadata: { kind?: string; sellerProfileId?: string; [key: string]: string | undefined } | null | undefined,
+): SubscriptionAudience {
+  const kind = metadata?.kind?.trim() ?? "";
+  if (kind === "gallery_plan" || kind === "gallery_addon" || kind === "trade_pro") return kind;
+  if (kind === "seller_subscription" || metadata?.sellerProfileId) return "seller";
+  return "unknown";
+}
+
+export function isPathSubscription(audience: SubscriptionAudience): boolean {
+  return PATH_KINDS.has(audience);
+}
+
+/**
+ * Gallery and Trade Pro do not use the seller status enum. Unpaid and paused
+ * both need a person to look at the card, so they are past due.
+ */
+export function pathBillingStatusFromStripe(
+  stripeStatus: string,
+  deleted: boolean,
+): GalleryBillingStatus {
+  if (deleted) return "CANCELED";
+  switch (stripeStatus) {
+    case "trialing":
+      return "TRIALING";
+    case "active":
+      return "ACTIVE";
+    case "past_due":
+    case "unpaid":
+    case "paused":
+      return "PAST_DUE";
+    case "canceled":
+    case "incomplete_expired":
+      return "CANCELED";
+    default:
+      return "NONE";
+  }
+}
+
+export function tradeBillingStatusFromStripe(stripeStatus: string, deleted: boolean): TradeBillingStatus {
+  const status = pathBillingStatusFromStripe(stripeStatus, deleted);
+  if (status === "TRIALING" || status === "ACTIVE" || status === "PAST_DUE" || status === "CANCELED") return status;
+  return "NONE";
+}
+
+function periodEnd(subscription: Stripe.Subscription): Date | null {
+  const end = subscription.items.data[0]?.current_period_end;
+  return end ? new Date(end * 1000) : null;
+}
+
+/**
+ * Writes gallery, gallery add-on, or Trade Pro billing from a subscription.
+ * A missing row is ignored so Stripe does not retry a 500 forever.
+ */
+export async function syncPathSubscription(
+  subscription: Stripe.Subscription,
+  deleted: boolean,
+): Promise<"saved" | "ignored"> {
+  const audience = subscriptionAudience(subscription.metadata);
+  const customerId = idOf(subscription.customer);
+  const trialEndsAt = subscription.trial_end ? new Date(subscription.trial_end * 1000) : null;
+  const currentPeriodEnd = periodEnd(subscription);
+
+  if (audience === "gallery_plan") {
+    const galleryProfileId = subscription.metadata.galleryProfileId;
+    if (!galleryProfileId) {
+      logWarning("stripe.gallery-subscription.missing-id", { subscriptionId: subscription.id });
+      return "ignored";
+    }
+    const billingInterval =
+      subscription.metadata.billingInterval === "year" ||
+      subscription.metadata.billingInterval === "month" ||
+      subscription.metadata.billingInterval === "quarter"
+        ? subscription.metadata.billingInterval
+        : undefined;
+    const updated = await prisma.galleryProfile.updateMany({
+      where: { id: galleryProfileId },
+      data: {
+        billingStatus: pathBillingStatusFromStripe(subscription.status, deleted),
+        stripeSubscriptionId: subscription.id,
+        ...(customerId ? { stripeCustomerId: customerId } : {}),
+        trialEndsAt,
+        ...(billingInterval ? { billingInterval } : {}),
+      },
+    });
+    if (updated.count === 0) {
+      logWarning("stripe.gallery-subscription.missing-gallery", { galleryProfileId, subscriptionId: subscription.id });
+      return "ignored";
+    }
+    return "saved";
+  }
+
+  if (audience === "gallery_addon") {
+    const status = pathBillingStatusFromStripe(subscription.status, deleted);
+    const addonStatus = status === "ACTIVE" || status === "TRIALING" ? "PAID" : status;
+    const purchaseId = subscription.metadata.purchaseId;
+    const updated = purchaseId
+      ? await prisma.galleryAddonPurchase.updateMany({
+          where: { id: purchaseId },
+          data: { status: addonStatus, stripeSubscriptionId: subscription.id },
+        })
+      : await prisma.galleryAddonPurchase.updateMany({
+          where: { stripeSubscriptionId: subscription.id },
+          data: { status: addonStatus },
+        });
+    if (updated.count === 0) {
+      logWarning("stripe.gallery-addon.missing-purchase", { purchaseId, subscriptionId: subscription.id });
+      return "ignored";
+    }
+    return "saved";
+  }
+
+  if (audience === "trade_pro") {
+    const tradeProfileId = subscription.metadata.tradeProfileId;
+    const status = tradeBillingStatusFromStripe(subscription.status, deleted);
+    const where = tradeProfileId
+      ? { id: tradeProfileId }
+      : { stripeSubscriptionId: subscription.id };
+    const paidUntil =
+      (status === "ACTIVE" || status === "TRIALING") && currentPeriodEnd ? currentPeriodEnd : undefined;
+    const updated = await prisma.tradeProfile.updateMany({
+      where,
+      data: {
+        billingStatus: status,
+        stripeSubscriptionId: subscription.id,
+        ...(customerId ? { stripeCustomerId: customerId } : {}),
+        ...(paidUntil ? { tradeProPaidUntil: paidUntil } : {}),
+      },
+    });
+    if (updated.count === 0) {
+      logWarning("stripe.trade-subscription.missing-profile", { tradeProfileId, subscriptionId: subscription.id });
+      return "ignored";
+    }
+    return "saved";
+  }
+
+  return "ignored";
 }
