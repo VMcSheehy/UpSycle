@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import type { PlacementPageType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getStripeClient, getStripeWebhookSecret } from "@/lib/stripe";
+import { constructStripeEvent, getStripeClient } from "@/lib/stripe";
 import { attributionFromUnknown } from "@/lib/attribution";
 import { fulfillPaidCart } from "@/lib/checkout-fulfillment";
 import { createPrismaCheckoutStore } from "@/lib/prisma-checkout-store";
@@ -32,18 +32,23 @@ import { attachOrderShipments } from "@/lib/order-shipments";
 import { cardLast4FromPaymentMethod } from "@/lib/invoice";
 import { sendOrderEmail } from "@/lib/order-email";
 import { notifySellersOfTradeOrder } from "@/lib/seller-trade-email";
-import { logError } from "@/lib/log";
+import { logError, logWarning } from "@/lib/log";
 import { getSiteUrl } from "@/lib/site-url";
 import {
   applyStripeBillingSignal,
   invoiceSubscriptionId,
+  isPathSubscription,
   snapshotFromSubscription,
+  subscriptionAudience,
+  syncPathSubscription,
 } from "@/lib/stripe-subscription-sync";
+import { paymentIntentIdFromCharge, paymentIntentIdFromDispute, recordOrderChargeEvent } from "@/lib/order-charge";
 import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
 import { breakdownFromLines } from "@/lib/trade-pricing";
 import { syncConnectAccount } from "@/lib/connect-account-sync";
 import { ensureOrderThreads } from "@/lib/messages/threads";
 import { fulfillCommissionDeposit } from "@/lib/messages/commission";
+import { recordTradeApprovalHold } from "@/lib/trade-hold";
 
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("stripe-signature");
@@ -55,8 +60,7 @@ export async function POST(request: NextRequest) {
 
   let event: Stripe.Event;
   try {
-    const stripe = getStripeClient();
-    event = stripe.webhooks.constructEvent(rawBody, signature, getStripeWebhookSecret());
+    event = constructStripeEvent(getStripeClient(), rawBody, signature);
   } catch (err) {
     console.error("Stripe webhook signature verification failed:", err);
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
@@ -80,6 +84,15 @@ export async function POST(request: NextRequest) {
     event.type === "customer.subscription.trial_will_end"
   ) {
     const subscription = event.data.object as Stripe.Subscription;
+    const audience = subscriptionAudience(subscription.metadata);
+    if (audience === "unknown") {
+      logWarning("stripe.subscription.unknown-kind", { eventId: event.id, kind: subscription.metadata?.kind ?? null });
+      return NextResponse.json({ received: true, ignored: "unknown_kind" });
+    }
+    if (isPathSubscription(audience)) {
+      const outcome = await syncPathSubscription(subscription, event.type === "customer.subscription.deleted");
+      return NextResponse.json({ received: true, outcome, audience });
+    }
     const snapshot = await snapshotFromSubscription(subscription, event.type === "customer.subscription.deleted");
     const outcome = await applyStripeBillingSignal(
       { kind: "subscription", eventId: event.id, snapshot },
@@ -96,9 +109,19 @@ export async function POST(request: NextRequest) {
     const subscriptionId = invoiceSubscriptionId(invoice);
     if (!subscriptionId) return NextResponse.json({ received: true, ignored: "no_subscription" });
     const subscription = await getStripeClient().subscriptions.retrieve(subscriptionId);
+    const audience = subscriptionAudience(subscription.metadata);
+    if (audience === "unknown") {
+      logWarning("stripe.invoice.unknown-kind", { eventId: event.id, kind: subscription.metadata?.kind ?? null });
+      return NextResponse.json({ received: true, ignored: "unknown_kind" });
+    }
+    if (isPathSubscription(audience)) {
+      const outcome = await syncPathSubscription(subscription, false);
+      return NextResponse.json({ received: true, outcome, audience });
+    }
     const sellerProfileId = subscription.metadata.sellerProfileId;
     if (!sellerProfileId) {
-      return NextResponse.json({ error: "Seller subscription is not ready to record." }, { status: 500 });
+      logWarning("stripe.invoice.missing-seller", { eventId: event.id, subscriptionId });
+      return NextResponse.json({ received: true, ignored: "unknown_kind" });
     }
     const outcome = await applyStripeBillingSignal(
       {
@@ -111,6 +134,35 @@ export async function POST(request: NextRequest) {
     if (outcome === "retry") {
       return NextResponse.json({ error: "Seller subscription is not ready to record." }, { status: 500 });
     }
+    return NextResponse.json({ received: true, outcome });
+  }
+
+  if (event.type === "charge.refunded") {
+    const charge = event.data.object as Stripe.Charge;
+    const outcome = await recordOrderChargeEvent({
+      eventId: event.id,
+      eventType: event.type,
+      paymentIntentId: paymentIntentIdFromCharge(charge),
+      kind: "refund",
+      amountCents: charge.amount_refunded,
+      at: new Date(event.created * 1000),
+    });
+    return NextResponse.json({ received: true, outcome });
+  }
+
+  if (event.type === "charge.dispute.created") {
+    const dispute = event.data.object as Stripe.Dispute;
+    const outcome = await recordOrderChargeEvent({
+      eventId: event.id,
+      eventType: event.type,
+      paymentIntentId: paymentIntentIdFromDispute(dispute),
+      kind: "dispute",
+      amountCents: dispute.amount,
+      disputeId: dispute.id,
+      disputeStatus: dispute.status,
+      detail: dispute.reason,
+      at: new Date(event.created * 1000),
+    });
     return NextResponse.json({ received: true, outcome });
   }
 
@@ -192,11 +244,26 @@ async function handleCartCheckout(
 
   const paymentIntentId = paymentIntentIdFromSession(session.payment_intent);
   const stripe = getStripeClient();
+  const lines = parseStoredCartLines(pending.linesJson);
+  let holdAuthorized = false;
+  let holdCaptured = false;
+  if (metadata.tradeHold === "true") {
+    if (!paymentIntentId) {
+      return NextResponse.json({ error: "Trade hold is missing a payment intent." }, { status: 500 });
+    }
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    holdAuthorized = paymentIntent.status === "requires_capture" || paymentIntent.status === "succeeded";
+    holdCaptured = paymentIntent.status === "succeeded";
+    if (!holdAuthorized) {
+      return NextResponse.json({ received: true, ignored: "hold_not_authorized" });
+    }
+  }
 
   try {
     const result = await fulfillPaidCart({
       paymentStatus: session.payment_status,
       amountTotal: session.amount_total,
+      holdAuthorized,
       stripePaymentId,
       pending: {
         buyerId: pending.buyerId,
@@ -206,7 +273,7 @@ async function handleCartCheckout(
         tradeOrder: pending.tradeOrder,
         conciergeProjectId: pending.conciergeProjectId,
         conciergeFeeCents: pending.conciergeFeeCents,
-        lines: parseStoredCartLines(pending.linesJson),
+        lines,
         status: pending.status,
         stripePaymentId: pending.stripePaymentId,
         refundDueCents: pending.refundDueCents,
@@ -232,6 +299,16 @@ async function handleCartCheckout(
       if (result.orderId) {
         await attachOrderShipments(result.orderId, pending.shipmentsJson);
         await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
+        if (metadata.tradeHold === "true" && paymentIntentId) {
+          await recordTradeApprovalHold({
+            orderId: result.orderId,
+            buyerId: pending.buyerId,
+            paymentIntentId,
+            amountCents: pending.totalAmountCents,
+            shippingCents: lines?.reduce((sum, line) => sum + line.shippingCostCents, 0) ?? 0,
+            captured: holdCaptured,
+          });
+        }
       }
       return NextResponse.json({ received: true, orderId: result.orderId });
     }
@@ -240,8 +317,21 @@ async function handleCartCheckout(
     }
     await attachOrderShipments(result.orderId, pending.shipmentsJson);
     await recordReceipt(stripe, session, stripePaymentId, result.orderId);
-    await sendConnectTransfersForOrder(result.orderId);
     await ensureOrderThreads(result.orderId).catch((err) => logError("order-thread.failed", err, { orderId: result.orderId }));
+    if (metadata.tradeHold === "true" && paymentIntentId) {
+      await recordTradeApprovalHold({
+        orderId: result.orderId,
+        buyerId: pending.buyerId,
+        paymentIntentId,
+        amountCents: pending.totalAmountCents,
+        shippingCents: lines?.reduce((sum, line) => sum + line.shippingCostCents, 0) ?? 0,
+        captured: holdCaptured,
+      });
+      if (!holdCaptured) {
+        return NextResponse.json({ received: true, orderId: result.orderId, hold: true });
+      }
+    }
+    await sendConnectTransfersForOrder(result.orderId);
     await notifyOrderPlaced(result.orderId, result.refundedCents);
     await notifySellersOfTradeOrder(result.orderId);
     return NextResponse.json({ received: true, orderId: result.orderId, refundedCents: result.refundedCents });

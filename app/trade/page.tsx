@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import TradeProCheckoutButton from "@/components/trade/TradeProCheckoutButton";
+
 import { formatTierPrice } from "@/lib/tiers";
 import {
   CONCIERGE_FEE_PERCENT,
@@ -48,9 +50,10 @@ export default function TradePage() {
             {formatTierPrice(TRADE_PRO_ANNUAL_CENTS)} a year adds priority proposals and {TRADE_PRO_PAYMENT_TERMS}.
             It is waived once your firm has spent {formatTierPrice(TRADE_PRO_SPEND_WAIVER_CENTS)}.
             Founding designers receive Trade Pro free for the first {FOUNDING_TRADE_PRO_MONTHS} months.
-            Payment is by card or Stripe Checkout, before the order is placed. Net terms and invoicing are
-            not offered. Payment terms are still under research.
+            You pay the carrier&apos;s shipping rate. Payment is in full, by card, before the work ships.
+            Net terms are not offered. Eligible works are held on the card for 7 days, then captured or released.
           </p>
+          <TradeProCheckoutButton />
         </div>
         <div className="mt-10">
           <Link href="/signup?path=designer" className="inline-block bg-[#C78A6E] px-5 py-3 text-[0.68rem] uppercase tracking-[0.16em] text-[#000000] no-underline">

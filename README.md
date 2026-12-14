@@ -9,7 +9,7 @@ The plans page, the seller application, and seller billing each have a monthly/a
 
 A new seller gets a 14-day trial. The first 50 Founding Artist sellers get 90 days free, then 50% off for 9 months (`founding_artist_50off_9mo`), then the current price. They enter `FOUNDING50` on the billing page, or an admin marks the shop. There is no lifetime price lock. Changing plans in the billing portal moves the seller to the current price, with proration. The portal also updates the card and cancels at the end of the period.
 
-A regular gallery plan, monthly or annual, also starts with a 14-day trial. The first 20 founding galleries receive 3 months free, then 25% off for 9 months. That offer applies to the plan, not to add-ons.
+A regular gallery plan, monthly or annual, also starts with a 14-day trial. The first 20 founding galleries receive 3 months free, then 25% off for 9 months (`founding_gallery_25off_9mo`). That offer applies to the plan, not to add-ons. Gallery Checkout uses catalog prices (`upsycle_gallery_studio_monthly` and the matching plan and add-on keys), so the buyer sees Studio, Collective, Showcase, or Enterprise rather than a plan code.
 
 The seller's tier and subscription status are written only when Stripe calls `/api/webhooks/stripe`. The success page does not change the tier.
 
@@ -20,7 +20,8 @@ Past-due, unpaid, and canceled shops stay visible for `BILLING_GRACE_DAYS` (defa
 Copy `.env.example` to `.env`.
 
 - `STRIPE_SECRET_KEY` — test secret or, preferably, a restricted test key (`rk_test_...`). The setup script refuses `sk_live_` and `rk_live_`.
-- `STRIPE_WEBHOOK_SECRET` — signing secret for `/api/webhooks/stripe`.
+- `STRIPE_WEBHOOK_SECRET` — signing secret for platform events on `/api/webhooks/stripe`.
+- `STRIPE_CONNECT_WEBHOOK_SECRET` — signing secret for the Connect endpoint (`account.updated`). The handler tries each secret. Test mode only.
 - `STRIPE_CONNECT_ENABLED` — set to `true` to create Connect accounts and send transfers. It defaults off in production. A live key is never used, even when this is true. Test mode only.
 - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` — test publishable key. Hosted Checkout does not need it in the browser.
 - `SITE_URL` — origin used for Checkout and portal return URLs, for example `http://localhost:3000`.
@@ -61,8 +62,13 @@ Send these events:
 - `customer.subscription.trial_will_end`
 - `invoice.paid`
 - `invoice.payment_failed`
+- `account.updated` on the Connect endpoint
+- `charge.refunded`
+- `charge.dispute.created`
 
-Before going live, also subscribe to `charge.dispute.created`, `charge.refunded`, and `radar.early_fraud_warning.created` if you want a person to review disputes. This app does not cancel a shop from those events. If Stripe itself cancels the subscription, `customer.subscription.deleted` updates the shop.
+Gallery plans, gallery add-ons, and Trade Pro use the same subscription and invoice events. The handler reads `metadata.kind` and updates that billing status. An event whose kind is not a shop, gallery, add-on, or Trade Pro subscription is logged and acknowledged, so Stripe does not retry it.
+
+`charge.refunded` and `charge.dispute.created` are written onto the order and emailed to the admin address. They do not cancel a shop. If Stripe itself cancels a subscription, `customer.subscription.deleted` updates the shop. `radar.early_fraud_warning.created` is not handled yet.
 
 ### Tax
 

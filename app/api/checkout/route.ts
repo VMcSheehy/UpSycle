@@ -56,7 +56,8 @@ import {
 } from "@/lib/shipping";
 import { buyerServiceFeeCents, BUYER_FEE_LABEL, itemSubtotalCents } from "@/lib/buyer-fee";
 import { isConciergeProjectType } from "@/lib/art-forms";
-import { CONCIERGE_FEE_LABEL, tradeCheckoutExempt } from "@/lib/trade-program";
+import { CONCIERGE_FEE_LABEL, tradeChargeTerms, tradeCheckoutExempt, tradeHoldEligible, tradeProIsActive } from "@/lib/trade-program";
+import { cartPaymentIntentData } from "@/lib/trade-checkout";
 import { conciergeFeeOnSubtotal, priceTradeLine } from "@/lib/trade-pricing";
 import { orderTotalCents, type StoredCartLine } from "@/lib/stored-cart";
 import { getTrackingProvider } from "@/lib/tracking-provider";
@@ -154,7 +155,13 @@ export async function POST(request: NextRequest) {
 
   const tradeProfile = await prisma.tradeProfile.findUnique({
     where: { userId: user.id },
-    select: { id: true, approvalStatus: true },
+    select: {
+      id: true,
+      approvalStatus: true,
+      foundingDesigner: true,
+      tradeProFreeUntil: true,
+      tradeProPaidUntil: true,
+    },
   });
   const tradeOrder = tradeCheckoutExempt(tradeProfile);
 
@@ -360,7 +367,22 @@ export async function POST(request: NextRequest) {
     conciergeProjectId = project.id;
     conciergeFeeCents = conciergeFeeOnSubtotal(goodsCents);
   }
+  const shippingCents = validatedLines.reduce((sum, line) => sum + line.shippingCostCents, 0);
+  const terms = tradeChargeTerms({ goodsCents, shippingCents, conciergeFeeCents, netDays: null });
+  if (!terms.ok) {
+    return NextResponse.json({ error: terms.error }, { status: 400 });
+  }
   const totalAmountCents = orderTotalCents(validatedLines) + serviceFeeCents + conciergeFeeCents;
+  const hold = tradeHoldEligible({
+    tradeOrder,
+    tradeProActive: tradeProfile ? tradeProIsActive(tradeProfile) : false,
+  });
+  if (hold && terms.amountCents + serviceFeeCents !== totalAmountCents) {
+    return NextResponse.json(
+      { error: "Trade orders are paid in full, including carrier shipping, before the work ships." },
+      { status: 409 },
+    );
+  }
   const pending = await prisma.pendingCheckout.create({
     data: {
       buyerId: user.id,
@@ -446,7 +468,11 @@ export async function POST(request: NextRequest) {
 
   // Only the pending-checkout id goes in metadata. The cart itself is the
   // PendingCheckout row, which is not limited to Stripe's 500-character cap.
-  const metadata = { kind: "cart", pendingCheckoutId: pending.id };
+  const metadata = {
+    kind: "cart",
+    pendingCheckoutId: pending.id,
+    ...(hold ? { tradeHold: "true" } : {}),
+  };
 
   try {
     const session = await stripe.checkout.sessions.create({
@@ -455,7 +481,7 @@ export async function POST(request: NextRequest) {
       customer_email: user.email,
       line_items: lineItems,
       metadata,
-      payment_intent_data: { metadata },
+      payment_intent_data: cartPaymentIntentData({ metadata, hold }),
       success_url: `${siteUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl}/checkout`,
     });

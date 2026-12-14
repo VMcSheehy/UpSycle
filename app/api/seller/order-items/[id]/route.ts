@@ -19,6 +19,7 @@ import { isQuoteOnlyShipping, manualShipBlock, manualTrackingBlock } from "@/lib
 import { sendConnectTransfersForOrder } from "@/lib/connect-payout";
 import { planTrackingAddition } from "@/lib/tracking";
 import { getTrackingProvider } from "@/lib/tracking-provider";
+import { tradeHoldShipBlock } from "@/lib/trade-hold";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -61,6 +62,10 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: "Order item not found." }, { status: 404 });
   }
 
+  const holdBlock = await tradeHoldShipBlock(orderItem.order.id);
+  if (holdBlock && (body.shippingStatus || body.trackingNumber || body.carrier)) {
+    return NextResponse.json({ error: holdBlock }, { status: 409 });
+  }
   const whiteGlove = isQuoteOnlyShipping(orderItem.product) || orderItem.shipment?.mode === "white_glove";
   if (body.trackingNumber || body.carrier) {
     const trackingBlock = manualTrackingBlock(whiteGlove);
