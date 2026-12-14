@@ -26,9 +26,18 @@ import {
   placementSlotPriceCents,
   type PlacementPage,
 } from "../lib/placement-terms";
+import { GALLERY_ADDONS, galleryAddonLookupKey } from "../lib/gallery-addons";
 import {
+  FOUNDING_GALLERY_CAP,
+  FOUNDING_GALLERY_COUPON_ID,
+  FOUNDING_GALLERY_DISCOUNT_MONTHS,
+  FOUNDING_GALLERY_DISCOUNT_PERCENT,
+  GALLERY_PLANS,
   SHOWCASE_QUARTER_INTERVAL_COUNT,
-  galleryPlanById,
+  galleryBasePriceCents,
+  galleryExtraArtistLookupKey,
+  galleryExtraArtistPriceCents,
+  galleryPlanLookupKey,
   galleryStripeRecurring,
   showcasePriceLookupKey,
   showcaseQuarterlyPriceCents,
@@ -78,7 +87,8 @@ async function main() {
     }
   }
 
-  await ensureShowcaseCadence(stripe);
+  await ensureGalleryCatalog(stripe);
+  await ensureShowcaseQuarterly(stripe);
   const couponId = await ensureFoundingCoupon(stripe);
   await ensureFoundingPromo(stripe, couponId);
   await ensurePortal(stripe, priceIds);
@@ -296,32 +306,102 @@ async function ensurePortal(stripe: Stripe, priceIds: Map<string, string>) {
   log({ action: "created", resource: "portal_configuration", id: created.id });
 }
 
-async function ensureShowcaseCadence(stripe: Stripe): Promise<void> {
-  const plan = galleryPlanById("SHOWCASE");
-  // TODO(pricing): plan.monthlyPriceCents is still a placeholder. Do not invent a replacement.
-  const productId = await ensureShowcaseProduct(stripe, plan.name);
-  await ensureShowcasePrice(stripe, productId, showcasePriceLookupKey("month"), plan.monthlyPriceCents, galleryStripeRecurring("month"));
-  await ensureShowcasePrice(
-    stripe,
-    productId,
-    showcasePriceLookupKey("quarter"),
-    showcaseQuarterlyPriceCents(),
-    galleryStripeRecurring("quarter"),
-  );
-  if (galleryStripeRecurring("quarter").interval_count !== SHOWCASE_QUARTER_INTERVAL_COUNT) {
-    throw new Error("Showcase quarterly billing must use interval_count 3.");
-  }
-}
-
-async function ensureShowcaseProduct(stripe: Stripe, name: string): Promise<string> {
+async function ensureShowcaseQuarterly(stripe: Stripe): Promise<void> {
+  // TODO(pricing): the Showcase monthly amount is still a placeholder. Do not invent a replacement.
+  // Quarterly billing is that same placeholder times 3, charged every 3 months.
   const found = await stripe.products.search({
     query: `active:'true' AND metadata['upsycle_gallery_plan']:'showcase'`,
     limit: 1,
   });
+  const productId = found.data[0]?.id;
+  if (!productId) {
+    throw new Error("Showcase catalog product is missing, so the quarterly price was not created.");
+  }
+  const recurring = galleryStripeRecurring("quarter");
+  if (recurring.interval_count !== SHOWCASE_QUARTER_INTERVAL_COUNT) {
+    throw new Error("Showcase quarterly billing must use interval_count 3.");
+  }
+  await ensureCatalogPrice(
+    stripe,
+    productId,
+    showcasePriceLookupKey("quarter"),
+    showcaseQuarterlyPriceCents(),
+    recurring,
+  );
+}
+
+async function ensureGalleryCatalog(stripe: Stripe): Promise<void> {
+  for (const plan of GALLERY_PLANS) {
+    const productId = await ensureCatalogProduct(
+      stripe,
+      "upsycle_gallery_plan",
+      plan.id.toLowerCase(),
+      plan.name,
+      `${plan.name} gallery plan. ${plan.summary}.`,
+    );
+    for (const interval of ["month", "year"] as const) {
+      await ensureCatalogPrice(
+        stripe,
+        productId,
+        galleryPlanLookupKey(plan.id, interval),
+        galleryBasePriceCents(plan.id, interval),
+        { interval },
+      );
+    }
+  }
+
+  const extraProductId = await ensureCatalogProduct(
+    stripe,
+    "upsycle_gallery_plan",
+    "enterprise_extra",
+    "Additional represented artist",
+    "Each artist past 30 on an Enterprise gallery plan.",
+  );
+  for (const interval of ["month", "year"] as const) {
+    await ensureCatalogPrice(
+      stripe,
+      extraProductId,
+      galleryExtraArtistLookupKey(interval),
+      galleryExtraArtistPriceCents("ENTERPRISE", interval),
+      { interval },
+    );
+  }
+
+  for (const addon of GALLERY_ADDONS) {
+    const productId = await ensureCatalogProduct(
+      stripe,
+      "upsycle_gallery_addon",
+      addon.key,
+      addon.name,
+      addon.description,
+    );
+    await ensureCatalogPrice(
+      stripe,
+      productId,
+      galleryAddonLookupKey(addon.key),
+      addon.priceCents,
+      addon.interval === "month" ? { interval: "month" } : null,
+    );
+  }
+
+  await ensureGalleryFoundingCoupon(stripe);
+}
+
+async function ensureCatalogProduct(
+  stripe: Stripe,
+  metadataKey: string,
+  metadataValue: string,
+  name: string,
+  description: string,
+): Promise<string> {
+  const found = await stripe.products.search({
+    query: `active:'true' AND metadata['${metadataKey}']:'${metadataValue}'`,
+    limit: 1,
+  });
   const existing = found.data[0];
   if (existing) {
-    if (existing.name !== name) {
-      const updated = await stripe.products.update(existing.id, { name, description: "Showcase gallery plan." });
+    if (existing.name !== name || existing.description !== description) {
+      const updated = await stripe.products.update(existing.id, { name, description });
       log({ action: "updated", resource: "product", id: updated.id, detail: name });
       return updated.id;
     }
@@ -330,32 +410,34 @@ async function ensureShowcaseProduct(stripe: Stripe, name: string): Promise<stri
   }
   const created = await stripe.products.create({
     name,
-    description: "Showcase gallery plan.",
-    metadata: { upsycle_gallery_plan: "showcase", upsycle_role: "gallery_plan" },
+    description,
+    metadata: { [metadataKey]: metadataValue, upsycle_role: metadataKey },
   });
   log({ action: "created", resource: "product", id: created.id, detail: name });
   return created.id;
 }
 
-async function ensureShowcasePrice(
+async function ensureCatalogPrice(
   stripe: Stripe,
   productId: string,
   lookupKey: string,
   unitAmount: number,
-  recurring: { interval: "month" | "year"; interval_count: number },
-): Promise<void> {
+  recurring: { interval: "month" | "year"; interval_count?: number } | null,
+): Promise<string> {
   const listed = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
   const current = listed.data[0];
+  const intervalCount = recurring?.interval_count ?? 1;
   const matches =
     current &&
     current.unit_amount === unitAmount &&
     current.currency === "usd" &&
     current.product === productId &&
-    current.recurring?.interval === recurring.interval &&
-    (current.recurring.interval_count ?? 1) === recurring.interval_count;
+    (recurring
+      ? current.recurring?.interval === recurring.interval && (current.recurring.interval_count ?? 1) === intervalCount
+      : !current.recurring);
   if (current && matches) {
     log({ action: "unchanged", resource: "price", id: current.id, detail: lookupKey });
-    return;
+    return current.id;
   }
   const created = await stripe.prices.create({
     product: productId,
@@ -363,14 +445,49 @@ async function ensureShowcasePrice(
     unit_amount: unitAmount,
     lookup_key: lookupKey,
     transfer_lookup_key: Boolean(current),
-    recurring,
+    ...(recurring ? { recurring: { interval: recurring.interval, interval_count: intervalCount } } : {}),
     metadata: { lookup_key: lookupKey },
   });
   log({
     action: current ? "replaced" : "created",
     resource: "price",
     id: created.id,
-    detail: `${lookupKey} ${unitAmount} cents, every ${recurring.interval_count} ${recurring.interval}(s).`,
+    detail: `${lookupKey} ${unitAmount} cents${recurring ? "" : ", one time"}.`,
+  });
+  return created.id;
+}
+
+async function ensureGalleryFoundingCoupon(stripe: Stripe): Promise<void> {
+  try {
+    const existing = await stripe.coupons.retrieve(FOUNDING_GALLERY_COUPON_ID);
+    if (
+      existing.percent_off !== FOUNDING_GALLERY_DISCOUNT_PERCENT ||
+      existing.duration !== "repeating" ||
+      existing.duration_in_months !== FOUNDING_GALLERY_DISCOUNT_MONTHS
+    ) {
+      throw new Error(
+        `Coupon ${FOUNDING_GALLERY_COUPON_ID} already exists with different terms. Create a new coupon id instead of editing it.`,
+      );
+    }
+    log({ action: "unchanged", resource: "coupon", id: existing.id });
+    return;
+  } catch (err) {
+    if (!isMissing(err)) throw err;
+  }
+  const created = await stripe.coupons.create({
+    id: FOUNDING_GALLERY_COUPON_ID,
+    name: "Founding Gallery 25% off for 9 months",
+    percent_off: FOUNDING_GALLERY_DISCOUNT_PERCENT,
+    duration: "repeating",
+    duration_in_months: FOUNDING_GALLERY_DISCOUNT_MONTHS,
+    max_redemptions: FOUNDING_GALLERY_CAP,
+    metadata: { upsycle: "founding_gallery" },
+  });
+  log({
+    action: "created",
+    resource: "coupon",
+    id: created.id,
+    detail: "25% off for 9 months after the 90-day trial, first 20 galleries",
   });
 }
 

@@ -35,6 +35,7 @@ describe("Showcase quarterly billing", () => {
     expect(setup).toContain("TODO(pricing)");
     expect(plans).toContain("TODO(pricing)");
     expect(plans).toContain("monthlyPriceCents: 29900");
-    expect(readFileSync("app/api/galleries/billing/checkout/route.ts", "utf8")).toContain("galleryStripeRecurring");
+    expect(setup).toContain("galleryStripeRecurring");
+    expect(readFileSync("app/api/galleries/billing/checkout/route.ts", "utf8")).toContain("showcasePriceLookupKey");
   });
 });

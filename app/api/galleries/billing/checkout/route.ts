@@ -2,18 +2,35 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createBillingPortalUrl } from "@/lib/billing-portal";
 import { getCurrentUser } from "@/lib/current-user";
+import { gallerySubscriptionCheckoutParams } from "@/lib/gallery-checkout";
 import {
+  galleryBasePriceCents,
   galleryCheckoutDecision,
-  galleryPriceCents,
-  galleryStripeRecurring,
+  galleryExtraArtistCount,
+  galleryExtraArtistLookupKey,
+  galleryExtraArtistPriceCents,
+  galleryPlanLookupKey,
   galleryTrialDays,
   isGalleryPlanId,
   parseGalleryBillingInterval,
+  showcasePriceLookupKey,
+  showcaseQuarterlyPriceCents,
 } from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
+import { randomIntegrationSuffix } from "@/lib/seller-billing";
 import { getSiteUrl } from "@/lib/site-url";
 import { getStripeClient } from "@/lib/stripe";
 import { stripeKeyMode } from "@/lib/stripe-mode";
+import type Stripe from "stripe";
+
+async function catalogPriceId(stripe: Stripe, lookupKey: string, expectedCents: number): Promise<string> {
+  const prices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
+  const price = prices.data[0];
+  if (!price || price.unit_amount !== expectedCents) {
+    throw new Error(`No Stripe price for ${lookupKey} at ${expectedCents} cents.`);
+  }
+  return price.id;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -104,29 +121,38 @@ export async function POST(request: NextRequest) {
           return { url };
         }
 
-        const amount = galleryPriceCents(plan, interval, fresh.artistCount);
-        const session = await stripe.checkout.sessions.create({
-          mode: "subscription",
-          customer: customerId,
-          line_items: [
-            {
-              quantity: 1,
-              price_data: {
-                currency: "usd",
-                unit_amount: amount,
-                recurring: galleryStripeRecurring(interval),
-                product_data: { name: `UpSycle Gallery ${plan}` },
-              },
-            },
-          ],
-          subscription_data: {
-            trial_period_days: galleryTrialDays(Boolean(fresh.foundingClaim)),
-            metadata: { kind: "gallery_plan", galleryProfileId: fresh.id, plan, billingInterval: interval },
-          },
-          metadata: { kind: "gallery_plan", galleryProfileId: fresh.id, plan, billingInterval: interval },
-          success_url: `${siteUrl}/galleries/onboarding?billing=success`,
-          cancel_url: `${siteUrl}/galleries/onboarding?billing=cancel`,
-        });
+        const priceId = await catalogPriceId(
+          stripe,
+          interval === "quarter" ? showcasePriceLookupKey("quarter") : galleryPlanLookupKey(plan, interval),
+          interval === "quarter" ? showcaseQuarterlyPriceCents() : galleryBasePriceCents(plan, interval),
+        );
+        const extraInterval = interval === "quarter" ? null : interval;
+        const extraCount = extraInterval ? galleryExtraArtistCount(plan, fresh.artistCount) : 0;
+        const extra =
+          extraInterval && extraCount > 0
+            ? {
+                priceId: await catalogPriceId(
+                  stripe,
+                  galleryExtraArtistLookupKey(extraInterval),
+                  galleryExtraArtistPriceCents(plan, extraInterval),
+                ),
+                quantity: extraCount,
+              }
+            : null;
+        const session = await stripe.checkout.sessions.create(
+          gallerySubscriptionCheckoutParams({
+            priceId,
+            extra,
+            galleryProfileId: fresh.id,
+            plan,
+            interval,
+            customerId,
+            founding: Boolean(fresh.foundingClaim),
+            trialDays: galleryTrialDays(Boolean(fresh.foundingClaim)),
+            siteUrl,
+            integrationSuffix: randomIntegrationSuffix(),
+          }),
+        );
         return { url: session.url };
       },
       { timeout: 20_000 },
