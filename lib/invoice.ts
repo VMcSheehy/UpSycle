@@ -29,6 +29,7 @@ export const UPSYCLE_BUSINESS = {
 export interface InvoicePiece {
   title: string;
   artist: string;
+  gallery?: string | null;
   priceCents: number;
 }
 
@@ -182,9 +183,13 @@ export async function renderInvoicePdf(invoice: Invoice, logoPng: Uint8Array): P
   y -= 36;
 
   for (const piece of invoice.pieces) {
-    drawText(page, clip(piece.title, 36), 44, y, 9, font);
-    drawText(page, clip(piece.artist, 28), 280, y, 9, font);
+    drawText(page, clip(piece.title, 32), 44, y, 9, font);
+    drawText(page, clip(piece.artist, 22), 250, y, 9, font);
     drawText(page, formatPriceCents(piece.priceCents), 470, y, 9, font);
+    if (piece.gallery) {
+      y -= 12;
+      drawText(page, clip(`Represented by ${piece.gallery}`, 36), 250, y, 8, font);
+    }
     y -= 16;
   }
 

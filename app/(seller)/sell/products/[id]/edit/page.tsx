@@ -96,6 +96,17 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
     })),
   };
 
+  const gallery = await prisma.galleryProfile.findFirst({
+    where: { sellerProfileId: auth.seller.sellerProfileId },
+    select: {
+      artists: {
+        where: { approvalStatus: "APPROVED" },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      },
+    },
+  });
+
   return (
     <div>
       <div className="mb-10 text-center">
@@ -113,6 +124,7 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
         product={product}
         shippingDefaults={shippingDefaults}
         maxPhotos={maxListingPhotos(auth.seller.tier)}
+        rosterArtists={gallery ? gallery.artists : null}
       />
     </div>
   );

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { reorderProductPriority } from "@/lib/product-priority";
 import { resolveSellerAuth, sellerAuthErrorResponse } from "@/lib/seller-auth";
+import { rosterArtistSelectionError } from "@/lib/gallery-roster";
 import { LISTING_ORIGINAL_WORK_REQUIRED } from "@/lib/original-work";
 import { inchesToTenths, isParcelCarrier, ouncesToGrams } from "@/lib/shipping";
 import { TRADE_DISCOUNT_MAX_PERCENT, TRADE_DISCOUNT_MIN_PERCENT } from "@/lib/trade-program";
@@ -31,6 +32,7 @@ import {
 type EditProductInput = Partial<ProductInput> & {
   inventoryDelta?: number;
   marketingPriority?: number;
+  galleryArtistId?: string | null;
 };
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -145,6 +147,28 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (!category) errors.push("Selected category does not exist.");
   }
 
+  const gallery = await prisma.galleryProfile.findFirst({
+    where: { sellerProfileId: auth.seller.sellerProfileId },
+    select: { id: true },
+  });
+  let nextGalleryArtistId: string | undefined;
+  if (gallery && (body.galleryArtistId !== undefined || (contentEdit && !existing.galleryArtistId))) {
+    const artist = body.galleryArtistId
+      ? await prisma.galleryArtist.findFirst({
+          where: { id: body.galleryArtistId, galleryProfileId: gallery.id },
+          select: { id: true, galleryProfileId: true, approvalStatus: true },
+        })
+      : null;
+    const message = rosterArtistSelectionError({
+      isGalleryShop: true,
+      galleryArtistId: body.galleryArtistId,
+      artist,
+      galleryProfileId: gallery.id,
+    });
+    if (message) errors.push(message);
+    else if (artist) nextGalleryArtistId = artist.id;
+  }
+
   if (errors.length > 0) {
     return NextResponse.json({ errors }, { status: 400 });
   }
@@ -219,6 +243,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           }),
           ...(body.originalWorkAttested === true && { originalWorkAttested: true }),
           ...(body.inventoryCount !== undefined && { inventoryCount: body.inventoryCount }),
+          ...(nextGalleryArtistId !== undefined && { galleryArtistId: nextGalleryArtistId }),
         },
         include: { photos: { orderBy: { position: "asc" } } },
       });

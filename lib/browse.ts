@@ -4,6 +4,7 @@
 import type { PlacementPageType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { dollarsToCents } from "@/lib/format";
+import { artistNameMatches, listingSearchText } from "@/lib/gallery-roster";
 import { getActivePlacementPeriod, resolveFeaturedProduct } from "@/lib/placement";
 import { publicSellerWhere, visibleGalleryArtistWhere } from "@/lib/public-catalog";
 import { publicStockWhere } from "@/lib/sold-listing";
@@ -14,6 +15,7 @@ export type BrowseSort = "newest" | "price-asc" | "price-desc";
 
 export interface BrowseQuery {
   q?: string;
+  artist?: string;
   minPrice?: string;
   maxPrice?: string;
   sort: BrowseSort;
@@ -30,6 +32,7 @@ function first(value: SearchParam): string | undefined {
 
 export function parseBrowseQuery(sp: {
   q?: SearchParam;
+  artist?: SearchParam;
   minPrice?: SearchParam;
   maxPrice?: SearchParam;
   sort?: SearchParam;
@@ -40,6 +43,7 @@ export function parseBrowseQuery(sp: {
     sortRaw === "price-asc" || sortRaw === "price-desc" ? sortRaw : "newest";
   return {
     q: first(sp.q),
+    artist: first(sp.artist),
     minPrice: first(sp.minPrice),
     maxPrice: first(sp.maxPrice),
     sort,
@@ -53,11 +57,22 @@ export function browseOrderBy(sort: BrowseSort): Prisma.ProductOrderByWithRelati
   return [{ createdAt: "desc" }];
 }
 
+export const galleryArtistCardSelect = {
+  name: true,
+  slug: true,
+  approvalStatus: true,
+  galleryProfile: { select: { galleryName: true, slug: true } },
+} satisfies Prisma.GalleryArtistSelect;
+
 export const productCardInclude = {
   photos: { orderBy: { position: "asc" as const }, take: 1 },
   sellerProfile: {
-    include: { user: { select: { firstName: true, lastName: true, email: true } } },
+    include: {
+      user: { select: { firstName: true, lastName: true, email: true } },
+      galleryShop: { select: { galleryName: true, slug: true } },
+    },
   },
+  galleryArtist: { select: galleryArtistCardSelect },
 } satisfies Prisma.ProductInclude;
 
 export type BrowseProduct = Prisma.ProductGetPayload<{ include: typeof productCardInclude }>;
@@ -70,6 +85,7 @@ export type BrowseProduct = Prisma.ProductGetPayload<{ include: typeof productCa
 export function publicListingWhere(opts: {
   categoryIds?: string[];
   q?: string;
+  artist?: string;
   minPrice?: string;
   maxPrice?: string;
   excludeIds?: string[];
@@ -86,10 +102,20 @@ export function publicListingWhere(opts: {
   if (opts.excludeIds && opts.excludeIds.length > 0) {
     where.id = { notIn: opts.excludeIds };
   }
+  if (opts.artist) {
+    where.galleryArtist = {
+      is: { name: { contains: opts.artist, mode: "insensitive" }, approvalStatus: "APPROVED" },
+    };
+  }
   if (opts.q) {
     where.OR = [
       { title: { contains: opts.q, mode: "insensitive" } },
       { description: { contains: opts.q, mode: "insensitive" } },
+      {
+        galleryArtist: {
+          is: { name: { contains: opts.q, mode: "insensitive" }, approvalStatus: "APPROVED" },
+        },
+      },
     ];
   }
 
@@ -109,6 +135,7 @@ export function publicListingWhere(opts: {
 export function browseHref(path: string, query: Partial<BrowseQuery>, page?: number): string {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
+  if (query.artist) params.set("artist", query.artist);
   if (query.minPrice) params.set("minPrice", query.minPrice);
   if (query.maxPrice) params.set("maxPrice", query.maxPrice);
   if (query.sort && query.sort !== "newest") params.set("sort", query.sort);
@@ -119,9 +146,14 @@ export function browseHref(path: string, query: Partial<BrowseQuery>, page?: num
 }
 
 function matchesTextAndPrice(product: BrowseProduct, query: BrowseQuery): boolean {
+  if (query.artist && !artistNameMatches(product.galleryArtist?.name, query.artist)) return false;
   if (query.q) {
     const needle = query.q.toLowerCase();
-    const hay = `${product.title} ${product.description}`.toLowerCase();
+    const hay = listingSearchText({
+      title: product.title,
+      description: product.description,
+      artistName: product.galleryArtist?.name,
+    }).toLowerCase();
     if (!hay.includes(needle)) return false;
   }
   const minCents = query.minPrice ? dollarsToCents(query.minPrice) : undefined;
@@ -192,6 +224,7 @@ export async function loadBrowsePage(opts: {
   const where = publicListingWhere({
     categoryIds: opts.categoryIds,
     q: opts.query.q,
+    artist: opts.query.artist,
     minPrice: opts.query.minPrice,
     maxPrice: opts.query.maxPrice,
     excludeIds: opts.excludeIds,

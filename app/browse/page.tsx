@@ -17,6 +17,7 @@ interface BrowsePageProps {
     cat?: string;
     page?: string;
     q?: string;
+    artist?: string;
     minPrice?: string;
     maxPrice?: string;
     sort?: string;

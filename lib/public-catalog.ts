@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import {
   billingGraceDays,
+  GALLERY_PUBLIC_BILLING_STATUSES,
   GOOD_LISTING_STATUSES,
   GRACE_LISTING_STATUSES,
   sellerListingsArePublic,
@@ -16,12 +17,31 @@ export function publicSellerWhere(now = new Date()): Prisma.SellerProfileWhereIn
   return {
     approvalStatus: "APPROVED",
     payoutsEnabled: true,
-    subscription: {
-      OR: [
-        { status: { in: [...GOOD_LISTING_STATUSES] } },
-        { status: { in: [...GRACE_LISTING_STATUSES] }, delinquentSince: { gt: cutoff } },
-      ],
-    },
+    OR: [
+      {
+        subscription: {
+          OR: [
+            { status: { in: [...GOOD_LISTING_STATUSES] } },
+            { status: { in: [...GRACE_LISTING_STATUSES] }, delinquentSince: { gt: cutoff } },
+          ],
+        },
+      },
+      {
+        galleryShop: {
+          is: {
+            applicationStatus: "APPROVED",
+            billingStatus: { in: [...GALLERY_PUBLIC_BILLING_STATUSES] },
+          },
+        },
+      },
+    ],
+  };
+}
+
+/** Independent artist shops. A gallery shop is reached from the gallery page. */
+export function publicArtistShopWhere(now = new Date()): Prisma.SellerProfileWhereInput {
+  return {
+    AND: [publicSellerWhere(now), { galleryShop: { is: null } }],
   };
 }
 

@@ -51,10 +51,17 @@ export default async function SellerProductsPage() {
     where: { id: auth.seller.sellerProfileId },
     select: { tradeDisclosureAcknowledgedAt: true },
   });
+  const gallery = await prisma.galleryProfile.findFirst({
+    where: { sellerProfileId: auth.seller.sellerProfileId },
+    select: { id: true },
+  });
   const products = await prisma.product.findMany({
     where: { sellerProfileId: auth.seller.sellerProfileId },
     orderBy: { marketingPriority: "asc" },
-    include: { photos: { orderBy: { position: "asc" }, take: 1 } },
+    include: {
+      photos: { orderBy: { position: "asc" }, take: 1 },
+      galleryArtist: { select: { name: true } },
+    },
   });
 
   return (
@@ -82,6 +89,11 @@ export default async function SellerProductsPage() {
           <Link href="/sell/profile" className="btn-secondary">
             Shop Settings
           </Link>
+          {gallery ? (
+            <Link href="/sell/roster" className="btn-secondary">
+              Roster
+            </Link>
+          ) : null}
           <Link href="/sell/products/new" className="btn-primary">
             + Add Product
           </Link>
@@ -124,6 +136,9 @@ export default async function SellerProductsPage() {
 
                 <div className="min-w-[10rem] flex-1">
                   <div className="font-serif text-[1.05rem] text-[var(--cream)]">{product.title}</div>
+                  {product.galleryArtist ? (
+                    <div className="text-[0.72rem] text-[#D9A188]">{product.galleryArtist.name}</div>
+                  ) : null}
                   <div className="font-serif text-[0.95rem] font-semibold text-[#C78A6E]">
                     {formatPriceCents(product.priceCents)}
                   </div>

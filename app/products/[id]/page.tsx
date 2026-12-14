@@ -19,6 +19,7 @@ import {
   sellerDisplayName,
   stockLabel,
 } from "@/lib/format";
+import { creditFromListing } from "@/lib/gallery-roster";
 import { listingSubscriptionSelect, sellerListingsArePublic, publicSellerWhere } from "@/lib/public-catalog";
 import { handlingLabel, isQuoteOnlyShipping } from "@/lib/shipping";
 import { listingAvailability } from "@/lib/sold-listing";
@@ -62,6 +63,9 @@ async function loadProduct(id: string) {
       sellerProfile: {
         include: {
           subscription: { select: listingSubscriptionSelect },
+          galleryShop: {
+            select: { applicationStatus: true, billingStatus: true, galleryName: true, slug: true },
+          },
           user: {
             select: {
               id: true,
@@ -75,7 +79,11 @@ async function loadProduct(id: string) {
       },
       galleryArtist: {
         select: {
-          galleryProfile: { select: { id: true, userId: true, galleryName: true } },
+          id: true,
+          name: true,
+          slug: true,
+          approvalStatus: true,
+          galleryProfile: { select: { id: true, userId: true, galleryName: true, slug: true } },
         },
       },
       questions: {
@@ -98,12 +106,28 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       inventoryCount: true,
       photos: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
       sellerProfile: {
-        select: { user: { select: { firstName: true, lastName: true, email: true } } },
+        select: {
+          slug: true,
+          user: { select: { firstName: true, lastName: true, email: true } },
+          galleryShop: { select: { galleryName: true, slug: true } },
+        },
+      },
+      galleryArtist: {
+        select: {
+          name: true,
+          slug: true,
+          approvalStatus: true,
+          galleryProfile: { select: { galleryName: true, slug: true } },
+        },
       },
     },
   });
   if (!product) return { title: "Work — UpSycle Market" };
-  const artist = sellerDisplayName(product.sellerProfile);
+  const artist = creditFromListing({
+    sellerProfileId: "",
+    sellerProfile: product.sellerProfile,
+    galleryArtist: product.galleryArtist,
+  }).creatorName;
   const title = `${product.title} — ${artist} — UpSycle Market`;
   const sold = product.inventoryCount <= 0 ? "Sold · " : "";
   const description = `${sold}${formatPriceCents(product.priceCents)} · ${artist}`;
@@ -131,7 +155,12 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   const product = await loadProduct(id);
   if (!product) notFound();
 
-  const artist = sellerDisplayName(product.sellerProfile);
+  const credit = creditFromListing({
+    sellerProfileId: product.sellerProfileId,
+    sellerProfile: product.sellerProfile,
+    galleryArtist: product.galleryArtist,
+  });
+  const artist = credit.creatorName;
   const sellerIsPublic = sellerListingsArePublic(product.sellerProfile);
   const availability = listingAvailability({
     inventoryCount: product.inventoryCount,
@@ -149,9 +178,12 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   }));
 
   if (availability === "sold") {
+    const moreWhere = product.galleryArtist
+      ? { galleryArtistId: product.galleryArtist.id, id: { not: product.id }, inventoryCount: { gt: 0 } }
+      : { sellerProfileId: product.sellerProfileId, id: { not: product.id }, inventoryCount: { gt: 0 } };
     const [fromArtist, similarRows] = await Promise.all([
       prisma.product.findMany({
-        where: { sellerProfileId: product.sellerProfileId, id: { not: product.id }, inventoryCount: { gt: 0 } },
+        where: moreWhere,
         orderBy: { createdAt: "desc" },
         take: 8,
         select: relatedSelect,
@@ -172,7 +204,9 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       fromArtist.length > 0
         ? fromArtist
         : await prisma.product.findMany({
-            where: { sellerProfileId: product.sellerProfileId, id: { not: product.id } },
+            where: product.galleryArtist
+              ? { galleryArtistId: product.galleryArtist.id, id: { not: product.id } }
+              : { sellerProfileId: product.sellerProfileId, id: { not: product.id } },
             orderBy: { createdAt: "desc" },
             take: 8,
             select: relatedSelect,
@@ -183,7 +217,9 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         <SoldFallback
           title={product.title}
           artistName={artist}
-          artistHref={`/sellers/${product.sellerProfile.slug}`}
+          artistHref={credit.creatorHref ?? `/sellers/${product.sellerProfile.slug}`}
+          representedByName={credit.representedByName}
+          representedByHref={credit.representedByHref}
           priceCents={product.priceCents}
           imageUrl={product.photos[0]?.url ?? null}
           description={product.description}
@@ -284,12 +320,31 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           <ProductGallery photos={product.photos} title={product.title} />
 
           <div>
-            <Link
-              href={`/sellers/${product.sellerProfile.slug}`}
-              className="mb-2 inline-block text-[0.68rem] font-medium uppercase tracking-[0.12em] text-[var(--rg-core)] no-underline transition-colors hover:text-[var(--rg-light)] hover:underline"
-            >
-              {artist}
-            </Link>
+            <div className="mb-2">
+              {credit.creatorHref ? (
+                <Link
+                  href={credit.creatorHref}
+                  className="inline-block text-[0.68rem] font-medium uppercase tracking-[0.12em] text-[#C78A6E] no-underline transition-colors hover:text-[#ECB7A9] hover:underline"
+                >
+                  {artist}
+                </Link>
+              ) : (
+                <span className="inline-block text-[0.68rem] font-medium uppercase tracking-[0.12em] text-[#C78A6E]">
+                  {artist}
+                </span>
+              )}
+              {credit.representedByName && credit.representedByHref ? (
+                <p className="mt-1 text-[0.85rem] text-[#D9A188]">
+                  Represented by{" "}
+                  <Link
+                    href={credit.representedByHref}
+                    className="text-[#C78A6E] no-underline hover:text-[#FFFFFF] hover:underline"
+                  >
+                    {credit.representedByName}
+                  </Link>
+                </p>
+              ) : null}
+            </div>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
               <h1 className="font-serif text-[clamp(1.8rem,3vw,2.6rem)] font-normal leading-tight text-[var(--cream)]">
                 {product.title}
@@ -398,7 +453,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           <p className="mb-6 max-w-2xl text-[0.9rem] font-light leading-relaxed text-[var(--muted2)]">
             {route.routedToGallery
               ? `Notes about this work go to ${product.galleryArtist?.galleryProfile.galleryName ?? "the gallery"}.`
-              : `A private note to ${sellerDisplayName(product.sellerProfile)}.`}{" "}
+              : `A private note to ${credit.askGoesToGallery ? credit.creatorName : sellerDisplayName(product.sellerProfile)}.`}{" "}
             Until the work is acquired, contact details stay on UpSycle.
           </p>
           {listingThread ? (

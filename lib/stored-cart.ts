@@ -12,6 +12,10 @@ export interface StoredCartLine {
   sellerProfileId: string;
   title: string;
   fulfillmentMethod: "SHIP" | "PICKUP";
+  /** Roster artist credited on the receipt. Empty for an independent artist. */
+  artistCreditName?: string | null;
+  /** Gallery named beside the artist. Empty for an independent artist. */
+  galleryCreditName?: string | null;
 }
 
 export function lineChargeCents(line: StoredCartLine): number {
@@ -58,6 +62,8 @@ export function parseStoredCartLines(value: unknown): StoredCartLine[] | null {
       return null;
     }
     if (!Number.isInteger(line.shippingCostCents) || (line.shippingCostCents ?? 0) < 0) return null;
+    const artistCreditName = typeof line.artistCreditName === "string" ? line.artistCreditName : null;
+    const galleryCreditName = typeof line.galleryCreditName === "string" ? line.galleryCreditName : null;
     lines.push({
       productId: line.productId,
       quantity: line.quantity as number,
@@ -69,6 +75,8 @@ export function parseStoredCartLines(value: unknown): StoredCartLine[] | null {
       sellerProfileId: line.sellerProfileId,
       title: line.title,
       fulfillmentMethod: line.fulfillmentMethod,
+      artistCreditName,
+      galleryCreditName,
     });
   }
   return lines;

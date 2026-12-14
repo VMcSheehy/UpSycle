@@ -30,7 +30,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     where: { id },
     select: {
       id: true,
-      sellerProfile: { select: { approvalStatus: true, payoutsEnabled: true, subscription: { select: listingSubscriptionSelect } } },
+      sellerProfile: {
+        select: {
+          approvalStatus: true,
+          payoutsEnabled: true,
+          subscription: { select: listingSubscriptionSelect },
+          galleryShop: { select: { applicationStatus: true, billingStatus: true } },
+        },
+      },
     },
   });
   if (!product || !sellerListingsArePublic(product.sellerProfile)) {

@@ -25,7 +25,7 @@ import {
   type Prisma as PrismaTypes,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { publicSellerWhere } from "@/lib/public-catalog";
+import { publicArtistShopWhere } from "@/lib/public-catalog";
 import {
   LOTTERY_WINNER_COUNT,
   PAID_SLOT_COUNT,
@@ -91,7 +91,7 @@ function pickRandom<T>(pool: readonly T[], count: number): T[] {
 /** HOME eligibility: any APPROVED seller with >=1 Product, any tier. Also used (unfiltered by category) as HOME's paid-slot random-fill pool. */
 async function eligibleHomeSellers(tx: Tx): Promise<string[]> {
   const rows = await tx.sellerProfile.findMany({
-    where: { ...publicSellerWhere(), products: { some: {} } },
+    where: { ...publicArtistShopWhere(), products: { some: {} } },
     select: { id: true },
   });
   return rows.map((r) => r.id);
@@ -110,7 +110,7 @@ async function eligibleSellersByCategoryIds(
 ): Promise<string[]> {
   const rows = await tx.sellerProfile.findMany({
     where: {
-      ...publicSellerWhere(),
+      ...publicArtistShopWhere(),
       ...(tier ? { tier } : {}),
       products: { some: { categoryId: { in: categoryIds } } },
     },

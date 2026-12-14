@@ -73,7 +73,13 @@ export async function fulfillDemoCheckout(pendingId: string): Promise<string | n
       itemSubtotalCents,
       shippingCents,
       totalAmountCents: order.totalAmountCents,
-      pieceNames: order.items.map((item) => item.product?.title ?? "Piece"),
+      pieceNames: order.items.map((item) => {
+        const title = item.product?.title ?? "Piece";
+        if (item.artistCreditName && item.galleryCreditName) {
+          return `${title} — ${item.artistCreditName}, represented by ${item.galleryCreditName}`;
+        }
+        return title;
+      }),
       tradeBreakdown: order.tradeOrder
         ? breakdownFromLines({
             tradeOrder: true,

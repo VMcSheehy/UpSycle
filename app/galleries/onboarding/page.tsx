@@ -38,6 +38,7 @@ export default async function GalleryOnboardingPage() {
       </p>
       <div className="mb-8 flex flex-wrap gap-3">
         <Link href="/galleries/addons" className="btn-secondary">Gallery add-ons</Link>
+        <Link href="/sell/roster" className="btn-secondary">Artist roster</Link>
         <Link href="/sell/products/new" className="btn-secondary">Add a listing</Link>
       </div>
       {gallery.applicationStatus === "APPROVED" ? <ConnectPayoutButton /> : <p>Payout setup opens after approval.</p>}

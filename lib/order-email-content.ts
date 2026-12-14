@@ -85,9 +85,11 @@ export function orderEmailContent(input: {
             ].join("\n")
           : `Order: ${input.orderId}`;
       const refundLine = refund ? `\n•${refund}` : "";
+      const pieces =
+        input.pieceNames && input.pieceNames.length > 0 ? `\n• ${input.pieceNames.join("\n• ")}` : "";
       return {
         subject: `Thank you for your order, ${shortId}`,
-        text: `Thank you for your order. Each artist ships their own piece, and we will write as soon as it is on its way.\n\n${receipt}${refundLine}${
+        text: `Thank you for your order. Each artist ships their own piece, and we will write as soon as it is on its way.\n\n${receipt}${pieces}${refundLine}${
           input.invoiceUrl ? `\n\nView your invoice: ${input.invoiceUrl}` : ""
         }\n\nYour orders: https://upsyclemarket.com/account/orders`,
       };

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+  <rect width="640" height="640" fill="#FFEBE4"/>
+  <circle cx="320" cy="250" r="120" fill="#C78A6E"/>
+  <rect x="180" y="390" width="280" height="180" fill="#D9A188"/>
+  <rect x="70" y="70" width="90" height="90" fill="#ECB7A9"/>
+  <text x="48" y="600" fill="#000000" font-family="Georgia, serif" font-size="22">Ines Moreau</text>
+</svg>

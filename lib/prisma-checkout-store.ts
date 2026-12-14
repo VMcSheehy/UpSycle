@@ -54,6 +54,8 @@ export function createPrismaCheckoutStore(pendingCheckoutId: string): CheckoutSt
                     tradeDiscountPercent: line.tradeDiscountPercent ?? 0,
                     shippingCostCents: line.shippingCostCents,
                     fulfillmentMethod: line.fulfillmentMethod,
+                    artistCreditName: line.artistCreditName || null,
+                    galleryCreditName: line.galleryCreditName || null,
                   })),
                 },
               },

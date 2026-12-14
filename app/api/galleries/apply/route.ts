@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { GalleryPlan, Role } from "@prisma/client";
 
 import { getCurrentUser } from "@/lib/current-user";
+import { assignRosterSlugs } from "@/lib/gallery-roster";
 import { FOUNDING_GALLERY_CAP, isGalleryPlanId } from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
 import { clientIp, clientUserAgent } from "@/lib/request-meta";
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
 
   const slug = await uniqueGallerySlug(body.galleryName!.trim());
   const roster = (body.roster ?? []).filter((artist) => artist.name?.trim());
+  const rosterSlugs = assignRosterSlugs(roster.map((artist) => artist.name!.trim()));
 
   const created = await prisma.$transaction(async (tx) => {
     const hasRole = await tx.userRole.findUnique({ where: { userId_role: { userId: user.id, role: Role.GALLERY } } });
@@ -88,8 +90,9 @@ export async function POST(request: NextRequest) {
         tradeDisclosureAcknowledgedAt: new Date(),
         samplePhotos: { create: (body.samplePhotoUrls ?? []).filter((url) => url.trim()).map((url) => ({ url })) },
         artists: {
-          create: roster.map((artist) => ({
+          create: roster.map((artist, index) => ({
             name: artist.name!.trim(),
+            slug: rosterSlugs[index] ?? `artist-${index + 1}`,
             email: artist.email?.trim() || null,
             links: (artist.links ?? []).map((link) => link.trim()).filter(Boolean),
             approvalStatus: "PENDING",

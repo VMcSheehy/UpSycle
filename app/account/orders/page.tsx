@@ -88,6 +88,12 @@ export default async function OrderHistoryPage() {
                         <div className="truncate font-serif text-[0.92rem] text-[var(--cream)]">
                           {item.product?.title ?? "Product no longer available"}
                         </div>
+                        {item.artistCreditName ? (
+                          <div className="text-[0.72rem] text-[var(--muted)]">
+                            {item.artistCreditName}
+                            {item.galleryCreditName ? `, represented by ${item.galleryCreditName}` : ""}
+                          </div>
+                        ) : null}
                         <div className="text-[0.78rem] font-light text-[var(--muted2)]">
                           Qty {item.quantity} &middot; {formatPriceCents(item.unitPriceCents)} each
                         </div>
