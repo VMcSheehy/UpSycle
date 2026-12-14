@@ -65,9 +65,10 @@ describe("gallery plan cards", () => {
       expect(card.intro + card.bullets.join(" ")).not.toMatch(BANNED);
       if (plan.id === "SHOWCASE" || plan.id === "ENTERPRISE") {
         expect(card.bullets.some((line) => line.startsWith(GALLERY_FEATURE_LINE))).toBe(true);
-        expect(card.bullets.join(" ")).toContain("monthly gallery feature");
+        expect(card.bullets.join(" ")).toContain("A monthly gallery feature is $199/month.");
       } else {
         expect(card.bullets).not.toContain(GALLERY_FEATURE_LINE);
+        expect(card.bullets.join(" ")).not.toContain("$199/month");
       }
     }
   });
@@ -92,5 +93,11 @@ describe("plan card markup", () => {
     // four-week highlight work. Both name the homepage.
     expect(planById("TIER_1").comparison.placement).toMatch(/homepage/i);
     expect(FREE_HIGHLIGHT_WEEK.TIER_1).toMatch(/home page/i);
+
+    const galleryHtml = renderToStaticMarkup(createElement(PlanBenefitList, { card: galleryPlanCard("SHOWCASE") }));
+    expect(galleryHtml).toContain("A monthly gallery feature is $199/month.");
+    expect(galleryHtml).not.toMatch(BANNED);
+    const studioHtml = renderToStaticMarkup(createElement(PlanBenefitList, { card: galleryPlanCard("STUDIO") }));
+    expect(studioHtml).not.toContain("$199/month");
   });
 });

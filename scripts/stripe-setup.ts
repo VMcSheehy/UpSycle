@@ -1,6 +1,7 @@
 /**
- * Creates UpSycle seller-plan products, prices, the Founding Artist coupon,
- * and the Customer Portal configuration in Stripe test mode.
+ * Creates UpSycle seller-plan products, prices, the monthly homepage gallery
+ * feature, the Founding Artist coupon, and the Customer Portal configuration
+ * in Stripe test mode.
  *
  * Refuses to run with a live key. Does not change existing subscriptions.
  * Annual prices use the approved 10x monthly rate in lib/tiers.ts (two months
@@ -20,6 +21,11 @@ import {
   type BillingInterval,
   type SellerTierId,
 } from "../lib/tiers";
+import {
+  GALLERY_FEATURE_MONTHLY_CENTS,
+  GALLERY_FEATURE_MONTHLY_LOOKUP_KEY,
+  foundingGalleryCouponExcluded,
+} from "../lib/plan-benefits";
 import {
   PLACEMENT_LOOKUP_KEYS,
   placementLookupKey,
@@ -70,6 +76,8 @@ async function main() {
       await ensureOneTimePrice(stripe, lookupKey, placementSlotPriceCents(pageType, term), name);
     }
   }
+
+  await ensureGalleryFeatureMonthly(stripe);
 
   const couponId = await ensureFoundingCoupon(stripe);
   await ensureFoundingPromo(stripe, couponId);
@@ -286,6 +294,92 @@ async function ensurePortal(stripe: Stripe, priceIds: Map<string, string>) {
     business_profile: { headline: "Manage your UpSycle shop plan" },
   });
   log({ action: "created", resource: "portal_configuration", id: created.id });
+}
+
+async function ensureGalleryFeatureMonthly(stripe: Stripe): Promise<void> {
+  const lookupKey = GALLERY_FEATURE_MONTHLY_LOOKUP_KEY;
+  if (!foundingGalleryCouponExcluded(lookupKey)) {
+    throw new Error("Founding gallery coupons must not apply to the monthly homepage gallery feature.");
+  }
+  const name = "UpSycle homepage gallery feature";
+  const description =
+    "Monthly homepage feature for Showcase and Enterprise. Outside the gallery plan. Founding gallery coupons do not apply.";
+  const productId = await ensureGalleryFeatureProduct(stripe, name, description);
+  const unitAmount = GALLERY_FEATURE_MONTHLY_CENTS;
+  const listed = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
+  const current = listed.data[0];
+  const matches =
+    current &&
+    current.unit_amount === unitAmount &&
+    current.currency === "usd" &&
+    current.tax_behavior === "exclusive" &&
+    current.recurring?.interval === "month" &&
+    (current.recurring.interval_count ?? 1) === 1 &&
+    current.product === productId;
+  if (current && matches) {
+    log({ action: "unchanged", resource: "price", id: current.id, detail: lookupKey });
+    return;
+  }
+  const created = await stripe.prices.create({
+    product: productId,
+    currency: "usd",
+    unit_amount: unitAmount,
+    tax_behavior: "exclusive",
+    lookup_key: lookupKey,
+    transfer_lookup_key: Boolean(current),
+    recurring: { interval: "month" },
+    metadata: { lookup_key: lookupKey, founding_gallery_coupon: "excluded" },
+  });
+  log({
+    action: current ? "replaced" : "created",
+    resource: "price",
+    id: created.id,
+    detail: `${lookupKey} ${unitAmount} cents, monthly. Founding gallery coupons do not apply.`,
+  });
+}
+
+async function ensureGalleryFeatureProduct(stripe: Stripe, name: string, description: string): Promise<string> {
+  const found = await stripe.products.search({
+    query: `active:'true' AND metadata['upsycle_gallery_feature']:'monthly'`,
+    limit: 1,
+  });
+  const existing = found.data[0];
+  if (existing) {
+    const couponExcluded = existing.metadata?.founding_gallery_coupon === "excluded";
+    if (
+      existing.name !== name ||
+      existing.description !== description ||
+      existing.tax_code !== SELLER_PLAN_TAX_CODE ||
+      !couponExcluded
+    ) {
+      const updated = await stripe.products.update(existing.id, {
+        name,
+        description,
+        tax_code: SELLER_PLAN_TAX_CODE,
+        metadata: {
+          upsycle_gallery_feature: "monthly",
+          upsycle_role: "gallery_feature_addon",
+          founding_gallery_coupon: "excluded",
+        },
+      });
+      log({ action: "updated", resource: "product", id: updated.id, detail: name });
+      return updated.id;
+    }
+    log({ action: "unchanged", resource: "product", id: existing.id, detail: name });
+    return existing.id;
+  }
+  const created = await stripe.products.create({
+    name,
+    description,
+    tax_code: SELLER_PLAN_TAX_CODE,
+    metadata: {
+      upsycle_gallery_feature: "monthly",
+      upsycle_role: "gallery_feature_addon",
+      founding_gallery_coupon: "excluded",
+    },
+  });
+  log({ action: "created", resource: "product", id: created.id, detail: name });
+  return created.id;
 }
 
 function isMissing(err: unknown): boolean {

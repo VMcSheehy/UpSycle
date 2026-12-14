@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { UNSENT_EMAIL_PACKET } from "@/lib/email-packet";
-import { galleryFeatureMonthlyCents, galleryFeatureMonthlyLine } from "@/lib/plan-benefits";
+import {
+  GALLERY_FEATURE_MONTHLY_CENTS,
+  GALLERY_FEATURE_MONTHLY_LOOKUP_KEY,
+  GALLERY_FEATURE_PER_GALLERY_PER_MONTH,
+  HOMEPAGE_GALLERY_FEATURE_CAP,
+  foundingGalleryCouponExcluded,
+  galleryFeatureMonthlyCents,
+  galleryFeatureMonthlyLine,
+} from "@/lib/plan-benefits";
 import { planDisplayName } from "@/lib/tiers";
 import { TRADE_PRO_PAYMENT_TERMS } from "@/lib/trade-program";
 
@@ -17,13 +25,28 @@ describe("plan display names", () => {
 });
 
 describe("gallery homepage feature", () => {
-  it("offers a monthly cadence beside the quarterly feature without inventing a price", () => {
-    expect(galleryFeatureMonthlyCents("")).toBeNull();
-    expect(galleryFeatureMonthlyCents(undefined)).toBeNull();
-    expect(galleryFeatureMonthlyLine(null)).toContain("not set yet");
-    expect(galleryFeatureMonthlyLine(null)).not.toMatch(/\$\d/);
-    expect(galleryFeatureMonthlyCents("4900")).toBe(4900);
-    expect(galleryFeatureMonthlyLine(4900)).toBe("A monthly gallery feature is $49 a month.");
+  it("prices the monthly feature at $199 and keeps founding gallery coupons off it", () => {
+    expect(GALLERY_FEATURE_MONTHLY_CENTS).toBe(19900);
+    expect(galleryFeatureMonthlyCents()).toBe(19900);
+    expect(galleryFeatureMonthlyLine()).toBe("A monthly gallery feature is $199/month.");
+    expect(GALLERY_FEATURE_MONTHLY_LOOKUP_KEY).toBe("upsycle_gallery_feature_monthly");
+    expect(foundingGalleryCouponExcluded(GALLERY_FEATURE_MONTHLY_LOOKUP_KEY)).toBe(true);
+    expect(foundingGalleryCouponExcluded("upsycle_gallery_showcase_monthly")).toBe(false);
+    expect(HOMEPAGE_GALLERY_FEATURE_CAP).toBe(2);
+    expect(GALLERY_FEATURE_PER_GALLERY_PER_MONTH).toBe(1);
+
+    const benefits = readFileSync("lib/plan-benefits.ts", "utf8");
+    expect(benefits).toContain("TODO:");
+    expect(benefits).toContain("no scheduler exists yet");
+
+    const setup = readFileSync("scripts/stripe-setup.ts", "utf8");
+    expect(setup).toContain("GALLERY_FEATURE_MONTHLY_LOOKUP_KEY");
+    expect(setup).toContain("GALLERY_FEATURE_MONTHLY_CENTS");
+    expect(setup).toContain('recurring: { interval: "month" }');
+    expect(setup).toContain('currency: "usd"');
+    expect(setup).toContain('founding_gallery_coupon: "excluded"');
+    expect(setup).toContain("foundingGalleryCouponExcluded");
+    expect(setup).not.toMatch(/applies_to:[\s\S]{0,240}gallery_feature_monthly/);
   });
 });
 
@@ -48,6 +71,6 @@ describe("approved email packet v3", () => {
     const env = readFileSync(".env.example", "utf8");
     expect(env).toContain('EMAIL_CAMPAIGNS_ENABLED="false"');
     expect(env).toContain('SES_PRODUCTION_ACCESS="false"');
-    expect(env).toContain("GALLERY_FEATURE_MONTHLY_CENTS");
+    expect(env).toContain('GALLERY_FEATURE_MONTHLY_CENTS="19900"');
   });
 });

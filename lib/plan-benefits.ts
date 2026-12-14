@@ -27,25 +27,39 @@ export const GALLERY_FEATURE_LINE = "Up to one gallery feature a quarter.";
 
 /**
  * Monthly homepage gallery feature for Showcase and Enterprise, beside the
- * included quarterly feature.
- *
- * TODO(pricing): no price for the monthly cadence is defined in this repo.
- * Leave GALLERY_FEATURE_MONTHLY_CENTS unset until Victoria approves one.
- * Do not invent a dollar amount. A number in that env var is cents.
+ * included quarterly feature. Victoria approved this on December 14, 2026.
+ * The add-on is outside the subscription. Founding gallery coupons do not apply.
  */
-export function galleryFeatureMonthlyCents(
-  env: string | undefined = process.env.GALLERY_FEATURE_MONTHLY_CENTS,
-): number | null {
-  const raw = env?.trim();
-  if (!raw) return null;
-  const cents = Number(raw);
-  if (!Number.isInteger(cents) || cents < 0) return null;
-  return cents;
+export const GALLERY_FEATURE_MONTHLY_CENTS = 19900;
+
+/** Stripe Price lookup key for the monthly homepage gallery feature. */
+export const GALLERY_FEATURE_MONTHLY_LOOKUP_KEY = "upsycle_gallery_feature_monthly";
+
+/**
+ * At most two galleries on the homepage at once. The included quarterly
+ * feature and this paid monthly feature count together.
+ *
+ * TODO: no scheduler exists yet for homepage gallery features. When one is
+ * added, refuse a feature that would put more than HOMEPAGE_GALLERY_FEATURE_CAP
+ * galleries on the homepage at once, or a second feature for the same gallery
+ * in the same month.
+ */
+export const HOMEPAGE_GALLERY_FEATURE_CAP = 2;
+
+/** One homepage feature per gallery in a calendar month. */
+export const GALLERY_FEATURE_PER_GALLERY_PER_MONTH = 1;
+
+export function galleryFeatureMonthlyCents(): number {
+  return GALLERY_FEATURE_MONTHLY_CENTS;
 }
 
-export function galleryFeatureMonthlyLine(cents: number | null = galleryFeatureMonthlyCents()): string {
-  if (cents == null) return "A monthly gallery feature is also available. Its price is not set yet.";
-  return `A monthly gallery feature is ${wholeDollars(cents)} a month.`;
+/** Founding gallery coupons discount the plan only. This add-on is excluded. */
+export function foundingGalleryCouponExcluded(lookupKey: string): boolean {
+  return lookupKey === GALLERY_FEATURE_MONTHLY_LOOKUP_KEY;
+}
+
+export function galleryFeatureMonthlyLine(cents: number = galleryFeatureMonthlyCents()): string {
+  return `A monthly gallery feature is ${wholeDollars(cents)}/month.`;
 }
 
 const GALLERY_FEATURE_PLANS = new Set<GalleryPlanId>(["SHOWCASE", "ENTERPRISE"]);
