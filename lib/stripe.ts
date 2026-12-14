@@ -27,11 +27,47 @@ export function getStripeClient(): Stripe {
 }
 
 export function getStripeWebhookSecret(): string {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secret = stripeWebhookSecrets()[0];
   if (!secret) {
     throw new Error(
       "STRIPE_WEBHOOK_SECRET is not configured. Set it in .env once the Stripe webhook endpoint is registered.",
     );
   }
   return secret;
+}
+
+/**
+ * Platform events are signed with STRIPE_WEBHOOK_SECRET. Connect
+ * account.updated events are signed with STRIPE_CONNECT_WEBHOOK_SECRET.
+ * Callers try each secret. Neither value is logged.
+ */
+export function stripeWebhookSecrets(env: Record<string, string | undefined> = process.env): string[] {
+  const secrets: string[] = [];
+  for (const value of [env.STRIPE_WEBHOOK_SECRET, env.STRIPE_CONNECT_WEBHOOK_SECRET]) {
+    const secret = value?.trim();
+    if (secret && !secrets.includes(secret)) secrets.push(secret);
+  }
+  return secrets;
+}
+
+export function constructStripeEvent(
+  stripe: Stripe,
+  rawBody: string,
+  signature: string,
+  secrets: string[] = stripeWebhookSecrets(),
+): Stripe.Event {
+  if (secrets.length === 0) {
+    throw new Error(
+      "STRIPE_WEBHOOK_SECRET is not configured. Set it in .env once the Stripe webhook endpoint is registered.",
+    );
+  }
+  let lastError: unknown;
+  for (const secret of secrets) {
+    try {
+      return stripe.webhooks.constructEvent(rawBody, signature, secret);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Invalid signature.");
 }
