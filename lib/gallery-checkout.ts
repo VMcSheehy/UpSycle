@@ -4,7 +4,6 @@ import { FOUNDING_GALLERY_METADATA_KEY, type GalleryBillingInterval, type Galler
 
 export function gallerySubscriptionCheckoutParams(input: {
   priceId: string;
-  extra?: { priceId: string; quantity: number } | null;
   galleryProfileId: string;
   plan: GalleryPlanId;
   interval: GalleryBillingInterval;
@@ -26,9 +25,6 @@ export function gallerySubscriptionCheckoutParams(input: {
   if (input.founding) metadata[FOUNDING_GALLERY_METADATA_KEY] = "true";
 
   const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [{ price: input.priceId, quantity: 1 }];
-  if (input.extra && input.extra.quantity > 0) {
-    lineItems.push({ price: input.extra.priceId, quantity: input.extra.quantity });
-  }
 
   return {
     mode: "subscription",

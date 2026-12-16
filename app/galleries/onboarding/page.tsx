@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import ConnectPayoutButton from "@/components/connect/ConnectPayoutButton";
 import TradeDisclosurePanel from "@/components/seller/TradeDisclosurePanel";
 import { getCurrentUser } from "@/lib/current-user";
+import { galleryPlanLabel } from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Build your gallery — UpSycle Market" };
@@ -33,7 +34,7 @@ export default async function GalleryOnboardingPage() {
       <TradeDisclosurePanel acknowledged={acknowledged} />
       <p className="mb-6 text-[var(--muted2)]">
         {approvedArtists} of {gallery.artists.length} artists are approved. The shop publishes only after payouts are verified and the gallery plan is active.
-        Billing is {gallery.billingStatus.toLowerCase()}. Plan: {gallery.plan},{" "}
+        Billing is {gallery.billingStatus.toLowerCase()}. Plan: {galleryPlanLabel(gallery.plan)},{" "}
         {gallery.billingInterval === "year" ? "annual" : gallery.billingInterval === "quarter" ? "every 3 months" : "monthly"}.
       </p>
       <div className="mb-8 flex flex-wrap gap-3">

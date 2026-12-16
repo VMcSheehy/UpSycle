@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import ReviewActionButtons from "@/components/admin/ReviewActionButtons";
+import { galleryPlanLabel, isLegacyGalleryPlan } from "@/lib/gallery-plans";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Galleries — Admin — UpSycle Market" };
@@ -20,7 +21,8 @@ export default async function AdminGalleriesPage() {
           <article key={gallery.id} className="border border-[var(--border)] p-5">
             <h2 className="font-serif text-2xl">{gallery.galleryName}</h2>
             <p className="text-sm text-[var(--muted2)]">
-              {gallery.user.email} · {gallery.plan} · {gallery.billingInterval} · {gallery.applicationStatus}
+              {gallery.user.email} · {galleryPlanLabel(gallery.plan)}
+              {isLegacyGalleryPlan(gallery.plan) ? " · stored ENTERPRISE" : ""} · {gallery.billingInterval} · {gallery.applicationStatus}
               {gallery.foundingClaim ? " · Founding" : ""}
             </p>
             <ReviewActionButtons endpoint={`/api/admin/galleries/${gallery.id}`} />

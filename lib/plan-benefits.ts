@@ -26,8 +26,8 @@ export const GALLERY_ROUNDUP_LINE = "Roster artists are eligible for themed coll
 export const GALLERY_FEATURE_LINE = "Up to one gallery feature a quarter.";
 
 /**
- * Monthly homepage gallery feature for Showcase and Enterprise, beside the
- * included quarterly feature. Victoria approved this on December 14, 2026.
+ * Monthly homepage gallery feature for Showcase, beside the included
+ * quarterly feature. Victoria approved this on December 14, 2026.
  * The add-on is outside the subscription. Founding gallery coupons do not apply.
  */
 export const GALLERY_FEATURE_MONTHLY_CENTS = 19900;
@@ -62,7 +62,7 @@ export function galleryFeatureMonthlyLine(cents: number = galleryFeatureMonthlyC
   return `A monthly gallery feature is ${wholeDollars(cents)}/month.`;
 }
 
-const GALLERY_FEATURE_PLANS = new Set<GalleryPlanId>(["SHOWCASE", "ENTERPRISE"]);
+const GALLERY_FEATURE_PLANS = new Set<GalleryPlanId>(["SHOWCASE"]);
 
 export interface PlanCardCopy {
   intro: string;

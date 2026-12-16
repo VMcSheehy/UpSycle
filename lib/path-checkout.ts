@@ -39,6 +39,8 @@ export async function recordPathCheckout(session: Stripe.Checkout.Session): Prom
       gallery.stripeSubscriptionId !== incomingSubscriptionId &&
       (gallery.billingStatus === "ACTIVE" || gallery.billingStatus === "TRIALING" || gallery.billingStatus === "PAST_DUE");
     if (!live) {
+      // Offered plans only. ENTERPRISE is not written from checkout. A stored
+      // ENTERPRISE row keeps that value when the session does not name a current plan.
       const plan = isGalleryPlanId(session.metadata?.plan) ? session.metadata.plan : gallery.plan;
       const billingInterval =
         session.metadata?.billingInterval === "year" ||

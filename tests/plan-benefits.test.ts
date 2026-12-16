@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import GalleryPlanPicker from "@/components/galleries/GalleryPlanPicker";
 import PlanBenefitList, { SocialFeaturesNote } from "@/components/plans/PlanBenefitList";
 import { GALLERY_PLANS } from "@/lib/gallery-plans";
 import {
@@ -54,7 +55,7 @@ describe("artist plan cards", () => {
 });
 
 describe("gallery plan cards", () => {
-  it("keeps roster artists eligible for roundups, and features Showcase and Enterprise once a quarter", () => {
+  it("keeps roster artists eligible for roundups, and features Showcase once a quarter", () => {
     for (const plan of GALLERY_PLANS) {
       const card = galleryPlanCard(plan.id);
       expect(card.intro).toBe(`For a gallery of ${plan.summary}.`);
@@ -63,7 +64,7 @@ describe("gallery plan cards", () => {
       expect(card.bullets).toContain(GALLERY_ROUNDUP_LINE);
       expect(card.bullets.join(" ")).toContain("$12");
       expect(card.intro + card.bullets.join(" ")).not.toMatch(BANNED);
-      if (plan.id === "SHOWCASE" || plan.id === "ENTERPRISE") {
+      if (plan.id === "SHOWCASE") {
         expect(card.bullets.some((line) => line.startsWith(GALLERY_FEATURE_LINE))).toBe(true);
         expect(card.bullets.join(" ")).toContain("A monthly gallery feature is $199/month.");
       } else {
@@ -99,5 +100,19 @@ describe("plan card markup", () => {
     expect(galleryHtml).not.toMatch(BANNED);
     const studioHtml = renderToStaticMarkup(createElement(PlanBenefitList, { card: galleryPlanCard("STUDIO") }));
     expect(studioHtml).not.toContain("$199/month");
+
+    const picker = renderToStaticMarkup(
+      createElement(GalleryPlanPicker, { interval: "month", onChange: () => {} }),
+    );
+    expect(picker).toContain("Studio");
+    expect(picker).toContain("Collective");
+    expect(picker).toContain("Showcase");
+    expect(picker).toContain("$79/mo");
+    expect(picker).toContain("$149/mo");
+    expect(picker).toContain("$299/mo");
+    expect(picker).toContain("16 to 30 artists");
+    expect(picker).not.toMatch(/Enterprise/i);
+    expect(picker).not.toMatch(/per artist/i);
+    expect(picker).not.toMatch(BANNED);
   });
 });

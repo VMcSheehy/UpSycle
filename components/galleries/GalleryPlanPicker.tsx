@@ -2,7 +2,7 @@
 
 import PlanBenefitList, { SocialFeaturesNote } from "@/components/plans/PlanBenefitList";
 import { galleryPlanCard } from "@/lib/plan-benefits";
-import { ANNUAL_PRICING, TRIAL_DAYS, formatTierPrice } from "@/lib/tiers";
+import { ANNUAL_PRICING, TRIAL_DAYS } from "@/lib/tiers";
 import type { GalleryBillingInterval } from "@/lib/gallery-plans";
 import {
   FOUNDING_GALLERY_CAP,
@@ -10,20 +10,17 @@ import {
   FOUNDING_GALLERY_DISCOUNT_PERCENT,
   GALLERY_PLANS,
   galleryPlanHeadline,
-  galleryPriceCents,
   type GalleryPlanId,
 } from "@/lib/gallery-plans";
 
 export default function GalleryPlanPicker({
   interval,
   onChange,
-  artistCount,
   selected,
   onSelect,
 }: {
   interval: GalleryBillingInterval;
   onChange: (next: GalleryBillingInterval) => void;
-  artistCount: number;
   selected?: GalleryPlanId;
   onSelect?: (id: GalleryPlanId) => void;
 }) {
@@ -49,10 +46,6 @@ export default function GalleryPlanPicker({
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {GALLERY_PLANS.map((plan) => {
-          const quoted =
-            plan.id === "ENTERPRISE" && artistCount > 30
-              ? galleryPriceCents(plan.id, interval, Math.max(artistCount, 31))
-              : null;
           const card = galleryPlanCard(plan.id);
           const active = selected === plan.id;
           const Tag = onSelect ? "button" : "div";
@@ -67,11 +60,6 @@ export default function GalleryPlanPicker({
               <p className="mt-1 text-[0.8rem] leading-snug text-[#ECB7A9]">{card.intro}</p>
               <p className="mt-3 text-[#D9A188]">{galleryPlanHeadline(plan.id, interval)}</p>
               <PlanBenefitList card={card} />
-              {plan.id === "ENTERPRISE" && quoted !== null ? (
-                <p className="mt-2 text-[0.75rem] text-[#ECB7A9]">
-                  For {artistCount} artists: {formatTierPrice(quoted)} {interval === "year" ? "a year" : "a month"}.
-                </p>
-              ) : null}
             </Tag>
           );
         })}

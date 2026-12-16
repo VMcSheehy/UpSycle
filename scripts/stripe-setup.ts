@@ -40,8 +40,6 @@ import {
   GALLERY_PLANS,
   SHOWCASE_QUARTER_INTERVAL_COUNT,
   galleryBasePriceCents,
-  galleryExtraArtistLookupKey,
-  galleryExtraArtistPriceCents,
   galleryPlanLookupKey,
   galleryStripeRecurring,
   showcasePriceLookupKey,
@@ -357,23 +355,6 @@ async function ensureGalleryCatalog(stripe: Stripe): Promise<void> {
     }
   }
 
-  const extraProductId = await ensureCatalogProduct(
-    stripe,
-    "upsycle_gallery_plan",
-    "enterprise_extra",
-    "Additional represented artist",
-    "Each artist past 30 on an Enterprise gallery plan.",
-  );
-  for (const interval of ["month", "year"] as const) {
-    await ensureCatalogPrice(
-      stripe,
-      extraProductId,
-      galleryExtraArtistLookupKey(interval),
-      galleryExtraArtistPriceCents("ENTERPRISE", interval),
-      { interval },
-    );
-  }
-
   for (const addon of GALLERY_ADDONS) {
     const productId = await ensureCatalogProduct(
       stripe,
@@ -555,7 +536,7 @@ async function ensureGalleryFeatureMonthly(stripe: Stripe): Promise<void> {
   }
   const name = "UpSycle homepage gallery feature";
   const description =
-    "Monthly homepage feature for Showcase and Enterprise. Outside the gallery plan. Founding gallery coupons do not apply.";
+    "Monthly homepage feature for Showcase. Outside the gallery plan. Founding gallery coupons do not apply.";
   const productId = await ensureGalleryFeatureProduct(stripe, name, description);
   const unitAmount = GALLERY_FEATURE_MONTHLY_CENTS;
   const listed = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });

@@ -5,8 +5,11 @@ import { audienceEmailMaySend } from "@/lib/audience-mail";
 import {
   galleryCheckoutDecision,
   galleryPlanHeadline,
+  galleryPlanLabel,
   galleryPriceCents,
+  isGalleryPlanId,
   planFitsArtistCount,
+  rosterFitsPlan,
   suggestedGalleryPlan,
 } from "@/lib/gallery-plans";
 import { validateGalleryApplication } from "@/lib/validation/pathApplications";
@@ -28,19 +31,24 @@ describe("gallery annual billing", () => {
     expect(galleryPriceCents("STUDIO", "year", 4)).toBe(79000);
     expect(galleryPriceCents("COLLECTIVE", "year", 10)).toBe(149000);
     expect(galleryPriceCents("SHOWCASE", "year", 20)).toBe(299000);
-    expect(galleryPriceCents("ENTERPRISE", "month", 32)).toBe(29900 + 1600);
-    expect(galleryPriceCents("ENTERPRISE", "year", 32)).toBe(299000 + 16000);
+    expect(galleryPriceCents("SHOWCASE", "month", 32)).toBe(29900);
+    expect(galleryPriceCents("SHOWCASE", "year", 32)).toBe(299000);
+    expect(galleryPriceCents("SHOWCASE", "quarter", 40)).toBe(89700);
     expect(suggestedGalleryPlan(12)).toBe("COLLECTIVE");
+    expect(suggestedGalleryPlan(32)).toBe("SHOWCASE");
     expect(galleryPlanHeadline("SHOWCASE", "month")).toBe("$299/mo");
-    expect(galleryPlanHeadline("ENTERPRISE", "month")).toBe("from $299/mo + $8 per artist past 30");
-    expect(galleryPlanHeadline("ENTERPRISE", "year")).toBe("from $2,990/yr + $80 per artist past 30");
+    expect(galleryPlanHeadline("SHOWCASE", "year")).toBe("$2,990/yr");
+    expect(isGalleryPlanId("ENTERPRISE")).toBe(false);
+    expect(galleryPlanLabel("ENTERPRISE")).toBe("Showcase");
+    expect(galleryPlanLabel("SHOWCASE")).toBe("Showcase");
     expect(planFitsArtistCount("STUDIO", 5)).toBe(true);
     expect(planFitsArtistCount("STUDIO", 6)).toBe(false);
     expect(planFitsArtistCount("COLLECTIVE", 6)).toBe(true);
     expect(planFitsArtistCount("SHOWCASE", 16)).toBe(true);
     expect(planFitsArtistCount("SHOWCASE", 15)).toBe(false);
-    expect(planFitsArtistCount("ENTERPRISE", 31)).toBe(true);
-    expect(planFitsArtistCount("ENTERPRISE", 30)).toBe(false);
+    expect(planFitsArtistCount("SHOWCASE", 31)).toBe(true);
+    expect(rosterFitsPlan("SHOWCASE", 40)).toBe(true);
+    expect(rosterFitsPlan("STUDIO", 6)).toBe(false);
     expect(
       galleryCheckoutDecision({
         billingStatus: "ACTIVE",
@@ -51,6 +59,16 @@ describe("gallery annual billing", () => {
         openCheckoutSession: false,
       }).action,
     ).toBe("portal");
+    expect(
+      galleryCheckoutDecision({
+        billingStatus: "NONE",
+        stripeSubscriptionId: null,
+        hasCustomer: false,
+        plan: "SHOWCASE",
+        artistCount: 40,
+        openCheckoutSession: false,
+      }).action,
+    ).toBe("checkout");
     expect(
       galleryCheckoutDecision({
         billingStatus: "NONE",
@@ -101,6 +119,9 @@ describe("audience letters", () => {
     expect(gallery.text).toContain("$790");
     expect(gallery.text).toContain("$1,490");
     expect(gallery.text).toContain("$2,990");
+    expect(gallery.text).toContain("Showcase, 16 to 30 artists");
+    expect(gallery.text).not.toMatch(/Enterprise/i);
+    expect(gallery.text).not.toMatch(/per artist/i);
     expect(gallery.text).not.toContain("$39.99");
     expect(gallery.text).not.toContain("$24.99");
     expect(gallery.text).not.toContain("Trade Pro");
