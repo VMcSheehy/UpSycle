@@ -2,9 +2,12 @@ name: Deploy to App Runner
 
 # Push to main: lint, typecheck, and build first, then deploy. AWS account
 # and region come from GitHub Actions variables (AWS_ACCOUNT_ID, AWS_REGION),
-# not from a hardcoded account. The OIDC role only exists in that account.
-# See infra/lib/stacks/cicd-stack.ts. Default repo for the role trust policy
-# is VMcSheehy/UpSycle (infra/bin/infra.ts).
+# not from a hardcoded account. AWS_ACCOUNT_ID must be the 12-digit account
+# id. An empty value builds arn:aws:iam:::role/UpSycle-GitHubActionsDeployRole,
+# which STS rejects as "Request ARN is invalid". The OIDC role only exists in
+# that account. See infra/lib/stacks/cicd-stack.ts. Default repo for the role
+# trust policy is VMcSheehy/UpSycle (infra/bin/infra.ts). Region falls back to
+# us-west-2, which is where the stacks live.
 on:
   push:
     branches: [main]
@@ -49,6 +52,22 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
+      - name: Require AWS account id
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+        run: |
+          case "$AWS_ACCOUNT_ID" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *)
+              echo "GitHub Actions variable AWS_ACCOUNT_ID must be the 12-digit AWS account id."
+              echo "It is empty or not 12 digits, so the role ARN is arn:aws:iam:::role/UpSycle-GitHubActionsDeployRole."
+              echo "STS rejects that ARN with: Request ARN is invalid."
+              echo "Set repository variable AWS_ACCOUNT_ID under Settings, Secrets and variables, Actions, Variables."
+              echo "A secret with the same name is not read. The role name is UpSycle-GitHubActionsDeployRole."
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@v4
 
       - uses: aws-actions/configure-aws-credentials@v4

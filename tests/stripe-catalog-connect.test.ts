@@ -53,10 +53,17 @@ describe("Connect flag", () => {
 });
 
 describe("Vercel preview", () => {
-  it("enables deployments from main", () => {
+  it("deploys main after migrating and reseeding the demo database", () => {
     const config = JSON.parse(readFileSync("vercel.json", "utf8")) as {
+      buildCommand: string;
       git: { deploymentEnabled: Record<string, boolean> };
     };
     expect(config.git.deploymentEnabled.main).toBe(true);
+    const migrate = config.buildCommand.indexOf("prisma migrate deploy");
+    const seed = config.buildCommand.indexOf("seed:demo");
+    const build = config.buildCommand.indexOf("npm run build");
+    expect(migrate).toBeGreaterThan(-1);
+    expect(seed).toBeGreaterThan(migrate);
+    expect(build).toBeGreaterThan(seed);
   });
 });

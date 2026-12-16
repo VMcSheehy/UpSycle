@@ -29,7 +29,7 @@ Copy `.env.example` to `.env`.
 
 In production, keep the secret key and webhook secret in AWS Secrets Manager (`upsycle/stripe/secret-key` and `upsycle/stripe/webhook-secret`). Do not put them in the repo.
 
-`vercel.json` turns on Vercel deployments for the `main` branch, which is the preview.
+`vercel.json` turns on Vercel deployments for the `main` branch, which is the preview. That build applies Prisma migrations, replaces the demo catalog with `npm run seed:demo`, then builds the app.
 
 A restricted key for the app needs Checkout Sessions, Customer Portal sessions, Customers, Subscriptions, Subscription Schedules, Prices (read), and Invoices (read). The setup script also needs Products, Prices (write), Coupons, Promotion Codes, and Portal configurations. Use a separate restricted key for that script.
 
