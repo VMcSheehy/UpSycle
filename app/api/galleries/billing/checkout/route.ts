@@ -6,9 +6,6 @@ import { gallerySubscriptionCheckoutParams } from "@/lib/gallery-checkout";
 import {
   galleryBasePriceCents,
   galleryCheckoutDecision,
-  galleryExtraArtistCount,
-  galleryExtraArtistLookupKey,
-  galleryExtraArtistPriceCents,
   galleryPlanLookupKey,
   galleryTrialDays,
   isGalleryPlanId,
@@ -126,23 +123,9 @@ export async function POST(request: NextRequest) {
           interval === "quarter" ? showcasePriceLookupKey("quarter") : galleryPlanLookupKey(plan, interval),
           interval === "quarter" ? showcaseQuarterlyPriceCents() : galleryBasePriceCents(plan, interval),
         );
-        const extraInterval = interval === "quarter" ? null : interval;
-        const extraCount = extraInterval ? galleryExtraArtistCount(plan, fresh.artistCount) : 0;
-        const extra =
-          extraInterval && extraCount > 0
-            ? {
-                priceId: await catalogPriceId(
-                  stripe,
-                  galleryExtraArtistLookupKey(extraInterval),
-                  galleryExtraArtistPriceCents(plan, extraInterval),
-                ),
-                quantity: extraCount,
-              }
-            : null;
         const session = await stripe.checkout.sessions.create(
           gallerySubscriptionCheckoutParams({
             priceId,
-            extra,
             galleryProfileId: fresh.id,
             plan,
             interval,

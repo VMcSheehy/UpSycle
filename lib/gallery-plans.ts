@@ -14,15 +14,28 @@ export type GalleryBillingInterval = BillingInterval | "quarter";
  */
 export const SHOWCASE_QUARTER_INTERVAL_COUNT = 3;
 
-export type GalleryPlanId = "STUDIO" | "COLLECTIVE" | "SHOWCASE" | "ENTERPRISE";
+export type GalleryPlanId = "STUDIO" | "COLLECTIVE" | "SHOWCASE";
+
+/**
+ * Prisma still has this enum value so existing rows load. Nothing offers it,
+ * prices it, or writes it on a new application or checkout.
+ */
+export const LEGACY_GALLERY_PLAN = "ENTERPRISE";
+
+/**
+ * Open question, Dec 16, 2026: Enterprise was dropped, and no charge is
+ * confirmed for a roster over 30. Showcase remains the top plan at its flat
+ * catalog price. Applications and checkout accept Showcase for 16 or more
+ * artists and do not add a per-artist amount. The card still says
+ * "16 to 30 artists" until that roster rule is confirmed.
+ */
+export const SHOWCASE_ACCEPTS_ROSTERS_OVER_30 = true;
 
 export interface GalleryPlan {
   id: GalleryPlanId;
   name: string;
   summary: string;
   monthlyPriceCents: number;
-  /** Extra monthly cents for each artist above 30. Enterprise only. */
-  extraArtistMonthlyCents: number;
 }
 
 export const GALLERY_PLANS: GalleryPlan[] = [
@@ -31,14 +44,12 @@ export const GALLERY_PLANS: GalleryPlan[] = [
     name: "Studio",
     summary: "2 to 5 artists",
     monthlyPriceCents: 7900,
-    extraArtistMonthlyCents: 0,
   },
   {
     id: "COLLECTIVE",
     name: "Collective",
     summary: "6 to 15 artists",
     monthlyPriceCents: 14900,
-    extraArtistMonthlyCents: 0,
   },
   {
     id: "SHOWCASE",
@@ -48,14 +59,6 @@ export const GALLERY_PLANS: GalleryPlan[] = [
     // it with a guessed figure. Quarterly billing uses this same placeholder
     // times SHOWCASE_QUARTER_INTERVAL_COUNT, charged every 3 months.
     monthlyPriceCents: 29900,
-    extraArtistMonthlyCents: 0,
-  },
-  {
-    id: "ENTERPRISE",
-    name: "Enterprise",
-    summary: "31 or more artists",
-    monthlyPriceCents: 29900,
-    extraArtistMonthlyCents: 800,
   },
 ];
 
@@ -99,7 +102,18 @@ export function galleryFaqItems(): GalleryFaqItem[] {
 const BY_ID = new Map(GALLERY_PLANS.map((plan) => [plan.id, plan]));
 
 export function isGalleryPlanId(value: string | null | undefined): value is GalleryPlanId {
-  return value === "STUDIO" || value === "COLLECTIVE" || value === "SHOWCASE" || value === "ENTERPRISE";
+  return value === "STUDIO" || value === "COLLECTIVE" || value === "SHOWCASE";
+}
+
+export function isLegacyGalleryPlan(value: string | null | undefined): boolean {
+  return value === LEGACY_GALLERY_PLAN;
+}
+
+/** Customer-facing name. A stored ENTERPRISE row is shown as Showcase and is not rewritten. */
+export function galleryPlanLabel(plan: string | null | undefined): string {
+  if (isLegacyGalleryPlan(plan)) return galleryPlanById("SHOWCASE").name;
+  if (isGalleryPlanId(plan)) return galleryPlanById(plan).name;
+  return "Gallery plan";
 }
 
 /** Catalog lookup key. The Checkout line uses this Price so the name comes from the product, not the plan code. */
@@ -108,25 +122,9 @@ export function galleryPlanLookupKey(planId: GalleryPlanId, interval: BillingInt
   return `upsycle_gallery_${planId.toLowerCase()}_${cadence}`;
 }
 
-/** Enterprise artists past 30. Quantity is the extra count, so the product name stays in the catalog. */
-export function galleryExtraArtistLookupKey(interval: BillingInterval): string {
-  return interval === "year" ? "upsycle_gallery_enterprise_extra_annual" : "upsycle_gallery_enterprise_extra_monthly";
-}
-
 export function galleryBasePriceCents(planId: GalleryPlanId, interval: BillingInterval): number {
   const plan = galleryPlanById(planId);
   return interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
-}
-
-export function galleryExtraArtistPriceCents(planId: GalleryPlanId, interval: BillingInterval): number {
-  const plan = galleryPlanById(planId);
-  if (plan.extraArtistMonthlyCents <= 0) return 0;
-  return interval === "year" ? annualPriceCents(plan.extraArtistMonthlyCents) : plan.extraArtistMonthlyCents;
-}
-
-export function galleryExtraArtistCount(planId: GalleryPlanId, artistCount: number): number {
-  if (galleryPlanById(planId).extraArtistMonthlyCents <= 0) return 0;
-  return Math.max(0, artistCount - 30);
 }
 
 export function galleryPlanById(id: GalleryPlanId): GalleryPlan {
@@ -138,21 +136,27 @@ export function galleryPlanById(id: GalleryPlanId): GalleryPlan {
 export function suggestedGalleryPlan(artistCount: number): GalleryPlanId {
   if (artistCount <= 5) return "STUDIO";
   if (artistCount <= 15) return "COLLECTIVE";
-  if (artistCount <= 30) return "SHOWCASE";
-  return "ENTERPRISE";
+  return "SHOWCASE";
 }
 
 export const GALLERY_PLAN_BANDS: Record<GalleryPlanId, { min: number; max: number | null }> = {
   STUDIO: { min: 2, max: 5 },
   COLLECTIVE: { min: 6, max: 15 },
   SHOWCASE: { min: 16, max: 30 },
-  ENTERPRISE: { min: 31, max: null },
 };
+
+/** Published maximum, except Showcase rosters over 30 while that charge is unconfirmed. */
+function exceedsPublishedMax(planId: GalleryPlanId, count: number): boolean {
+  const max = GALLERY_PLAN_BANDS[planId].max;
+  if (max === null || count <= max) return false;
+  if (planId === "SHOWCASE" && SHOWCASE_ACCEPTS_ROSTERS_OVER_30) return false;
+  return true;
+}
 
 export function planFitsArtistCount(planId: GalleryPlanId, artistCount: number): boolean {
   const band = GALLERY_PLAN_BANDS[planId];
   if (!Number.isInteger(artistCount) || artistCount < band.min) return false;
-  if (band.max !== null && artistCount > band.max) return false;
+  if (exceedsPublishedMax(planId, artistCount)) return false;
   return true;
 }
 
@@ -164,9 +168,8 @@ export function galleryPlanBandMessage(planId: GalleryPlanId): string {
 
 /** A roster can list fewer artists than the declared total, but not more than the plan allows. */
 export function rosterFitsPlan(planId: GalleryPlanId, rosterCount: number): boolean {
-  const band = GALLERY_PLAN_BANDS[planId];
   if (rosterCount < 0) return false;
-  if (band.max !== null && rosterCount > band.max) return false;
+  if (exceedsPublishedMax(planId, rosterCount)) return false;
   return true;
 }
 
@@ -247,11 +250,8 @@ export function galleryPriceCents(
   }
   const plan = galleryPlanById(planId);
   const base = interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
-  if (plan.extraArtistMonthlyCents <= 0) return base;
-  const extraArtists = Math.max(0, artistCount - 30);
-  const extraUnit =
-    interval === "year" ? annualPriceCents(plan.extraArtistMonthlyCents) : plan.extraArtistMonthlyCents;
-  return base + extraArtists * extraUnit;
+  // Roster size does not change the charge. Do not add a per-artist amount.
+  return base;
 }
 
 export function topArtistUpgradeCents(interval: BillingInterval): number {
@@ -266,7 +266,7 @@ function wholeDollars(cents: number): string {
   return `$${body}`;
 }
 
-/** Primary price line. Enterprise is a starting price plus a per-artist charge, not the Showcase price. */
+/** Primary price line. Every gallery plan is a flat catalog price. */
 export function galleryPlanHeadline(planId: GalleryPlanId, interval: GalleryBillingInterval): string {
   if (interval === "quarter" && planId !== "SHOWCASE") {
     return `${galleryPlanHeadline(planId, "month")} · quarterly billing is Showcase only`;
@@ -277,7 +277,5 @@ export function galleryPlanHeadline(planId: GalleryPlanId, interval: GalleryBill
   const plan = galleryPlanById(planId);
   const base = interval === "year" ? annualPriceCents(plan.monthlyPriceCents) : plan.monthlyPriceCents;
   const period = interval === "year" ? "/yr" : "/mo";
-  if (plan.extraArtistMonthlyCents <= 0) return `${wholeDollars(base)}${period}`;
-  const extra = interval === "year" ? annualPriceCents(plan.extraArtistMonthlyCents) : plan.extraArtistMonthlyCents;
-  return `from ${wholeDollars(base)}${period} + ${wholeDollars(extra)} per artist past 30`;
+  return `${wholeDollars(base)}${period}`;
 }

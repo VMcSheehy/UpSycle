@@ -6,8 +6,8 @@ import { galleryAddonLookupKey } from "@/lib/gallery-addons";
 import {
   FOUNDING_GALLERY_COUPON_ID,
   galleryBasePriceCents,
-  galleryExtraArtistCount,
   galleryPlanLookupKey,
+  galleryPriceCents,
 } from "@/lib/gallery-plans";
 import { placementLookupKey } from "@/lib/placement-terms";
 import { foundingCouponSchedule } from "@/lib/seller-billing";
@@ -18,14 +18,13 @@ describe("gallery catalog checkout", () => {
     expect(galleryPlanLookupKey("SHOWCASE", "year")).toBe("upsycle_gallery_showcase_annual");
     expect(galleryAddonLookupKey("viewing_room")).toBe("upsycle_gallery_addon_viewing_room");
     expect(galleryBasePriceCents("STUDIO", "month")).toBe(7900);
-    expect(galleryExtraArtistCount("ENTERPRISE", 33)).toBe(3);
-    expect(galleryExtraArtistCount("STUDIO", 40)).toBe(0);
+    expect(galleryPriceCents("SHOWCASE", "month", 33)).toBe(29900);
+    expect(galleryPriceCents("SHOWCASE", "year", 40)).toBe(299000);
 
     const founder = gallerySubscriptionCheckoutParams({
       priceId: "price_studio",
-      extra: { priceId: "price_extra", quantity: 2 },
       galleryProfileId: "gal_1",
-      plan: "ENTERPRISE",
+      plan: "SHOWCASE",
       interval: "month",
       customerId: "cus_1",
       founding: true,
@@ -33,10 +32,7 @@ describe("gallery catalog checkout", () => {
       siteUrl: "https://upsycle.example",
       integrationSuffix: "abcdefgh",
     });
-    expect(founder.line_items).toEqual([
-      { price: "price_studio", quantity: 1 },
-      { price: "price_extra", quantity: 2 },
-    ]);
+    expect(founder.line_items).toEqual([{ price: "price_studio", quantity: 1 }]);
     expect(founder.subscription_data?.trial_period_days).toBe(90);
     expect(founder.subscription_data?.metadata?.founding_gallery).toBe("true");
     expect(founder.discounts).toBeUndefined();
@@ -109,5 +105,8 @@ describe("gallery catalog checkout", () => {
     expect(setup).toContain("plan.name");
     expect(FOUNDING_GALLERY_COUPON_ID).toBe("founding_gallery_25off_9mo");
     expect(setup).not.toContain("UpSycle Gallery");
+    expect(setup).not.toContain("enterprise_extra");
+    expect(setup).not.toMatch(/ENTERPRISE/);
+    expect(galleryCheckout).not.toMatch(/ENTERPRISE|galleryExtraArtist/);
   });
 });

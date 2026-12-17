@@ -7,5 +7,5 @@ import type { GalleryBillingInterval } from "@/lib/gallery-plans";
 
 export default function GalleryPricing() {
   const [interval, setInterval] = useState<GalleryBillingInterval>("month");
-  return <GalleryPlanPicker interval={interval} onChange={setInterval} artistCount={8} />;
+  return <GalleryPlanPicker interval={interval} onChange={setInterval} />;
 }

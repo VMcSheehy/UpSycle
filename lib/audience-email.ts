@@ -112,9 +112,6 @@ function galleryPlanSentences(): string[] {
     ...GALLERY_PLANS.map((plan) => {
       const monthly = dollars(galleryPriceCents(plan.id, "month", 30));
       const annual = dollars(galleryPriceCents(plan.id, "year", 30));
-      if (plan.id === "ENTERPRISE") {
-        return `• Enterprise, 31 or more artists: ${monthly} a month / ${annual} a year, plus ${dollars(plan.extraArtistMonthlyCents)} a month (${dollars(galleryPriceCents("ENTERPRISE", "year", 31) - galleryPriceCents("ENTERPRISE", "year", 30))} a year) per artist over 30.`;
-      }
       return `• ${plan.name}, ${plan.summary}: ${monthly} a month / ${annual} a year.`;
     }),
     "Included",

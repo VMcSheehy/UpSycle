@@ -140,7 +140,7 @@ export default function GalleryApplyForm() {
         <input className="mt-2 block" type="file" accept="image/*" multiple onChange={(e) => void onPhotos(e.target.files)} />
       </label>
       <p className="text-sm text-[var(--muted2)]">Suggested plan for {count || 0} artists: {suggested}.</p>
-      <GalleryPlanPicker interval={interval} onChange={setInterval} artistCount={count} selected={plan} onSelect={setPlan} />
+      <GalleryPlanPicker interval={interval} onChange={setInterval} selected={plan} onSelect={setPlan} />
       <label className="flex gap-3 text-sm"><input type="checkbox" checked={foundingClaim} onChange={(e) => setFoundingClaim(e.target.checked)} /> Claim a Founding Gallery place, if one of the first 20 remains.</label>
       <label className="flex gap-3 text-sm"><input type="checkbox" checked={consignmentConfirmed} onChange={(e) => setConsignmentConfirmed(e.target.checked)} /> I hold a consignment agreement with each artist.</label>
       <div className="border border-[#C78A6E] bg-[#000000] p-4 text-[#FFEBE4]">

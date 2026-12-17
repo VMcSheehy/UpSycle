@@ -1117,6 +1117,7 @@ enum GalleryPlan {
   STUDIO
   COLLECTIVE
   SHOWCASE
+  // Kept so existing rows still load. The app does not offer, price, or assign this value.
   ENTERPRISE
 }
 
